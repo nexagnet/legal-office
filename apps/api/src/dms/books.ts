@@ -59,13 +59,8 @@ export const BOOKS: Readonly<Record<BookCode, BookSpec>> = {
     columns: [
       stt,
       { no: 2, heading: 'LOẠI VĂN BẢN', key: 'loai_van_ban' },
-      // Số tống đạt của văn phòng = STT, tự cấp khi ghi sổ (…/2026/TĐ-TPL) và hiện mờ trước ô ngày, như 3 nghiệp vụ kia.
-      {
-        no: 3,
-        heading: 'SỐ, NGÀY, THÁNG, NĂM VĂN BẢN CẦN TỐNG ĐẠT',
-        key: 'so_ngay_van_ban',
-        autoNumber: true,
-      },
+      // Số văn bản tống đạt do người nhập gõ tay (có cả chữ), không tự sinh (bỏ tự đánh số từ 29/11/2026).
+      { no: 3, heading: 'SỐ, NGÀY, THÁNG, NĂM VĂN BẢN CẦN TỐNG ĐẠT', key: 'so_ngay_van_ban' },
       {
         no: 4,
         heading: 'Tòa án',

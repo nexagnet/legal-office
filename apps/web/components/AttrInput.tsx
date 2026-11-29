@@ -15,10 +15,12 @@ export function AttrInput({
   name,
   defaultValue,
   tick,
+  onBlur,
 }: {
   readonly name: string;
   readonly defaultValue?: string;
   readonly tick?: boolean;
+  readonly onBlur?: (e: React.FocusEvent<HTMLInputElement>) => void;
 }) {
   const options = ATTR_SUGGESTIONS[name];
   const listId = options ? `sg-${name}` : undefined;
@@ -30,6 +32,7 @@ export function AttrInput({
         maxLength={2000}
         placeholder={tick ? 'Gõ x nếu có' : options ? 'Chọn gợi ý hoặc gõ' : undefined}
         list={listId}
+        onBlur={onBlur}
       />
       {options ? (
         <datalist id={listId}>
