@@ -45,6 +45,7 @@ export function NewDmsCasePage({
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [dupWarn, setDupWarn] = useState<string | null>(null);
   const [branches, setBranches] = useState<readonly { id: string; name: string }[]>([]);
 
   // Chi nhánh người này được cấp. Một chi nhánh: máy chủ tự gắn. Nhiều chi nhánh: phải chọn. Lỗi tải: để máy chủ quyết định.
@@ -60,6 +61,30 @@ export function NewDmsCasePage({
       alive = false;
     };
   }, [officeId]);
+
+  // Tống đạt: số văn bản nhập tay, không bắt buộc. Trùng chỉ cảnh báo, không chặn.
+  async function checkDup(value: string) {
+    const v = value.trim();
+    if (domainCode !== 'tongdat' || v === '') return setDupWarn(null);
+    try {
+      const q = new URLSearchParams({
+        officeId,
+        domain: 'tongdat',
+        cols: JSON.stringify({ so_ngay_van_ban: { c: v } }),
+        limit: '1',
+        total: 'true',
+      });
+      const r = await fetch(`/api/dms/case-search?${q}`);
+      const j = r.ok ? ((await r.json()) as { total?: number | null }) : null;
+      setDupWarn(
+        j && (j.total ?? 0) > 0
+          ? `Đã có ${j.total} hồ sơ Tống đạt ghi số này. Kiểm tra lại nếu bị trùng.`
+          : null,
+      );
+    } catch {
+      setDupWarn(null);
+    }
+  }
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -151,14 +176,26 @@ export function NewDmsCasePage({
                   prefix={numberPrefix(domainCode, new Date().getFullYear())}
                 />
               ) : (
-                <AttrInput name={c.key} tick={c.tick} />
+                <AttrInput
+                  name={c.key}
+                  tick={c.tick}
+                  {...(domainCode === 'tongdat' && c.key === 'so_ngay_van_ban'
+                    ? { onBlur: (e) => void checkDup(e.currentTarget.value) }
+                    : {})}
+                />
               )}
+              {domainCode === 'tongdat' && c.key === 'so_ngay_van_ban' && dupWarn ? (
+                <span role="status" className="text-[12px] font-normal text-[#8a5a00]">
+                  {dupWarn}
+                </span>
+              ) : null}
             </label>
           ))}
         </div>
         <p className="mt-3 rounded-lg bg-[#eef3fb] px-3 py-2 text-[13px]">
-          Số hồ sơ tự cấp khi xác nhận lưu chính thức, trùng phần đầu với STT (STT 30 →
-          030/2026/VB-THV).
+          {domainCode === 'tongdat'
+            ? 'Số văn bản tống đạt tự nhập (gõ cả chữ và số, không bắt buộc); hệ thống chỉ cấp STT khi xác nhận lưu chính thức.'
+            : 'Số hồ sơ tự cấp khi xác nhận lưu chính thức, trùng phần đầu với STT (STT 30 → 030/2026/VB-THV).'}
         </p>
       </section>
 
