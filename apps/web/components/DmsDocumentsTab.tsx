@@ -110,7 +110,7 @@ export function DmsDocumentsTab({
   readonly base: string;
   readonly groups: readonly DocGroup[];
   readonly previewId?: string;
-  /** Được tải vào "Tài liệu khác" (không áp dụng cho hồ sơ hủy / Văn thư). */
+  /** Được tải vào "Tài liệu khác" (không áp dụng cho hồ sơ hủy). */
   readonly canUpload: boolean;
   readonly canDeleteScan: boolean;
 }) {
