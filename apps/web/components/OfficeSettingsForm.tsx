@@ -54,11 +54,6 @@ export function OfficeSettingsForm(p: Props) {
     <form onSubmit={submit} className="settings">
       <div className="page-head">
         <h2>Thiết lập Văn phòng</h2>
-        {p.canEdit ? (
-          <button type="submit" className="primary" disabled={busy} aria-busy={busy}>
-            Lưu thay đổi
-          </button>
-        ) : null}
       </div>
       <div className="panels assign-grid settings-grid">
         <section className="panel form">
@@ -88,6 +83,13 @@ export function OfficeSettingsForm(p: Props) {
           <p role="status" className="success" hidden={!done}>
             Đã lưu thay đổi.
           </p>
+          {p.canEdit ? (
+            <div className="mt-2">
+              <button type="submit" className="primary" disabled={busy} aria-busy={busy}>
+                Lưu thay đổi
+              </button>
+            </div>
+          ) : null}
         </section>
         <section className="panel">
           <h2>Địa điểm hoạt động</h2>
