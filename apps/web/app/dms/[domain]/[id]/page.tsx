@@ -203,13 +203,10 @@ export default async function DmsCasePage({
     !hasThvColumn || !book
       ? null
       : ({ kind: 'case', title: c.title, attributes: c.attributes } as const);
-  // Tải lên không phân loại, không giới hạn số tệp (4 nghiệp vụ): mọi tệp vào tài liệu chung "Tài liệu khác" của hồ sơ
-  // (tạo ở lần tải đầu tiên), tài liệu này không vào Sổ S-01. Dùng được cả khi hồ sơ đã ghi sổ.
+  // Tải lên không phân loại, không giới hạn số tệp (4 nghiệp vụ và 3 sổ Văn thư): mọi tệp vào tài liệu chung "Tài liệu khác"
+  // của hồ sơ (tạo ở lần tải đầu tiên), tài liệu này không vào Sổ S-01. Dùng được cả khi hồ sơ đã ghi sổ.
   const canUpload =
-    documents !== 'error' &&
-    !isVanThu(domain.code) &&
-    c.status !== 'CANCELLED' &&
-    canAddDocument(permissions, domain.code);
+    documents !== 'error' && c.status !== 'CANCELLED' && canAddDocument(permissions, domain.code);
   const filesByDoc = await Promise.all(docs.map((d) => loadDmsFiles(cookie, d.id)));
   const fileCount = filesByDoc.reduce((n, f) => n + f.length, 0);
   const docsWithoutScan = docs.filter((_, i) => !filesByDoc[i]!.some((f) => f.is_scan)).length;
