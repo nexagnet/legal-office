@@ -6,6 +6,7 @@ const FORBIDDEN = new Set([
   'BRANCH_NOT_GRANTED',
   'NOT_RESPONSIBLE_THV',
   'ADMIN_ONLY',
+  'ETHV_TICKET_NOT_YOURS',
   'SELF_APPROVAL',
   'SIGNING_AUTHORITY_NOT_GRANTED',
   'ADMIN_OR_HEAD_ONLY',
@@ -18,6 +19,7 @@ const FORBIDDEN = new Set([
   'SELF_APPROVAL_NOT_ALLOWED',
 ]);
 const NOT_FOUND = new Set([
+  'ETHV_TICKET_NOT_FOUND',
   'CASE_NOT_FOUND',
   'SUBMISSION_NOT_FOUND',
   'UPLOAD_NOT_FOUND',
@@ -119,6 +121,7 @@ const INVALID = new Set([
   'UNKNOWN_PERMISSION',
   'INVALID_OBJECT_KEY',
   'CONFIRM_PHRASE_MISMATCH',
+  'ETHV_VIBANG_ONLY',
 ]);
 
 /** 2xx khi thành công; 403 từ chối quyền; 404 không thấy (kể cả khác tenant); 422 dữ liệu sai; 409 sai trạng thái. */
