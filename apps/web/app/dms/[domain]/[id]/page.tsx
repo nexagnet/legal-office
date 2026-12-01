@@ -18,7 +18,7 @@ import { Button } from '../../../../components/ui/button';
 import { InfoCard, InfoGrid, NoticeBar } from '../../../../components/ui/case-detail';
 import { TabNav } from '../../../../components/ui/tab-nav';
 import { DmsEthvPanel } from '../../../../components/DmsEthvPanel';
-import { loadEthvExport } from '../../../../lib/dms-ethv';
+import { loadEthvEvents, loadEthvExport, summarizeEthvEvents } from '../../../../lib/dms-ethv';
 import {
   BOOK_OF_DOMAIN,
   canAddDocument,
@@ -236,6 +236,10 @@ export default async function DmsCasePage({
 
   const creatorName = c.created_by_name;
   const ethv = tab === 'ethv' && showEthv ? await loadEthvExport(cookie, c.id) : null;
+  const ethvDeclaration =
+    tab === 'ethv' && showEthv
+      ? summarizeEthvEvents(await loadEthvEvents(cookie, c.id))
+      : undefined;
   const history = tab === 'lich-su' ? await loadCaseHistory(cookie, c.id) : [];
   const historyGroups = collapseHistory(history);
   const historyHasNote = historyGroups.some((g) => activityNote(g.first) !== '');
@@ -485,7 +489,12 @@ export default async function DmsCasePage({
 
       {tab === 'ethv' && showEthv ? (
         ethv ? (
-          <DmsEthvPanel data={ethv} />
+          <DmsEthvPanel
+            data={ethv}
+            declaration={ethvDeclaration}
+            userId={session.userId ?? null}
+            isAdmin={session.roles.includes('ADMIN')}
+          />
         ) : (
           <div className="state" role="alert">
             <h2>Không đọc được dữ liệu khai báo eTHV</h2>

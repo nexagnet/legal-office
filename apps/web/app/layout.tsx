@@ -13,6 +13,7 @@ import { ROLE_LABEL, visibleNav } from './nav';
 import { loadMyDmsPermissions } from '../lib/dms';
 import { loadPendingSubmissionCount } from '../lib/dms-submissions';
 import { currentSession, requestCookie } from '../lib/server';
+import { EthvBridge } from '../components/EthvBridge';
 
 export const metadata: Metadata = {
   title: 'Quản lý văn phòng',
@@ -78,6 +79,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         >
           {children}
         </AppShell>
+        {session.status === 'authenticated' ? <EthvBridge /> : null}
         <FaviconSync
           officeId={session.status === 'authenticated' ? (session.logo?.officeId ?? null) : null}
           version={session.status === 'authenticated' ? (session.logo?.version ?? null) : null}
