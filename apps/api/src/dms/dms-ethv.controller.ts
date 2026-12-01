@@ -431,7 +431,7 @@ export class DmsEthvController {
     @Body() body: unknown,
   ) {
     const b = parse(reopenBody, body);
-    const op = await this.repo.call(a.tenantId, 'dms_ethv_case_reopen', [
+    const op = await this.repo.call(a.tenantId, 'dms_ethv_allow_redeclare', [
       a.tenantId,
       a.userId,
       id,

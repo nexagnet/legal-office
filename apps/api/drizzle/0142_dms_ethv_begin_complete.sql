@@ -112,7 +112,7 @@ BEGIN
 END $$;
 
 -- Mở lại để khai báo lần nữa (ví dụ eTHV trả lại hoặc khai báo sai): chỉ Admin văn phòng, bắt buộc có lý do. Không xóa gì.
-CREATE FUNCTION dms_ethv_case_reopen(p_tenant uuid, p_actor uuid, p_case uuid, p_reason text)
+CREATE FUNCTION dms_ethv_allow_redeclare(p_tenant uuid, p_actor uuid, p_case uuid, p_reason text)
 RETURNS vibang_op LANGUAGE plpgsql AS $$
 DECLARE l record; c dms_case_files; last_t uuid;
 BEGIN
