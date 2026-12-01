@@ -805,4 +805,58 @@ describe.skipIf(!ADMIN_URL)('DMS HTTP (PostgreSQL + kho tệp)', () => {
     ).toBe(200);
     expect((await api('GET', `/dms/cases/${caseId}`, U.a)).json.phone).toBeNull();
   });
+  it('eTHV: xuất 5 ô của hồ sơ vi bằng đã ghi sổ; nháp chưa sẵn sàng; THV khác văn phòng không lộ; hồ sơ lạ 404', async () => {
+    await owner.query(
+      `INSERT INTO memberships (tenant_id, user_id, office_id, role) VALUES ($1,$2,$3,'THV'),($1,$4,$3,'THV') ON CONFLICT DO NOTHING`,
+      [T, U.a, OFF, U.b],
+    );
+    await owner.query(
+      `INSERT INTO of_thv_cards (tenant_id, office_id, user_id, full_name, card_no, updated_by)
+       VALUES ($1,$2,$3,'Nguyễn Văn Thử','THU-001',$4) ON CONFLICT DO NOTHING`,
+      [T, OFF, U.b, U.a],
+    );
+    const c = await api('POST', '/dms/cases', U.a, {
+      officeId: OFF,
+      domain: 'vibang',
+      title: 'Xuất eTHV',
+      attributes: {
+        so_ngay_vi_bang: 'ngày 5/11/2026',
+        noi_dung_yeu_cau: 'Ghi nhận việc A\r\ntại B  ',
+      },
+    });
+    const caseId = c.json.label as string;
+    await api('PUT', `/dms/cases/${caseId}/thv`, U.a, { thvUserId: U.b });
+    const draft = await api('GET', `/dms/cases/${caseId}/ethv-export`, U.a);
+    expect(draft.status).toBe(200);
+    expect(draft.json.ready).toBe(false);
+    expect((draft.json.issues as Json[]).map((i) => i.code)).toContain('NOT_RECORDED');
+
+    await api('POST', `/dms/cases/${caseId}/documents`, U.a, {
+      kind: 'N-04',
+      title: 'Vi bằng',
+      isOfficial: true,
+    });
+    expect((await api('POST', `/dms/thv/cases/${caseId}/confirm`, U.b)).status).toBe(200);
+    expect((await api('POST', `/dms/cases/${caseId}/record`, U.a)).status).toBe(200);
+    const number = (await api('GET', `/dms/cases/${caseId}`, U.a)).json.case_number as string;
+    const seq = String(Number(number.split('/')[0]));
+
+    const r = await api('GET', `/dms/cases/${caseId}/ethv-export`, U.a);
+    expect(r.status).toBe(200);
+    expect(r.json.fields).toEqual({
+      soVibang: `${seq}/${number.split('/')[1]}/VB-THV`,
+      ngayLap: '05/11/2026',
+      thvHoTen: 'Nguyễn Văn Thử',
+      thvSoThe: 'THU-001',
+      thongTinSuKien: 'Ghi nhận việc A\ntại B',
+    });
+    expect(r.json.payloadSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(r.json)).not.toContain('Người yêu cầu thử');
+
+    // Người không xem được hồ sơ thì không xuất được.
+    expect((await api('GET', `/dms/cases/${caseId}/ethv-export`, U.none)).status).toBe(404);
+    expect((await api('GET', `/dms/cases/không-phải-uuid/ethv-export`, U.a)).status).toBe(400);
+
+    expect((await api('GET', `/dms/cases/${id()}/ethv-export`, U.a)).status).toBe(404);
+  });
 });
