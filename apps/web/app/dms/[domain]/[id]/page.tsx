@@ -17,6 +17,8 @@ import { AdminBanner } from '../../../../components/admin-banner';
 import { Button } from '../../../../components/ui/button';
 import { InfoCard, InfoGrid, NoticeBar } from '../../../../components/ui/case-detail';
 import { TabNav } from '../../../../components/ui/tab-nav';
+import { DmsEthvPanel } from '../../../../components/DmsEthvPanel';
+import { loadEthvExport } from '../../../../lib/dms-ethv';
 import {
   BOOK_OF_DOMAIN,
   canAddDocument,
@@ -129,6 +131,7 @@ const TABS = [
   { key: 'chung', label: 'Thông tin chung' },
   { key: 'tai-lieu', label: 'Tài liệu' },
   { key: 'so', label: 'Sổ liên quan' },
+  { key: 'ethv', label: 'Khai báo eTHV' },
   { key: 'lich-su', label: 'Lịch sử hồ sơ' },
 ] as const;
 type TabKey = (typeof TABS)[number]['key'];
@@ -188,6 +191,8 @@ export default async function DmsCasePage({
   // Sau khi ghi sổ chỉ Admin sửa nội dung (N5); nhân viên chỉ tải thêm scan. Máy chủ vẫn kiểm lại (ADMIN_ONLY).
   const isAdmin = permissions.includes('dms.permission.approve');
   const isVoided = c.voided === true;
+  /** Tab "Khai báo eTHV": chỉ hồ sơ vi bằng đã ghi sổ và chưa hủy (mục 12 kế hoạch eTHV). */
+  const showEthv = domain.code === 'vibang' && c.status === 'RECORDED' && !isVoided;
   const canAdminEdit = c.status === 'RECORDED' && isAdmin && !isVoided;
   const canVoid = c.status === 'RECORDED' && isAdmin && !isVoided && !isVanThu(domain.code);
   // Xóa scan (N6) là quyền riêng, không phải quyền của vai trò: chỉ hiện nút với người được cấp.
@@ -230,6 +235,7 @@ export default async function DmsCasePage({
       : [];
 
   const creatorName = c.created_by_name;
+  const ethv = tab === 'ethv' && showEthv ? await loadEthvExport(cookie, c.id) : null;
   const history = tab === 'lich-su' ? await loadCaseHistory(cookie, c.id) : [];
   const historyGroups = collapseHistory(history);
   const historyHasNote = historyGroups.some((g) => activityNote(g.first) !== '');
@@ -295,7 +301,7 @@ export default async function DmsCasePage({
         label={`Chi tiết hồ sơ ${c.title}`}
         active={tab}
         tabs={[
-          ...TABS.map((t) => ({
+          ...TABS.filter((t) => t.key !== 'ethv' || showEthv).map((t) => ({
             key: t.key,
             label: t.label,
             href: t.key === 'chung' ? base : `${base}?tab=${t.key}`,
@@ -475,6 +481,17 @@ export default async function DmsCasePage({
             </InfoCard>
           ) : null}
         </>
+      ) : null}
+
+      {tab === 'ethv' && showEthv ? (
+        ethv ? (
+          <DmsEthvPanel data={ethv} />
+        ) : (
+          <div className="state" role="alert">
+            <h2>Không đọc được dữ liệu khai báo eTHV</h2>
+            <p>Tải lại trang sau ít phút. Nếu vẫn lỗi, báo quản trị.</p>
+          </div>
+        )
       ) : null}
 
       {tab === 'tai-lieu' ? (
