@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <title>Legal Office: điền sẵn eTHV</title>
+    <style>
+      body {
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+        max-width: 640px;
+        margin: 24px auto;
+        padding: 0 16px;
+      }
+      label {
+        display: block;
+        margin-top: 14px;
+        font-weight: 600;
+      }
+      input,
+      textarea {
+        width: 100%;
+        box-sizing: border-box;
+        font: inherit;
+        padding: 6px;
+      }
+      textarea {
+        min-height: 120px;
+        font-family: ui-monospace, monospace;
+      }
+      small {
+        color: #555;
+        font-weight: 400;
+      }
+      button {
+        margin-top: 18px;
+        padding: 8px 16px;
+      }
+      #msg {
+        margin-top: 12px;
+      }
+      .err {
+        color: #b00020;
+      }
+      .ok {
+        color: #1b5e20;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Điền sẵn eTHV từ Legal Office</h1>
+    <p>
+      Do quản trị viên của văn phòng cấu hình một lần. Tiện ích chỉ hoạt động trên hai địa chỉ dưới
+      đây.
+    </p>
+    <form id="f">
+      <label
+        >Địa chỉ Legal Office <small>(https://tên-miền, không có đường dẫn)</small>
+        <input id="lo" autocomplete="off" />
+      </label>
+      <label
+        >Địa chỉ cổng eTHV <small>(https://tên-miền, không có đường dẫn)</small>
+        <input id="ethv" autocomplete="off" />
+      </label>
+      <label
+        >Mã văn phòng (tenant) <small>(UUID do quản trị Legal Office cung cấp)</small>
+        <input id="tenant" autocomplete="off" />
+      </label>
+      <label
+        >Khóa công khai
+        <small>(dán nội dung trả về của /dms/ethv/public-keys, dạng {"keys":[...]})</small>
+        <textarea id="keys" spellcheck="false"></textarea>
+      </label>
+      <button type="submit">Lưu và cấp quyền</button>
+    </form>
+    <p id="msg" role="status"></p>
+    <script src="options.js"></script>
+  </body>
+</html>

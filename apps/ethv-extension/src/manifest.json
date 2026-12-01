@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Legal Office: điền sẵn eTHV",
+  "version": "0.1.0",
+  "description": "Điền sẵn form Khai báo Vi bằng trên eTHV từ hồ sơ đã chốt trong Legal Office. Không tự bấm Gửi.",
+  "minimum_chrome_version": "137",
+  "permissions": ["storage", "scripting"],
+  "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+  }
+}
