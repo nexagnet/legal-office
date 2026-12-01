@@ -195,6 +195,8 @@ export function createPanel(doc: Document, handlers: PanelHandlers) {
         r.notRecordedHere.length ? 'mismatch' : 'ok',
       );
       row('Lệch ngày hoặc mã', String(r.differs.length), r.differs.length ? 'mismatch' : 'ok');
+      const amb = r.ambiguous ?? [];
+      if (amb.length) row('Trùng số giữa nhiều hồ sơ (tự kiểm)', String(amb.length), 'mismatch');
       const overdue = r.missingOnEthv.filter((x) => x.overdue);
       row(
         'Chưa thấy trên eTHV (quá hạn)',

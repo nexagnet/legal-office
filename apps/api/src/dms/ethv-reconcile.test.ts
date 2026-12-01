@@ -84,6 +84,22 @@ describe('reconcileEthv', () => {
     ]);
   });
 
+  it('một số khớp hai hồ sơ: báo mơ hồ, không báo oan "thiếu trên eTHV"', () => {
+    const a = c(37, { case_id: 'a', office_id: 'o1' });
+    const b = c(37, { case_id: 'b', office_id: 'o2' });
+    const r = reconcileEthv(
+      [a, b],
+      [{ soVibang: '37/2026/VB-THV', ngayLap: '31/10/2026', code: 'KB-1', status: null }],
+      cal,
+      NOW,
+    );
+    expect(r.ambiguous).toEqual([
+      { soVibang: '37/2026/VB-THV', caseNumbers: [a.case_number, b.case_number] },
+    ]);
+    expect(r.matched).toBe(0);
+    expect(r.missingOnEthv).toEqual([]);
+  });
+
   it('ngày hoặc mã không đọc được trên eTHV thì không báo lệch oan', () => {
     const r = reconcileEthv(
       [c(37, { declared: true, ethv_code: 'KB-1' })],

@@ -28,7 +28,7 @@ Legal Office (web)          Tiện ích (MV3)                 eTHV
 
 1. `POST /dms/cases/:id/ethv-tickets` (cần quyền xem hồ sơ + quyền đẩy eTHV; Admin có mọi quyền): API tính lại dữ liệu xuất, kiểm điều kiện (đã ghi sổ, không bị hủy, đúng nghiệp vụ Vi bằng, chưa khai báo hoặc đã được Admin cho khai báo lại), ghi `ISSUED` (phiếu cũ của hồ sơ → `SUPERSEDED`), ký phiếu `v1.<payload>.<chữ ký>` Ed25519, hạn **600 giây**.
 2. Tiện ích kiểm chữ ký bằng khóa công khai cấu hình, kiểm hạn, tenant, origin, phiên bản; sai một điều là từ chối, không điền.
-3. Trước khi điền: `POST /dms/ethv-tickets/:id/begin` (`{overdueAck?}`). API tính lại dữ liệu xuất lần nữa (phát hiện hồ sơ vừa đổi → 422 `ETHV_NOT_READY`), kiểm phiếu còn hiệu lực và đúng người, ghi `BEGUN` (và `OVERDUE_ACKED` nếu quá hạn), trả **biên nhận** `r1.…` (hạn 1800 giây). Phiếu chỉ dùng được một lần: `begin` lần hai bị từ chối.
+3. Trước khi điền: `POST /dms/ethv-tickets/:id/begin` (`{overdueAck?}`). API tính lại dữ liệu xuất lần nữa (phát hiện hồ sơ vừa đổi → 422 `ETHV_NOT_READY`), kiểm phiếu còn hiệu lực và đúng người, ghi `BEGUN` (và `OVERDUE_ACKED` nếu quá hạn), trả **biên nhận** `r1.…` (hạn 1800 giây). Phiếu chỉ dùng được một lần: `begin` lần hai bị từ chối. **Biên nhận chỉ có tác dụng ở phía tiện ích** (nó chứng minh cho tiện ích rằng server đã cho phép); `complete` không kiểm biên nhận mà dựa vào trạng thái `BEGUN` và chủ phiếu ở server.
 4. Tiện ích điền form theo nhãn, **đọc lại** từng ô, so với dữ liệu phiếu. Lệch → trạng thái MISMATCH, chặn nút Gửi ở pha capture.
 5. Sau khi nhân viên bấm Gửi và eTHV hiện mã khai báo, tiện ích đọc lại 5 trường trên màn hình kết quả rồi `POST /dms/ethv-tickets/:id/complete` (`{ethvCode, ethvStatus?, observed{…}}`). API so sánh (`compareEthvObserved`) → `COMPLETED_MATCH` hoặc `COMPLETED_MISMATCH` (kèm chi tiết lệch, trường chưa đọc được, nội dung hồ sơ đã đổi sau khi cấp phiếu).
 6. Hồ sơ đã `COMPLETED_*` thì không cấp phiếu mới. **Admin** có thể "Mở lại cho khai báo lại" (`POST /dms/cases/:id/ethv-reopen`, bắt buộc lý do, ghi nhật ký); hàm DB tên `dms_ethv_allow_redeclare` (tên chứa "reopen" bị test bảo vệ chặn).
@@ -98,6 +98,8 @@ pnpm --filter @legal-office/ethv-extension test:e2e    # Chromium thật + tiệ
 
 ## Đã biết chưa làm / chưa kiểm
 
+- Kiểm trùng mã khai báo và trùng số vi bằng dùng `SELECT EXISTS` trong giao dịch khóa theo hàng hồ sơ, **không có ràng buộc duy nhất**: hai hồ sơ khác nhau hoàn tất cùng lúc với cùng mã vẫn có thể cùng qua (xác suất thấp). Cân nhắc advisory lock theo (tenant, mã) nếu cần chắc chắn.
+- Đối chiếu: số vi bằng trùng giữa nhiều hồ sơ được báo "mơ hồ"; danh sách eTHV hơn 500 dòng thì tiện ích **không** đối chiếu (tránh báo oan "thiếu trên eTHV").
 - Chưa thử trên eTHV thật (nhãn, kiểu ô, bảng kết quả, màn chi tiết, thông báo thành công/lỗi).
 - Chưa đính kèm scan; chưa hỗ trợ Tống đạt, Xác minh THA, Tổ chức THA.
 - D1: số vi bằng pháp lý và số hồ sơ tự cấp của hệ thống là hai khái niệm; hiện đối chiếu theo "số khóa" (`dms_ethv_number_key`) từ số vi bằng nhập ở hồ sơ. Cần chủ dự án/khách xác nhận.

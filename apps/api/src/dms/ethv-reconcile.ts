@@ -39,6 +39,8 @@ export interface ReconcileResult {
     caseNumber: string | null;
     issues: readonly ('DATE' | 'CODE')[];
   }[];
+  /** Số vi bằng trên eTHV khớp nhiều hơn một hồ sơ (ví dụ nhiều chi nhánh trùng số): không tự chọn, người dùng tự kiểm. */
+  readonly ambiguous: readonly { soVibang: string; caseNumbers: readonly (string | null)[] }[];
   /** Hồ sơ đã ghi sổ, chưa khai báo và không thấy trong danh sách đã đọc (chỉ đúng khi danh sách hiện đủ). */
   readonly missingOnEthv: readonly {
     caseId: string;
@@ -67,21 +69,30 @@ export function reconcileEthv(
   calendarOf: (officeId: string) => WorkingCalendar,
   now: Date,
 ): ReconcileResult {
-  const byKey = new Map<string, OverviewCase>();
-  for (const c of cases) if (c.number_key) byKey.set(c.number_key, c);
+  const byKey = new Map<string, OverviewCase[]>();
+  for (const c of cases)
+    if (c.number_key) byKey.set(c.number_key, [...(byKey.get(c.number_key) ?? []), c]);
 
   const seen = new Set<string>();
   let matched = 0;
   const notInLegalOffice: { soVibang: string; code: string | null }[] = [];
   const notRecordedHere: { caseId: string; caseNumber: string | null; code: string | null }[] = [];
   const differs: { caseId: string; caseNumber: string | null; issues: ('DATE' | 'CODE')[] }[] = [];
+  const ambiguous: { soVibang: string; caseNumbers: (string | null)[] }[] = [];
 
   for (const it of items) {
-    const c = byKey.get(keyOf(it.soVibang));
-    if (!c) {
+    const hits = byKey.get(keyOf(it.soVibang)) ?? [];
+    if (hits.length === 0) {
       notInLegalOffice.push({ soVibang: it.soVibang, code: it.code });
       continue;
     }
+    if (hits.length > 1) {
+      // Trùng số giữa nhiều hồ sơ: không đoán; đánh dấu đã thấy để không báo oan "thiếu trên eTHV".
+      for (const h of hits) seen.add(h.case_id);
+      ambiguous.push({ soVibang: it.soVibang, caseNumbers: hits.map((h) => h.case_number) });
+      continue;
+    }
+    const c = hits[0]!;
     seen.add(c.case_id);
     if (!c.declared) {
       notRecordedHere.push({ caseId: c.case_id, caseNumber: c.case_number, code: it.code });
@@ -118,6 +129,7 @@ export function reconcileEthv(
     notInLegalOffice,
     notRecordedHere,
     differs,
+    ambiguous,
     missingOnEthv,
   };
 }

@@ -5,7 +5,12 @@ import { FIELD_KEYS, type FieldKey } from './lib/types';
 import { defaultDeps } from './form/fill';
 import { installSubmitGuard } from './form/guard';
 import { FormSession, type FormState } from './form/session';
-import { readDeclaration, readDeclaredList, type DeclaredRecord } from './form/reader';
+import {
+  MAX_LISTED_ROWS,
+  readDeclaration,
+  readDeclaredList,
+  type DeclaredRecord,
+} from './form/reader';
 import { createPanel, type PanelModel, type RowStatus } from './ui';
 
 /**
@@ -221,6 +226,15 @@ async function main(): Promise<void> {
     if (busy) return;
     busy = true;
     listMessage = null;
+    if (listItems.length > MAX_LISTED_ROWS) {
+      // Danh sách bị cắt thì chiều "thiếu trên eTHV" sẽ báo oan; không đối chiếu.
+      listMessage = {
+        text: `Danh sách có hơn ${MAX_LISTED_ROWS} dòng nên chưa đối chiếu. Lọc theo khoảng ngày rồi thử lại.`,
+        kind: 'error',
+      };
+      draw();
+      return;
+    }
     draw();
     try {
       const r = await send({ kind: 'RECONCILE', items: listItems });

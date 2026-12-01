@@ -63,13 +63,13 @@ describe('readDeclaredList', () => {
     document.body.innerHTML = '<table><tr><th>Tên</th></tr><tr><td>x</td></tr></table>';
     expect(readDeclaredList(document)).toEqual([]);
   });
-  it('tối đa 500 dòng', () => {
+  it('đọc dư 1 dòng so với mức tối đa để biết danh sách bị cắt', () => {
     const rows = Array.from(
       { length: 600 },
       (_, i) =>
         `<tr><td>KB-${i}</td><td>${i + 1}/2026/VB-THV</td><td>x</td><td>y</td><td>z</td></tr>`,
     ).join('');
     document.body.innerHTML = TABLE(rows);
-    expect(readDeclaredList(document)).toHaveLength(500);
+    expect(readDeclaredList(document)).toHaveLength(501);
   });
 });
