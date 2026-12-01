@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { EthvBatchRunner } from '../../../../components/EthvBatchRunner';
-import { loadEthvBatch } from '../../../../lib/ethv-batch';
+import { loadEthvBatch } from '../../../../lib/ethv-batch-server';
 import { currentSession, requestCookie } from '../../../../lib/server';
 
 export const dynamic = 'force-dynamic';

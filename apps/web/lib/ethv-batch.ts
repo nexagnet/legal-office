@@ -1,5 +1,3 @@
-import { getJson } from './case-api';
-
 /** Trạng thái lô (khớp `dms_ethv_batch_status` ở DB). */
 export type BatchStatus =
   'RUNNING' | 'PAUSED' | 'NEEDS_REVIEW' | 'SWITCHED_OFF' | 'STOPPED' | 'FINISHED';
@@ -84,30 +82,3 @@ export const BLOCK_REASON_LABEL: Record<string, string> = {
 /** Trạng thái cần người xem ngay (hiện màu cảnh báo). */
 export const batchNeedsAttention = (s: BatchStatus): boolean =>
   s === 'NEEDS_REVIEW' || s === 'PAUSED' || s === 'SWITCHED_OFF';
-
-export async function loadEthvBatches(cookie: string | null): Promise<readonly EthvBatchSummary[]> {
-  const body = await getJson<{ items: EthvBatchSummary[] }>('/dms/ethv/batches', cookie);
-  return body === 'error' || body === 404 ? [] : body.items;
-}
-
-export async function loadEthvBatch(
-  cookie: string | null,
-  id: string,
-): Promise<EthvBatchDetail | null> {
-  const body = await getJson<EthvBatchDetail>(
-    `/dms/ethv/batches/${encodeURIComponent(id)}`,
-    cookie,
-  );
-  return body === 'error' || body === 404 ? null : body;
-}
-
-export async function loadEthvSwitch(
-  cookie: string | null,
-  officeId: string,
-): Promise<EthvSwitchState | null> {
-  const body = await getJson<EthvSwitchState>(
-    `/dms/offices/${encodeURIComponent(officeId)}/ethv-switch`,
-    cookie,
-  );
-  return body === 'error' || body === 404 ? null : body;
-}

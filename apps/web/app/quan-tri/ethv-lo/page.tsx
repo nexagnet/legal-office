@@ -2,12 +2,8 @@ import Link from 'next/link';
 import { ErrorRetry } from '../../../components/ErrorRetry';
 import { EthvBatchCreate } from '../../../components/EthvBatchCreate';
 import { EthvBatchSwitch } from '../../../components/EthvBatchSwitch';
-import {
-  BATCH_STATUS_LABEL,
-  batchNeedsAttention,
-  loadEthvBatches,
-  loadEthvSwitch,
-} from '../../../lib/ethv-batch';
+import { BATCH_STATUS_LABEL, batchNeedsAttention } from '../../../lib/ethv-batch';
+import { loadEthvBatches, loadEthvSwitch } from '../../../lib/ethv-batch-server';
 import { currentSession, requestCookie } from '../../../lib/server';
 
 export const dynamic = 'force-dynamic';
