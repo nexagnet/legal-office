@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { generateKeyPairSync } from 'node:crypto';
 import { loadEthvSigner } from '../../api/src/dms/ethv-ticket';
 import { canonHash, fields, TENANT } from '../src/test-helpers';
-import { FORM_A, FORM_B, FORM_CHANGED, LEGAL_OFFICE_PAGE } from './forms';
+import { FORM_A, FORM_B, FORM_CHANGED, LEGAL_OFFICE_PAGE, RESULT_TABLE } from './forms';
 
 export const LO_PORT = 4101;
 export const ETHV_PORT = 4102;
@@ -104,7 +104,14 @@ export async function startFakeSites(): Promise<FakeSites> {
 
   const ethv: Server = createServer((req, res) => {
     const path = new URL(req.url ?? '/', ETHV_ORIGIN).pathname;
-    const html = path === '/form-b' ? FORM_B : path === '/form-changed' ? FORM_CHANGED : FORM_A;
+    const html =
+      path === '/form-b'
+        ? FORM_B
+        : path === '/form-changed'
+          ? FORM_CHANGED
+          : path === '/result'
+            ? RESULT_TABLE
+            : FORM_A;
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     res.end(html);
   });

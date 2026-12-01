@@ -10,12 +10,18 @@ export interface PanelModel {
   readonly canFill: boolean;
   readonly overdueConfirm: boolean;
   readonly busy: boolean;
+  /** Đã "bắt đầu": hiện phần ghi nhận mã khai báo sau khi nhân viên tự bấm Gửi. */
+  readonly afterSubmit: boolean;
+  /** Bản khai báo đọc được trên màn hình (chờ nhân viên xác nhận ghi nhận). */
+  readonly found: { readonly code: string; readonly status: string | null } | null;
 }
 
 export interface PanelHandlers {
   onFill(): void;
   onOverdueConfirm(): void;
   onDiscard(): void;
+  onRead(): void;
+  onRecord(manualCode: string): void;
 }
 
 const ROW_LABEL: Record<FieldKey, string> = {
@@ -44,6 +50,8 @@ li { display: flex; justify-content: space-between; padding: 2px 0; border-botto
 .ok { color: #1b5e20; } .mismatch { color: #b00020; font-weight: 700; } .unobserved, .pending { color: #666; }
 .msg { margin: 8px 0; padding: 6px 8px; border-radius: 4px; } .msg.error { background: #fde7e9; color: #8a0014; }
 .msg.ok { background: #e6f4ea; color: #14532d; } .msg.info { background: #e8f0fe; color: #1a3d8f; }
+input.code { width: 100%; box-sizing: border-box; margin: 6px 0; padding: 5px; font: inherit; }
+.after { margin: 8px 0; padding-top: 6px; border-top: 1px solid #ddd; }
 button { font: inherit; padding: 6px 10px; margin-right: 6px; cursor: pointer; }
 button.primary { background: #1a56db; color: #fff; border: 0; border-radius: 4px; }
 button:disabled { opacity: .6; cursor: default; }
@@ -97,6 +105,42 @@ export function createPanel(doc: Document, handlers: PanelHandlers) {
       b.disabled = m.busy;
       b.addEventListener('click', handlers.onFill);
       box.append(b);
+    }
+    if (m.afterSubmit) {
+      const sec = el(doc, 'div', undefined, 'after');
+      sec.append(
+        el(
+          doc,
+          'div',
+          'Sau khi tự bấm Gửi và thấy bản khai báo trên eTHV, ghi nhận lại vào Legal Office:',
+          'sub',
+        ),
+      );
+      if (m.found) {
+        sec.append(
+          el(
+            doc,
+            'div',
+            `Đọc được mã ${m.found.code}${m.found.status ? ` (${m.found.status})` : ''}.`,
+            'msg info',
+          ),
+        );
+      } else {
+        const read = el(doc, 'button', 'Đọc mã khai báo trên màn hình');
+        read.disabled = m.busy;
+        read.addEventListener('click', handlers.onRead);
+        sec.append(read);
+      }
+      const input = doc.createElement('input');
+      input.type = 'text';
+      input.placeholder = m.found ? '' : 'Hoặc nhập mã khai báo';
+      input.className = 'code';
+      input.hidden = m.found !== null;
+      const rec = el(doc, 'button', 'Ghi nhận vào Legal Office', 'primary');
+      rec.disabled = m.busy;
+      rec.addEventListener('click', () => handlers.onRecord(input.value));
+      sec.append(input, rec);
+      box.append(sec);
     }
     const d = el(doc, 'button', 'Bỏ phiếu');
     d.disabled = m.busy;
