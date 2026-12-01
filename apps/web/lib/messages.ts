@@ -250,6 +250,8 @@ const MESSAGES: Record<string, string> = {
   ETHV_BATCH_ITEM_IN_PROGRESS:
     'Hồ sơ trước đang khai báo dở. Hoàn tất nó trước; nếu không rõ đã gửi hay chưa thì chờ 30 phút để lô tự dừng chờ xem lại.',
   ETHV_BATCH_NOT_NEXT: 'Hồ sơ này không phải hồ sơ kế tiếp của lô. Tải lại trang.',
+  ETHV_BATCH_MAX_ATTEMPTS:
+    'Hồ sơ này đã phát phiếu 3 lần. Dùng phiếu đã phát, hoặc nhờ Admin xem lại hồ sơ.',
   ETHV_BATCH_DAILY_CAP: 'Đã chạm hạn mức số hồ sơ trong ngày của văn phòng. Tiếp tục vào ngày mai.',
   ETHV_BATCH_CONTENT_CHANGED:
     'Hồ sơ đã đổi sau khi Admin duyệt lô nên bị dừng chờ xem lại. Không phát phiếu.',

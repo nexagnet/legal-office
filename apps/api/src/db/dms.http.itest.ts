@@ -1309,8 +1309,23 @@ describe.skipIf(!ADMIN_URL)('DMS HTTP (PostgreSQL + kho tệp)', () => {
     const t1 = await api('POST', `/dms/ethv/batches/${batch}/next`, U.a);
     expect(t1.status).toBe(201);
 
-    // Hạn mức ngày (gọi thẳng hàm DB với trần 1): đã phát 1 phiếu hôm nay nên bị chặn.
+    // Tối đa 3 lần phát phiếu mỗi hồ sơ: lần thứ 4 bị từ chối dù phiếu mới nhất còn hạn.
     const first = t1.json.caseId as string;
+    const t1b = await api('POST', `/dms/ethv/batches/${batch}/next`, U.a);
+    const t1c = await api('POST', `/dms/ethv/batches/${batch}/next`, U.a);
+    expect([t1b.status, t1c.status, t1b.json.caseId, t1c.json.caseId]).toEqual([
+      201,
+      201,
+      first,
+      first,
+    ]);
+    const fourth = await api('POST', `/dms/ethv/batches/${batch}/next`, U.a);
+    expect(fourth.status).toBe(409);
+    expect(fourth.json.code).toBe('ETHV_BATCH_MAX_ATTEMPTS');
+    const tLast = t1c.json.ticketId as string;
+
+    // Hạn mức ngày (gọi thẳng hàm DB với trần 1): đã phát 3 phiếu hôm nay nên bị chặn.
+
     const capped = await owner.query(
       `SELECT * FROM dms_ethv_batch_issue($1,$2,$3,$4,$5,$6,$7,$8,1)`,
       [
@@ -1330,7 +1345,7 @@ describe.skipIf(!ADMIN_URL)('DMS HTTP (PostgreSQL + kho tệp)', () => {
     await owner.query(
       `INSERT INTO dms_ethv_events (tenant_id, ticket_id, case_id, event, actor_id, at)
        VALUES ($1,$2,$3,'BEGUN',$4, now() - interval '2 hours')`,
-      [T, t1.json.ticketId, first, U.a],
+      [T, tLast, first, U.a],
     );
     const lost = await api('GET', `/dms/ethv/batches/${batch}`, adm);
     expect(lost.json.batch).toMatchObject({ status: 'NEEDS_REVIEW', needsReview: 1 });

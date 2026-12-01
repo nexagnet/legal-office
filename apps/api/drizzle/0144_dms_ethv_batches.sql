@@ -355,6 +355,11 @@ BEGIN
   IF p_daily_cap IS NULL OR p_daily_cap < 1 OR issued_today >= p_daily_cap THEN
     RETURN vibang_audit(p_tenant, p_actor, 'dms.ethv.batch_issue', false, 'ETHV_BATCH_DAILY_CAP', b.office_id, NULL, p_batch::text);
   END IF;
+  -- Tối đa 3 lần phát phiếu cho một hồ sơ trong lô, kể cả khi phiếu mới nhất còn hạn.
+  IF (SELECT count(*) FROM dms_ethv_batch_events e WHERE e.tenant_id = p_tenant AND e.batch_id = p_batch
+         AND e.case_id = p_case AND e.event = 'TICKET_ISSUED') >= 3 THEN
+    RETURN vibang_audit(p_tenant, p_actor, 'dms.ethv.batch_issue', false, 'ETHV_BATCH_MAX_ATTEMPTS', b.office_id, NULL, p_case::text);
+  END IF;
   SELECT * INTO it FROM dms_ethv_batch_items WHERE batch_id = p_batch AND tenant_id = p_tenant AND case_id = p_case;
   IF p_payload_sha256 IS DISTINCT FROM it.payload_sha256 OR p_scan_sha256 IS DISTINCT FROM it.scan_sha256 THEN
     INSERT INTO dms_ethv_batch_events (tenant_id, batch_id, case_id, event, actor_id, detail)
