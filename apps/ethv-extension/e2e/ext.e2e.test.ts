@@ -251,4 +251,28 @@ describe('tiện ích trên trang giả lập', () => {
     await waitPanel(ethv, 'Đã ghi nhận mã KB-TAY-1');
     expect(sites.stats.lastComplete).toMatchObject({ ethvCode: 'KB-TAY-1', observed: {} });
   });
+
+  it('danh sách đã khai báo (không có phiếu): đọc các dòng và đối chiếu hai chiều qua Legal Office', async () => {
+    const lo = await ctx.newPage();
+    await lo.goto(LO_ORIGIN);
+    await lo.waitForFunction(() =>
+      (window as unknown as { __events: string[] }).__events.includes('READY'),
+    );
+    const ethv = await ctx.newPage();
+    await ethv.goto(`${ETHV_ORIGIN}/result`);
+    await waitPanel(ethv, 'đối chiếu 2 dòng đã khai báo');
+    await clickPanel(ethv, 'Đối chiếu với Legal Office');
+    await waitPanel(ethv, 'Khớp hoàn toàn');
+    expect(sites.stats.reconcileItems).toBe(2);
+    const text = await panelText(ethv);
+    expect(text).toContain('Không có hồ sơ: 38/2026/VB-THV');
+    expect(text).toContain('Quá hạn chưa khai báo: 040/2026/VB-THV');
+  });
+
+  it('trang eTHV không phải danh sách và không có phiếu thì không hiện khung nào', async () => {
+    const ethv = await ctx.newPage();
+    await ethv.goto(`${ETHV_ORIGIN}/form-a`);
+    await ethv.waitForTimeout(1500);
+    expect(await panelText(ethv)).toBe('');
+  });
 });

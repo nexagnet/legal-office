@@ -2,6 +2,7 @@ import { matchesThv } from './fill';
 import { norm, normValue } from './text';
 import type { EthvFields, FieldKey } from '../lib/types';
 import type { Observed } from './fill';
+import type { ListedItem } from '../lib/protocol';
 
 /**
  * Đọc bản khai báo đã gửi ngay trên màn eTHV (chỉ đọc chữ hiển thị, không bấm gì): mã khai báo, trạng thái và các ô đọc được.
@@ -124,4 +125,35 @@ function fromPairs(doc: Document, f: EthvFields): DeclaredRecord | null {
 
 export function readDeclaration(doc: Document, f: EthvFields): DeclaredRecord | null {
   return fromTables(doc, f) ?? fromPairs(doc, f);
+}
+
+/**
+ * Đọc danh sách "Dữ liệu đã khai báo" (bảng có cột mã khai báo và số vi bằng) để đối chiếu hai chiều. Chỉ đọc chữ hiển thị;
+ * tối đa 500 dòng. Không có bảng như vậy thì mảng rỗng.
+ */
+export function readDeclaredList(doc: Document): ListedItem[] {
+  const out: ListedItem[] = [];
+  for (const table of Array.from(doc.querySelectorAll('table'))) {
+    const headRow = table.querySelector('thead tr') ?? table.querySelector('tr');
+    if (!headRow) continue;
+    const headers = Array.from(headRow.children).map((c) => norm(c.textContent ?? ''));
+    const iNo = colIndex(headers, HEADERS.soVibang);
+    const iCode = colIndex(headers, CODE_HEADERS);
+    if (iNo < 0 || iCode < 0) continue;
+    const iDate = colIndex(headers, HEADERS.ngayLap);
+    const iStatus = colIndex(headers, STATUS_HEADERS);
+    for (const row of Array.from(table.querySelectorAll('tr')).filter((r) => r !== headRow)) {
+      const cells = Array.from(row.children);
+      const no = text(cells[iNo]);
+      if (!no) continue;
+      out.push({
+        soVibang: no,
+        ngayLap: iDate < 0 ? null : text(cells[iDate]) || null,
+        code: text(cells[iCode]) || null,
+        status: iStatus < 0 ? null : text(cells[iStatus]) || null,
+      });
+      if (out.length >= 500) return out;
+    }
+  }
+  return out;
 }

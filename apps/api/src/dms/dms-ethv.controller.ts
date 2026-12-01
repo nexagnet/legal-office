@@ -27,6 +27,7 @@ import {
 } from './ethv-ticket';
 import { compareEthvObserved } from './ethv-compare';
 import { isEthvOverdue } from './ethv-deadline';
+import { reconcileEthv, type OverviewCase } from './ethv-reconcile';
 import {
   ETHV_NOTE_MAX,
   buildEthvVibang,
@@ -231,6 +232,22 @@ const completeBody = z
         thongTinSuKien: observedField,
       })
       .strict(),
+  })
+  .strict();
+const reconcileBody = z
+  .object({
+    items: z
+      .array(
+        z
+          .object({
+            soVibang: z.string().trim().min(1).max(100),
+            ngayLap: z.string().trim().max(100).nullable().optional(),
+            code: z.string().trim().max(100).nullable().optional(),
+            status: z.string().trim().max(100).nullable().optional(),
+          })
+          .strict(),
+      )
+      .max(500),
   })
   .strict();
 const reopenBody = z.object({ reason: z.string().trim().min(1).max(1000) }).strict();
@@ -450,6 +467,35 @@ export class DmsEthvController {
     if (!rows[0])
       throw new HttpException({ code: 'ETHV_TICKET_NOT_FOUND', label: null }, HttpStatus.NOT_FOUND);
     return rows[0];
+  }
+
+  /**
+   * Đối chiếu hai chiều: nhận danh sách đã khai báo mà tiện ích đọc được trên eTHV, so với hồ sơ vi bằng người gọi xem được.
+   * Chỉ đọc, không ghi gì. Cảnh báo "thiếu trên eTHV" chỉ đúng khi danh sách đã hiện đủ (không lọc, không phân trang).
+   */
+  @Post('ethv/reconcile')
+  @HttpCode(HttpStatus.OK)
+  async reconcile(@CurrentActor() a: AuthenticatedActor, @Body() body: unknown) {
+    const b = parse(reconcileBody, body);
+    const cases = await this.repo.rows<OverviewCase>(a.tenantId, 'dms_ethv_overview', [
+      a.tenantId,
+      a.userId,
+    ]);
+    const cals = new Map<string, Awaited<ReturnType<typeof loadWorkingCalendar>>>();
+    for (const office of new Set(cases.map((c) => c.office_id)))
+      cals.set(office, await loadWorkingCalendar(this.repo, a, office));
+    const fallback = { workingWeekdays: [1, 2, 3, 4, 5], holidays: [] as string[] };
+    return reconcileEthv(
+      cases,
+      b.items.map((i) => ({
+        soVibang: i.soVibang,
+        ngayLap: i.ngayLap ?? null,
+        code: i.code ?? null,
+        status: i.status ?? null,
+      })),
+      (office) => cals.get(office) ?? fallback,
+      new Date(),
+    );
   }
 
   /** Các sự kiện khai báo eTHV của một hồ sơ (mới nhất trước); người xem được hồ sơ mới thấy. */

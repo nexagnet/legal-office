@@ -100,6 +100,22 @@ describe('cầu nối với tiện ích', () => {
     expect(bad).not.toHaveProperty('receipt');
   });
 
+  it('đối chiếu: gửi danh sách cho server, trả kết quả; quá 500 dòng thì bỏ', async () => {
+    const post = vi.fn().mockResolvedValue({ ok: true, json: { checked: 1, matched: 1 } });
+    const req = asExtRequest({
+      type: 'NEED_RECONCILE',
+      requestId: 'r',
+      items: [{ soVibang: 'x' }],
+    });
+    expect(req).not.toBeNull();
+    const out = await answerExtRequest(req!, post);
+    expect(post).toHaveBeenCalledWith('/dms/ethv/reconcile', { items: [{ soVibang: 'x' }] });
+    expect(out).toMatchObject({ type: 'RECONCILE_RESULT', ok: true, result: { matched: 1 } });
+    expect(
+      asExtRequest({ type: 'NEED_RECONCILE', requestId: 'r', items: new Array(501).fill({}) }),
+    ).toBeNull();
+  });
+
   it('hoàn tất: chuyển giá trị đọc lại cho server và trả kết quả khớp/lệch; lỗi mạng thì báo NETWORK', async () => {
     const post = vi.fn().mockResolvedValue({ ok: true, json: { match: false } });
     const out = await answerExtRequest(

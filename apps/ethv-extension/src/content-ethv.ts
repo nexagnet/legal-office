@@ -1,11 +1,11 @@
 import { parseConfig } from './lib/config';
-import type { InternalMessage } from './lib/protocol';
+import type { InternalMessage, ListedItem, ReconcileSummary } from './lib/protocol';
 import type { Reply, StateView } from './lib/core';
 import { FIELD_KEYS, type FieldKey } from './lib/types';
 import { defaultDeps } from './form/fill';
 import { installSubmitGuard } from './form/guard';
 import { FormSession, type FormState } from './form/session';
-import { readDeclaration, type DeclaredRecord } from './form/reader';
+import { readDeclaration, readDeclaredList, type DeclaredRecord } from './form/reader';
 import { createPanel, type PanelModel, type RowStatus } from './ui';
 
 /**
@@ -67,6 +67,9 @@ async function main(): Promise<void> {
   let busy = false;
   let hasReceipt = false;
   let completed = false;
+  let listItems: ListedItem[] = [];
+  let reconcile: ReconcileSummary | null = null;
+  let listMessage: PanelModel['message'] = null;
   let found: DeclaredRecord | null = null;
   let uninstallGuard: (() => void) | null = null;
 
@@ -76,11 +79,18 @@ async function main(): Promise<void> {
     onDiscard: () => void discard(),
     onRead: () => readCode(),
     onRecord: (code) => void record(code),
+    onReconcile: () => void runReconcile(),
   });
 
   function draw(): void {
     if (!view) {
-      panel.host.style.display = 'none';
+      // Không có phiếu: chỉ hiện khung đối chiếu khi màn hình đang là danh sách đã khai báo.
+      if (listItems.length === 0) {
+        panel.host.style.display = 'none';
+        return;
+      }
+      panel.host.style.display = '';
+      panel.renderList({ count: listItems.length, busy, message: listMessage, result: reconcile });
       return;
     }
     panel.host.style.display = '';
@@ -207,6 +217,29 @@ async function main(): Promise<void> {
     }
   }
 
+  async function runReconcile(): Promise<void> {
+    if (busy) return;
+    busy = true;
+    listMessage = null;
+    draw();
+    try {
+      const r = await send({ kind: 'RECONCILE', items: listItems });
+      if (r.ok && r.reconcile) {
+        reconcile = r.reconcile;
+      } else {
+        listMessage = {
+          text:
+            REASON_MESSAGES[r.ok ? '' : r.reason] ??
+            `Không đối chiếu được (${r.ok ? '' : (r.code ?? r.reason)}).`,
+          kind: 'error',
+        };
+      }
+    } finally {
+      busy = false;
+      draw();
+    }
+  }
+
   async function discard(): Promise<void> {
     await send({ kind: 'CLEAR' });
     uninstallGuard?.();
@@ -222,6 +255,7 @@ async function main(): Promise<void> {
   }
 
   async function refresh(): Promise<void> {
+    listItems = readDeclaredList(document);
     const r = await send({ kind: 'GET_STATE' });
     const next = r.ok && r.state ? r.state : null;
     if (completed) return draw();

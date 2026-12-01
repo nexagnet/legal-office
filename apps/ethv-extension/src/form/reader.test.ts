@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { fields } from '../test-helpers';
-import { readDeclaration } from './reader';
+import { readDeclaration, readDeclaredList } from './reader';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -50,5 +50,26 @@ describe('readDeclaration', () => {
   it('màn chi tiết của hồ sơ khác thì không nhận', () => {
     document.body.innerHTML = `<dl><dt>Mã khai báo</dt><dd>KB-9</dd><dt>Số vi bằng</dt><dd>99/2026/VB-THV</dd></dl>`;
     expect(readDeclaration(document, fields)).toBeNull();
+  });
+});
+
+describe('readDeclaredList', () => {
+  it('đọc mọi dòng của bảng đã khai báo; không có bảng như vậy thì rỗng', () => {
+    document.body.innerHTML = TABLE(ROW_OTHER + ROW_OK);
+    expect(readDeclaredList(document)).toEqual([
+      { soVibang: '38/2026/VB-THV', ngayLap: '01/11/2026', code: 'KB-2', status: 'Đã tiếp nhận' },
+      { soVibang: '37/2026/VB-THV', ngayLap: '31/10/2026', code: 'KB-1', status: 'Chờ duyệt' },
+    ]);
+    document.body.innerHTML = '<table><tr><th>Tên</th></tr><tr><td>x</td></tr></table>';
+    expect(readDeclaredList(document)).toEqual([]);
+  });
+  it('tối đa 500 dòng', () => {
+    const rows = Array.from(
+      { length: 600 },
+      (_, i) =>
+        `<tr><td>KB-${i}</td><td>${i + 1}/2026/VB-THV</td><td>x</td><td>y</td><td>z</td></tr>`,
+    ).join('');
+    document.body.innerHTML = TABLE(rows);
+    expect(readDeclaredList(document)).toHaveLength(500);
   });
 });

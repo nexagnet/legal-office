@@ -1,3 +1,4 @@
+import type { ReconcileSummary } from './lib/protocol';
 import type { FieldKey } from './lib/types';
 
 export type RowStatus = 'pending' | 'ok' | 'mismatch' | 'unobserved';
@@ -22,6 +23,14 @@ export interface PanelHandlers {
   onDiscard(): void;
   onRead(): void;
   onRecord(manualCode: string): void;
+  onReconcile(): void;
+}
+
+export interface ListModel {
+  readonly count: number;
+  readonly busy: boolean;
+  readonly message: { readonly text: string; readonly kind: 'info' | 'error' | 'ok' } | null;
+  readonly result: ReconcileSummary | null;
 }
 
 const ROW_LABEL: Record<FieldKey, string> = {
@@ -149,5 +158,81 @@ export function createPanel(doc: Document, handlers: PanelHandlers) {
     root.append(style, box);
   }
 
-  return { render, remove: () => host.remove(), host };
+  function renderList(m: ListModel): void {
+    root.replaceChildren();
+    const style = el(doc, 'style');
+    style.textContent = CSS;
+    const box = el(doc, 'div', undefined, 'box');
+    box.append(el(doc, 'h2', `Legal Office: đối chiếu ${m.count} dòng đã khai báo`));
+    box.append(
+      el(
+        doc,
+        'div',
+        'Chỉ đọc chữ trên màn hình, không bấm gì trên eTHV. Kết quả "chưa thấy trên eTHV" chỉ đúng khi danh sách đang hiện đủ (không lọc, không phân trang).',
+        'sub',
+      ),
+    );
+    if (m.message) box.append(el(doc, 'div', m.message.text, `msg ${m.message.kind}`));
+    const r = m.result;
+    if (r) {
+      const ul = el(doc, 'ul');
+      const row = (label: string, value: string, cls: string) => {
+        const li = el(doc, 'li');
+        li.append(el(doc, 'span', label), el(doc, 'span', value, cls));
+        ul.append(li);
+      };
+      const nums = (xs: readonly (string | null)[]) =>
+        xs.filter(Boolean).slice(0, 5).join(', ') + (xs.length > 5 ? '…' : '');
+      row('Khớp hoàn toàn', String(r.matched), 'ok');
+      row(
+        'Có trên eTHV, không có hồ sơ',
+        String(r.notInLegalOffice.length),
+        r.notInLegalOffice.length ? 'mismatch' : 'ok',
+      );
+      row(
+        'Có hồ sơ, Legal Office chưa ghi nhận',
+        String(r.notRecordedHere.length),
+        r.notRecordedHere.length ? 'mismatch' : 'ok',
+      );
+      row('Lệch ngày hoặc mã', String(r.differs.length), r.differs.length ? 'mismatch' : 'ok');
+      const overdue = r.missingOnEthv.filter((x) => x.overdue);
+      row(
+        'Chưa thấy trên eTHV (quá hạn)',
+        `${r.missingOnEthv.length} (${overdue.length})`,
+        overdue.length ? 'mismatch' : 'pending',
+      );
+      box.append(ul);
+      if (r.notInLegalOffice.length)
+        box.append(
+          el(
+            doc,
+            'div',
+            `Không có hồ sơ: ${nums(r.notInLegalOffice.map((x) => x.soVibang))}`,
+            'sub',
+          ),
+        );
+      if (r.notRecordedHere.length)
+        box.append(
+          el(
+            doc,
+            'div',
+            `Chưa ghi nhận: ${nums(r.notRecordedHere.map((x) => x.caseNumber))}`,
+            'sub',
+          ),
+        );
+      if (r.differs.length)
+        box.append(el(doc, 'div', `Lệch: ${nums(r.differs.map((x) => x.caseNumber))}`, 'sub'));
+      if (overdue.length)
+        box.append(
+          el(doc, 'div', `Quá hạn chưa khai báo: ${nums(overdue.map((x) => x.caseNumber))}`, 'sub'),
+        );
+    }
+    const b = el(doc, 'button', r ? 'Đối chiếu lại' : 'Đối chiếu với Legal Office', 'primary');
+    b.disabled = m.busy;
+    b.addEventListener('click', handlers.onReconcile);
+    box.append(b);
+    root.append(style, box);
+  }
+
+  return { render, renderList, remove: () => host.remove(), host };
 }

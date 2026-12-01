@@ -17,7 +17,13 @@ const body = (req: IncomingMessage): Promise<string> =>
   });
 
 export interface FakeSites {
-  readonly stats: { begin: number; beginAck: number; complete: number; lastComplete: unknown };
+  readonly stats: {
+    begin: number;
+    beginAck: number;
+    complete: number;
+    lastComplete: unknown;
+    reconcileItems: number;
+  };
   /** `overdue`: server đòi xác nhận quá hạn (ETHV_OVERDUE_ACK_REQUIRED) cho tới khi có overdueAck. */
   readonly mode: { overdue: boolean };
   readonly config: {
@@ -35,7 +41,13 @@ export async function startFakeSites(): Promise<FakeSites> {
   const signer = loadEthvSigner({
     ETHV_SIGNING_KEY: keys.privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64'),
   })!;
-  const stats = { begin: 0, beginAck: 0, complete: 0, lastComplete: null as unknown };
+  const stats = {
+    begin: 0,
+    beginAck: 0,
+    complete: 0,
+    lastComplete: null as unknown,
+    reconcileItems: 0,
+  };
   const mode = { overdue: false };
   const nowS = () => Math.floor(Date.now() / 1000);
   const tickets = new Map<string, ReturnType<typeof ticketBase>>();
@@ -92,6 +104,18 @@ export async function startFakeSites(): Promise<FakeSites> {
         exp: at + 1800,
       });
       return json({ ok: true, receipt, overdue: mode.overdue });
+    }
+    if (url.pathname === '/api/reconcile') {
+      const b = JSON.parse(await body(req)) as { items: unknown[] };
+      stats.reconcileItems = b.items.length;
+      return json({
+        checked: b.items.length,
+        matched: 1,
+        notInLegalOffice: [{ soVibang: '38/2026/VB-THV', code: 'KB-2026-0002' }],
+        notRecordedHere: [],
+        differs: [],
+        missingOnEthv: [{ caseNumber: '040/2026/VB-THV', dueDate: '2026-11-05', overdue: true }],
+      });
     }
     if (url.pathname === '/api/complete') {
       stats.complete += 1;

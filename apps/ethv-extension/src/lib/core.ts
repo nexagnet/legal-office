@@ -1,6 +1,6 @@
 import { acceptReceipt, acceptTicket, type RejectReason } from './accept';
 import { importPublicKeys } from './verify';
-import type { InternalMessage } from './protocol';
+import type { InternalMessage, ListedItem, ReconcileSummary } from './protocol';
 import type { TicketKeeper } from './state';
 import type { ExtConfig, FieldKey, TicketPayload } from './types';
 
@@ -30,6 +30,12 @@ export interface CoreDeps {
     code?: string;
   } | null>;
   newRequestId(): string;
+  /** Tab Legal Office đang mở (khi chưa có phiếu); null nếu không có. */
+  findLegalOfficeTab(): Promise<number | null>;
+  askReconcile(
+    tabId: number,
+    msg: { type: 'NEED_RECONCILE'; requestId: string; items: ListedItem[] },
+  ): Promise<{ ok: boolean; result?: ReconcileSummary; code?: string } | null>;
 }
 
 /** Nguồn của thông điệp: origin của trang gửi (do trình duyệt cung cấp, không phải do trang tự khai) và tab. */
@@ -44,7 +50,13 @@ export interface StateView {
 }
 
 export type Reply =
-  | { ok: true; state?: StateView | null; overdue?: boolean; match?: boolean }
+  | {
+      ok: true;
+      state?: StateView | null;
+      overdue?: boolean;
+      match?: boolean;
+      reconcile?: ReconcileSummary;
+    }
   | {
       ok: false;
       reason:
@@ -130,6 +142,23 @@ export class Core {
           return { ok: false, reason: 'SERVER', ...(res.code ? { code: res.code } : {}) };
         await this.d.keeper.clear();
         return { ok: true, match: res.match === true };
+      }
+      case 'RECONCILE': {
+        if (from.origin !== config.ethvOrigin) return { ok: false, reason: 'FORBIDDEN' };
+        if (msg.items.length === 0 || msg.items.length > 500)
+          return { ok: false, reason: 'SERVER', code: 'INVALID_INPUT' };
+        const active = await this.d.keeper.current(now);
+        const tab = active?.loTabId ?? (await this.d.findLegalOfficeTab());
+        if (tab === null) return { ok: false, reason: 'NO_LEGAL_OFFICE' };
+        const res = await this.d.askReconcile(tab, {
+          type: 'NEED_RECONCILE',
+          requestId: this.d.newRequestId(),
+          items: msg.items,
+        });
+        if (!res) return { ok: false, reason: 'NO_LEGAL_OFFICE' };
+        if (!res.ok || !res.result)
+          return { ok: false, reason: 'SERVER', ...(res.code ? { code: res.code } : {}) };
+        return { ok: true, reconcile: res.result };
       }
       case 'CLEAR': {
         if (from.origin !== config.ethvOrigin && from.origin !== config.legalOfficeOrigin)

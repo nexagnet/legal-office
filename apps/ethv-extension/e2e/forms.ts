@@ -58,6 +58,10 @@ export const LEGAL_OFFICE_PAGE = `<!doctype html><meta charset="utf-8"><title>Le
       var r = await fetch('/api/begin', { method: 'POST', body: JSON.stringify({ ticketId: d.ticketId, overdueAck: d.overdueAck }) }).then(function (x) { return x.json(); });
       window.postMessage(Object.assign({ source: 'legal-office-web', v: 1, type: 'BEGIN_RESULT', requestId: d.requestId }, r), location.origin);
     }
+    if (d.type === 'NEED_RECONCILE') {
+      var rc = await fetch('/api/reconcile', { method: 'POST', body: JSON.stringify({ items: d.items }) }).then(function (x) { return x.json(); });
+      window.postMessage({ source: 'legal-office-web', v: 1, type: 'RECONCILE_RESULT', requestId: d.requestId, ok: true, result: rc }, location.origin);
+    }
     if (d.type === 'NEED_COMPLETE') {
       var c = await fetch('/api/complete', { method: 'POST', body: JSON.stringify(d) }).then(function (x) { return x.json(); });
       window.postMessage(Object.assign({ source: 'legal-office-web', v: 1, type: 'COMPLETE_RESULT', requestId: d.requestId }, c), location.origin);
