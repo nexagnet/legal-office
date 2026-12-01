@@ -15,6 +15,7 @@ export interface ReconcileSummary {
   notInLegalOffice: { soVibang: string; code: string | null }[];
   notRecordedHere: { caseNumber: string | null; code: string | null }[];
   differs: { caseNumber: string | null; issues: string[] }[];
+  ambiguous?: { soVibang: string; caseNumbers: (string | null)[] }[];
   missingOnEthv: { caseNumber: string | null; dueDate: string | null; overdue: boolean }[];
 }
 

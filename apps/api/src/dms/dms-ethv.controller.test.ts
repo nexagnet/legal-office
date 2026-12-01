@@ -3,9 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { AuthenticatedActor } from '../http/actor';
 import type { VibangRepo } from '../vibang/vibang.repo';
 import { DmsEthvController, ethvPayloadHash, pickEthvScan } from './dms-ethv.controller';
-import { generateKeyPairSync } from 'node:crypto';
+import { generateKeyPairSync, verify } from 'node:crypto';
 import { loadEthvSigner, verifyEthvTicket } from './ethv-ticket';
-import { verify } from 'node:crypto';
 
 const actor = { userId: 'u1', tenantId: 't1' } as AuthenticatedActor;
 const CASE = '11111111-1111-4111-8111-111111111111';

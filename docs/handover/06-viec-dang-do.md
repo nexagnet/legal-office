@@ -73,3 +73,19 @@ fhome` (tài khoản thứ hai), `northflank get job logs --projectId legal-offi
 - #458 (lọc theo cột) và migration 0131, 0132 đã vào main; `deploy/docker-compose.yml` đã truyền `REMINDER_TENANT_IDS` và `SCAN_PURGE_TENANT_IDS` (#450).
 - Diễn tập sao lưu/khôi phục **cục bộ** (pg_dump custom, pg_restore vào DB mới, Postgres 16, dữ liệu giả): số hàng, 119 trigger và 115 chính sách RLS khớp bản gốc; trigger bất biến vẫn chặn sửa sau khôi phục. **Chưa** thử với R2 và `restore-test.sh` thật (cần khóa bucket `lo-backup`), nên A8 vẫn mở.
 - Chưa làm được từ đám mây: tải thử trên dev (không truy cập được), đo trên server Tencent (chỉ qua `claude rc`).
+
+## G. Tiện ích điền sẵn eTHV, mức 1 (1/12/2026)
+
+Đã code đủ cho **Vi bằng** (PR #524–#529, migration 0141–0143, `apps/ethv-extension`); mô tả ở `docs/engineering/ethv-extension.md`, danh mục thử ở `docs/engineering/ethv-extension-sandbox-checklist.md`, hướng dẫn nhân viên ở `docs/user-guide/ethv-dien-san.md`. Thử trên trang giả bằng Chromium thật; **chưa thử trên eTHV thật.**
+
+| # | Việc | Ai | Ghi chú |
+|---|---|---|---|
+| G1 | **Ảnh chụp eTHV (đã che dữ liệu cá nhân)** để chỉnh nhãn/kiểu ô: ô "Tệp đính kèm", giá trị các danh sách chọn, màn sau khi gửi (thành công/lỗi), danh sách và màn chi tiết, ba form còn lại | 🧑 | Nhãn hiện là suy đoán từ ảnh đã có. Không gửi ảnh có CCCD/số thẻ/ngày sinh thật |
+| G2 | **Quyết D1:** số vi bằng pháp lý (văn phòng tự đặt) so với số hồ sơ hệ thống cấp tự động; đối chiếu hiện theo số vi bằng nhập ở hồ sơ | 🧑 ⚖ | Ảnh hưởng đối chiếu hai chiều |
+| G3 | **Khóa ký Ed25519 cho production** (`ETHV_SIGNING_KEY`, `ETHV_SIGNING_KID`): tạo, cất bản sao ngoài máy chủ, đặt `.env`, deploy tay | 🧑 duyệt, 🤖 làm | **Chưa đặt.** Chưa có khóa thì cấp phiếu trả 503 (tính năng tắt) |
+| G4 | **Hỏi/xin phép Sở Tư pháp và Kyta/FPT IS** về việc điền sẵn form (thư nháp ở mục 10 kế hoạch, chưa gửi) | 🧑 | Không tự gửi thư ra ngoài |
+| G5 | **Phân phối tiện ích** cho máy nhân viên (tải gói giải nén, hay chính sách Chrome/Edge doanh nghiệp, hay đưa lên cửa hàng); quy trình nâng phiên bản | 🧑 quyết, 🤖 làm | Hiện chỉ "Tải tiện ích đã giải nén" |
+| G6 | **Đính kèm bản scan tự động** (cần ảnh ô "Tệp đính kèm", G1) | 🤖 | Hiện nhân viên đính kèm tay |
+| G7 | Mở rộng sang Tống đạt, Xác minh THA, Tổ chức THA | 🤖 | Cần ảnh form (G1) |
+| G8 | Ràng buộc "3 ngày làm việc" để khai báo: đối chiếu văn bản pháp luật | ⚖ | Đang là giả định từ kế hoạch |
+| G9 | Chạy test e2e tiện ích (`test:e2e`, cần Chromium) trong CI | 🤖 | Hiện chạy cục bộ/đám mây, chưa có job |

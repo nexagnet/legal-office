@@ -283,7 +283,7 @@ export class DmsEthvController {
     };
   }
 
-  /** Khóa công khai để cấu hình tiện ích (chỉ khóa công khai; khóa riêng không rời server). 404 khi tính năng tắt. */
+  /** Khóa công khai để cấu hình tiện ích (chỉ khóa công khai; khóa riêng không rời server). 503 khi tính năng tắt (chưa đặt khóa ký). */
   @Get('ethv/public-keys')
   publicKeys() {
     if (!this.signer)

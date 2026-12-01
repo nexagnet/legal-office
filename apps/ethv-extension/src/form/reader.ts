@@ -129,8 +129,11 @@ export function readDeclaration(doc: Document, f: EthvFields): DeclaredRecord | 
 
 /**
  * Đọc danh sách "Dữ liệu đã khai báo" (bảng có cột mã khai báo và số vi bằng) để đối chiếu hai chiều. Chỉ đọc chữ hiển thị;
- * tối đa 500 dòng. Không có bảng như vậy thì mảng rỗng.
+ * đọc tối đa `MAX_LISTED_ROWS + 1` dòng để người gọi biết danh sách bị cắt (khi đó không được đối chiếu chiều "thiếu").
+ * Không có bảng như vậy thì mảng rỗng.
  */
+export const MAX_LISTED_ROWS = 500;
+
 export function readDeclaredList(doc: Document): ListedItem[] {
   const out: ListedItem[] = [];
   for (const table of Array.from(doc.querySelectorAll('table'))) {
@@ -152,7 +155,7 @@ export function readDeclaredList(doc: Document): ListedItem[] {
         code: text(cells[iCode]) || null,
         status: iStatus < 0 ? null : text(cells[iStatus]) || null,
       });
-      if (out.length >= 500) return out;
+      if (out.length > MAX_LISTED_ROWS) return out;
     }
   }
   return out;
