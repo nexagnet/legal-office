@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
@@ -15,9 +16,17 @@ import {
 import type { AuthenticatedActor } from '../http/actor';
 import { ActorGuard, CurrentActor } from '../http/actor.guard';
 import { VibangRepo } from '../vibang/vibang.repo';
-import { respond } from './dms-http';
+import { parse, respond, uuid } from './dms-http';
+import { z } from 'zod';
 import { mergeCaseExtras } from './dms-extras';
-import { ETHV_MIN_EXTENSION, ETHV_TICKET_TTL_SECONDS, type EthvSigner } from './ethv-ticket';
+import {
+  ETHV_MIN_EXTENSION,
+  ETHV_RECEIPT_TTL_SECONDS,
+  ETHV_TICKET_TTL_SECONDS,
+  type EthvSigner,
+} from './ethv-ticket';
+import { compareEthvObserved } from './ethv-compare';
+import { isEthvOverdue } from './ethv-deadline';
 import {
   ETHV_NOTE_MAX,
   buildEthvVibang,
@@ -181,6 +190,51 @@ export async function computeEthvExport(
   };
 }
 
+interface TicketRow {
+  readonly ticket_id: string;
+  readonly case_id: string;
+  readonly office_id: string;
+  readonly actor_id: string;
+  readonly payload_sha256: string;
+  readonly scan_sha256: string | null;
+  readonly expires_at: string | Date;
+  readonly state: string | null;
+}
+
+/** Lịch làm việc của văn phòng để tính hạn 3 ngày làm việc (mặc định thứ Hai đến thứ Sáu, không ngày lễ). */
+async function loadWorkingCalendar(repo: VibangRepo, a: AuthenticatedActor, officeId: string) {
+  const rows = await repo.rows<{
+    kind: string;
+    day: string | null;
+    weekdays: number[] | null;
+  }>(a.tenantId, 'of_search_calendar', [a.tenantId, a.userId, officeId]);
+  return {
+    workingWeekdays: rows.find((r) => r.kind === 'WEEKDAYS')?.weekdays ?? [1, 2, 3, 4, 5],
+    holidays: rows
+      .filter((r) => r.kind === 'HOLIDAY' && r.day !== null)
+      .map((r) => r.day as string),
+  };
+}
+
+const observedField = z.string().max(5000).nullable().optional();
+const beginBody = z.object({ overdueAck: z.boolean().optional() }).strict();
+const completeBody = z
+  .object({
+    ethvCode: z.string().trim().min(1).max(100),
+    ethvStatus: z.string().trim().max(100).nullable().optional(),
+    observed: z
+      .object({
+        soVibang: observedField,
+        ngayLap: observedField,
+        thvHoTen: observedField,
+        thvSoThe: observedField,
+        thongTinSuKien: observedField,
+      })
+      .strict(),
+  })
+  .strict();
+const reopenBody = z.object({ reason: z.string().trim().min(1).max(1000) }).strict();
+
 export const ETHV_SIGNER = Symbol('ETHV_SIGNER');
 
 /**
@@ -277,6 +331,125 @@ export class DmsEthvController {
       minExt: ETHV_MIN_EXTENSION,
     });
     return { ticketId, ticket, expiresAt: new Date(exp * 1000).toISOString() };
+  }
+
+  /**
+   * "Bắt đầu" (ngay trước khi tiện ích điền form): kiểm lại toàn bộ điều kiện nghiệp vụ theo dữ liệu hiện hành, không tin phiếu
+   * đã phát trước đó. Phiếu phải còn mở, của chính người bấm, nội dung và scan chưa đổi, số không trùng, chưa khai báo. Quá hạn
+   * 3 ngày làm việc không chặn cứng nhưng phải có `overdueAck` và được ghi lại. Trả biên nhận có chữ ký cho tiện ích.
+   */
+  @Post('ethv-tickets/:ticketId/begin')
+  @HttpCode(HttpStatus.OK)
+  async beginTicket(
+    @CurrentActor() a: AuthenticatedActor,
+    @Param('ticketId', ParseUUIDPipe) ticketId: string,
+    @Body() body: unknown,
+  ) {
+    if (!this.signer)
+      throw new HttpException(
+        { code: 'ETHV_SIGNING_NOT_CONFIGURED', label: null },
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    const b = parse(beginBody, body ?? {});
+    const t = await this.ownTicket(a, ticketId);
+    const r = await computeEthvExport(this.repo, a, t.case_id);
+    if (!r.ready)
+      throw new HttpException(
+        { code: 'ETHV_NOT_READY', label: null, issues: r.issues },
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    const cal = await loadWorkingCalendar(this.repo, a, r.officeId);
+    const overdue = isEthvOverdue(r.fields.ngayLap, new Date(), cal);
+    const op = await this.repo.call(a.tenantId, 'dms_ethv_ticket_begin', [
+      a.tenantId,
+      a.userId,
+      ticketId,
+      r.payloadSha256,
+      r.scan?.sha256 ?? null,
+      overdue,
+      b.overdueAck === true,
+    ]);
+    respond(op);
+    const at = Math.floor(Date.now() / 1000);
+    const receipt = this.signer.signReceipt({
+      v: 1,
+      kid: this.signer.kid,
+      tid: ticketId,
+      case: t.case_id,
+      actor: a.userId,
+      fh: r.payloadSha256,
+      at,
+      exp: at + ETHV_RECEIPT_TTL_SECONDS,
+    });
+    return {
+      receipt,
+      overdue,
+      expiresAt: new Date((at + ETHV_RECEIPT_TTL_SECONDS) * 1000).toISOString(),
+    };
+  }
+
+  /**
+   * Hoàn tất sau khi gửi: tiện ích báo mã khai báo/trạng thái và giá trị đọc lại từ eTHV. Server so với 5 ô hiện hành của hồ
+   * sơ rồi ghi sự kiện (khớp hoặc lệch, chỉ lưu tên ô lệch). Ô không đọc lại được không tính là khớp.
+   */
+  @Post('ethv-tickets/:ticketId/complete')
+  @HttpCode(HttpStatus.OK)
+  async completeTicket(
+    @CurrentActor() a: AuthenticatedActor,
+    @Param('ticketId', ParseUUIDPipe) ticketId: string,
+    @Body() body: unknown,
+  ) {
+    const b = parse(completeBody, body);
+    const t = await this.ownTicket(a, ticketId);
+    const r = await computeEthvExport(this.repo, a, t.case_id);
+    const cmp = compareEthvObserved(r.fields, b.observed);
+    const contentChanged = r.payloadSha256 !== t.payload_sha256;
+    const match = cmp.match && !contentChanged;
+    const op = await this.repo.call(a.tenantId, 'dms_ethv_ticket_complete', [
+      a.tenantId,
+      a.userId,
+      ticketId,
+      b.ethvCode,
+      b.ethvStatus ?? null,
+      match,
+      JSON.stringify({
+        mismatch: cmp.mismatch,
+        unobserved: cmp.unobserved,
+        contentChanged,
+      }),
+    ]);
+    const reply = respond(op);
+    return { ...reply, match, mismatch: cmp.mismatch, unobserved: cmp.unobserved, contentChanged };
+  }
+
+  /** Mở lại hồ sơ đã khai báo để khai báo lần nữa. Chỉ Admin văn phòng, bắt buộc có lý do; không xóa gì. */
+  @Post('cases/:id/ethv-reopen')
+  @HttpCode(HttpStatus.OK)
+  async reopen(
+    @CurrentActor() a: AuthenticatedActor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: unknown,
+  ) {
+    const b = parse(reopenBody, body);
+    const op = await this.repo.call(a.tenantId, 'dms_ethv_case_reopen', [
+      a.tenantId,
+      a.userId,
+      id,
+      b.reason,
+    ]);
+    return respond(op);
+  }
+
+  private async ownTicket(a: AuthenticatedActor, ticketId: string): Promise<TicketRow> {
+    parse(uuid, ticketId);
+    const rows = await this.repo.rows<TicketRow>(a.tenantId, 'dms_ethv_ticket_get', [
+      a.tenantId,
+      a.userId,
+      ticketId,
+    ]);
+    if (!rows[0])
+      throw new HttpException({ code: 'ETHV_TICKET_NOT_FOUND', label: null }, HttpStatus.NOT_FOUND);
+    return rows[0];
   }
 
   /** Các sự kiện khai báo eTHV của một hồ sơ (mới nhất trước); người xem được hồ sơ mới thấy. */

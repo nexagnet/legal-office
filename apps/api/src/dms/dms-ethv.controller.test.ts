@@ -5,6 +5,7 @@ import type { VibangRepo } from '../vibang/vibang.repo';
 import { DmsEthvController, ethvPayloadHash, pickEthvScan } from './dms-ethv.controller';
 import { generateKeyPairSync } from 'node:crypto';
 import { loadEthvSigner, verifyEthvTicket } from './ethv-ticket';
+import { verify } from 'node:crypto';
 
 const actor = { userId: 'u1', tenantId: 't1' } as AuthenticatedActor;
 const CASE = '11111111-1111-4111-8111-111111111111';
@@ -19,6 +20,8 @@ interface Fixture {
   files?: Record<string, Array<Record<string, unknown>>>;
   signer?: boolean;
   callResult?: { ok: boolean; code: string; label: string | null };
+  ticket?: Record<string, unknown> | null;
+  holidays?: string[];
 }
 
 const keys = generateKeyPairSync('ed25519');
@@ -55,6 +58,9 @@ function controller(fx: Fixture) {
       if (fn === 'of_search_thv_cards') return fx.cards ?? [];
       if (fn === 'dms_list_documents') return fx.docs ?? [];
       if (fn === 'dms_list_files') return fx.files?.[args[2] as string] ?? [];
+      if (fn === 'dms_ethv_ticket_get') return fx.ticket ? [fx.ticket] : [];
+      if (fn === 'of_search_calendar')
+        return (fx.holidays ?? []).map((day) => ({ kind: 'HOLIDAY', day, weekdays: null }));
       throw new Error(`unexpected ${fn}`);
     },
   } as unknown as VibangRepo;
@@ -276,5 +282,169 @@ describe('DmsEthvController.issueTicket', () => {
       alg: 'Ed25519',
     });
     expect(() => controller(ready({ signer: false })).ctl.publicKeys()).toThrow();
+  });
+});
+
+describe('DmsEthvController.begin / complete / reopen', () => {
+  const TICKET = '44444444-4444-4444-8444-444444444444';
+  const scanFiles = {
+    d1: [
+      {
+        id: 'f1',
+        is_scan: true,
+        version: 1,
+        sha256: 'c'.repeat(64),
+        mime: 'application/pdf',
+        size_bytes: 10,
+      },
+    ],
+  };
+  const base = (over: Fixture = {}): Fixture => {
+    const fields = {
+      soVibang: '37/2026/VB-THV',
+      ngayLap: '31/10/2026',
+      thvHoTen: 'Nguyễn Văn Test',
+      thvSoThe: 'TEST-001',
+      thongTinSuKien: 'Ghi nhận sự kiện A',
+    };
+    return {
+      caseRow: goodCase,
+      cards: [goodCard],
+      docs: [{ id: 'd1', is_official: true, scan_count: 1, created_at: 'x' }],
+      files: scanFiles,
+      ticket: {
+        ticket_id: TICKET,
+        case_id: CASE,
+        office_id: OFFICE,
+        actor_id: 'u1',
+        payload_sha256: ethvPayloadHash(fields),
+        scan_sha256: 'c'.repeat(64),
+        expires_at: new Date(Date.now() + 60_000).toISOString(),
+        state: 'BEGUN',
+      },
+      ...over,
+    };
+  };
+
+  it('bắt đầu: kiểm lại dữ liệu hiện hành, báo quá hạn cho DB, trả biên nhận ký đúng', async () => {
+    const { ctl, callArgs, calls } = controller(base());
+    const r = await ctl.beginTicket(actor, TICKET, { overdueAck: true });
+    expect(calls).toContain('dms_ethv_ticket_begin');
+    // Ngày lập 31/10/2026 đã quá 3 ngày làm việc so với hôm nay.
+    expect(r.overdue).toBe(true);
+    const args = callArgs.at(-1)!;
+    expect(args[2]).toBe(TICKET);
+    expect(args[5]).toBe(true);
+    expect(args[6]).toBe(true);
+    const [head, body, sig] = [
+      r.receipt.split('.').slice(0, 2).join('.'),
+      r.receipt.split('.')[1]!,
+      r.receipt.split('.')[2]!,
+    ];
+    expect(r.receipt.startsWith('r1.')).toBe(true);
+    expect(
+      verify(null, Buffer.from(head, 'utf8'), keys.publicKey, Buffer.from(sig, 'base64url')),
+    ).toBe(true);
+    const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    expect(payload).toMatchObject({ tid: TICKET, case: CASE, actor: 'u1', kid: signer.kid });
+    expect(payload.exp - payload.at).toBe(1800);
+  });
+
+  it('bắt đầu: hồ sơ không còn sẵn sàng thì 422 và không gọi DB', async () => {
+    const { ctl, calls } = controller(base({ cards: [] }));
+    await expect(ctl.beginTicket(actor, TICKET, {})).rejects.toMatchObject({ status: 422 });
+    expect(calls).not.toContain('dms_ethv_ticket_begin');
+  });
+
+  it('bắt đầu: phiếu của người khác hoặc không có thì 404; DB từ chối thì giữ mã lỗi', async () => {
+    const miss = controller(base({ ticket: null }));
+    await expect(miss.ctl.beginTicket(actor, TICKET, {})).rejects.toMatchObject({ status: 404 });
+    const changed = controller(
+      base({ callResult: { ok: false, code: 'ETHV_CONTENT_CHANGED', label: null } }),
+    );
+    await expect(changed.ctl.beginTicket(actor, TICKET, {})).rejects.toMatchObject({
+      status: 409,
+    });
+  });
+
+  it('bắt đầu: tính năng tắt thì 503; body lạ thì 400', async () => {
+    await expect(
+      controller(base({ signer: false })).ctl.beginTicket(actor, TICKET, {}),
+    ).rejects.toMatchObject({ status: 503 });
+    await expect(controller(base()).ctl.beginTicket(actor, TICKET, { x: 1 })).rejects.toMatchObject(
+      {
+        status: 400,
+      },
+    );
+  });
+
+  it('hoàn tất: giá trị đọc lại khớp thì ghi khớp, lệch thì ghi tên ô lệch', async () => {
+    const fields = {
+      soVibang: '37/2026/VB-THV',
+      ngayLap: '31/10/2026',
+      thvHoTen: 'Nguyễn Văn Test',
+      thvSoThe: 'TEST-001',
+      thongTinSuKien: 'Ghi nhận sự kiện A',
+    };
+    const ok = controller(base());
+    const r1 = await ok.ctl.completeTicket(actor, TICKET, {
+      ethvCode: 'MA-001',
+      ethvStatus: 'Chờ duyệt',
+      observed: fields,
+    });
+    expect(r1.match).toBe(true);
+    expect(ok.callArgs.at(-1)!.slice(3, 6)).toEqual(['MA-001', 'Chờ duyệt', true]);
+
+    const bad = controller(base());
+    const r2 = await bad.ctl.completeTicket(actor, TICKET, {
+      ethvCode: 'MA-002',
+      observed: { ...fields, thvSoThe: 'SAI', ngayLap: null },
+    });
+    expect(r2.match).toBe(false);
+    expect(r2.mismatch).toEqual(['thvSoThe']);
+    expect(r2.unobserved).toEqual(['ngayLap']);
+    expect(JSON.parse(bad.callArgs.at(-1)![6] as string)).toEqual({
+      mismatch: ['thvSoThe'],
+      unobserved: ['ngayLap'],
+      contentChanged: false,
+    });
+  });
+
+  it('hoàn tất: nội dung hồ sơ đã đổi sau khi phát phiếu thì không coi là khớp', async () => {
+    const fx = base();
+    (fx.ticket as Record<string, unknown>).payload_sha256 = 'e'.repeat(64);
+    const { ctl } = controller(fx);
+    const r = await ctl.completeTicket(actor, TICKET, {
+      ethvCode: 'MA-003',
+      observed: {
+        soVibang: '37/2026/VB-THV',
+        ngayLap: '31/10/2026',
+        thvHoTen: 'Nguyễn Văn Test',
+        thvSoThe: 'TEST-001',
+        thongTinSuKien: 'Ghi nhận sự kiện A',
+      },
+    });
+    expect(r.match).toBe(false);
+    expect(r.contentChanged).toBe(true);
+  });
+
+  it('hoàn tất: thiếu mã khai báo thì 400', async () => {
+    await expect(
+      controller(base()).ctl.completeTicket(actor, TICKET, { ethvCode: '  ', observed: {} }),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('mở lại: cần lý do; DB từ chối quyền thì 403', async () => {
+    await expect(controller(base()).ctl.reopen(actor, CASE, { reason: '' })).rejects.toMatchObject({
+      status: 400,
+    });
+    const denied = controller(base({ callResult: { ok: false, code: 'ADMIN_ONLY', label: null } }));
+    await expect(denied.ctl.reopen(actor, CASE, { reason: 'eTHV trả lại' })).rejects.toMatchObject({
+      status: 403,
+    });
+    const ok = controller(base({ callResult: { ok: true, code: 'ETHV_REOPENED', label: null } }));
+    await expect(ok.ctl.reopen(actor, CASE, { reason: 'eTHV trả lại' })).resolves.toMatchObject({
+      code: 'ETHV_REOPENED',
+    });
   });
 });

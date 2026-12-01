@@ -42,7 +42,25 @@ export interface EthvTicketPayload {
   readonly minExt: string;
 }
 
+/**
+ * Biên nhận "bắt đầu": server xác nhận đã kiểm lại điều kiện nghiệp vụ ngay trước khi điền form. Tiện ích chỉ điền khi có
+ * biên nhận hợp lệ cho đúng phiếu. Dạng `r1.<payload base64url>.<chữ ký base64url>`.
+ */
+export interface EthvReceiptPayload {
+  readonly v: 1;
+  readonly kid: string;
+  readonly tid: string;
+  readonly case: string;
+  readonly actor: string;
+  /** Băm 5 ô đã kiểm lúc bắt đầu (bằng `fh` của phiếu). */
+  readonly fh: string;
+  readonly at: number;
+  readonly exp: number;
+}
+
 export const ETHV_TICKET_TTL_SECONDS = 10 * 60;
+/** Sau khi bắt đầu, nhân viên có từng này giây để điền, xem lại và bấm Gửi. */
+export const ETHV_RECEIPT_TTL_SECONDS = 30 * 60;
 export const ETHV_MIN_EXTENSION = '0.1.0';
 
 const b64u = (b: Buffer): string => b.toString('base64url');
@@ -52,6 +70,7 @@ export interface EthvSigner {
   /** SPKI DER, base64 (chuẩn), để dán vào cấu hình tiện ích. */
   readonly publicKeyBase64: string;
   sign(payload: EthvTicketPayload): string;
+  signReceipt(payload: EthvReceiptPayload): string;
 }
 
 /** Nạp khóa từ biến môi trường. Thiếu khóa thì null: tính năng tắt (mặc định an toàn, kể cả production). */
@@ -68,6 +87,7 @@ export function loadEthvSigner(env: NodeJS.ProcessEnv): EthvSigner | null {
     kid,
     publicKeyBase64,
     sign: (payload) => signEthvTicket(payload, key),
+    signReceipt: (payload) => signEthvReceipt(payload, key),
   };
 }
 
@@ -79,6 +99,11 @@ function parsePrivateKey(raw: string): KeyObject {
 
 export function signEthvTicket(payload: EthvTicketPayload, key: KeyObject): string {
   const head = `v1.${b64u(Buffer.from(JSON.stringify(payload), 'utf8'))}`;
+  return `${head}.${b64u(edSign(null, Buffer.from(head, 'utf8'), key))}`;
+}
+
+export function signEthvReceipt(payload: EthvReceiptPayload, key: KeyObject): string {
+  const head = `r1.${b64u(Buffer.from(JSON.stringify(payload), 'utf8'))}`;
   return `${head}.${b64u(edSign(null, Buffer.from(head, 'utf8'), key))}`;
 }
 
