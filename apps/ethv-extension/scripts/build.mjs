@@ -1,10 +1,13 @@
 import { build } from 'esbuild';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const out = join(root, 'dist');
+// Bản thử trên máy (e2e): thêm quyền cố định cho máy thử localhost để khỏi cần bấm cấp quyền. KHÔNG phát hành bản này.
+const e2e = process.argv.includes('--e2e');
+const out = join(root, e2e ? 'dist-e2e' : 'dist');
 
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
@@ -34,5 +37,6 @@ const declared = /EXTENSION_VERSION = '([^']+)'/.exec(versionSrc)?.[1];
 if (declared !== manifest.version) {
   throw new Error(`Phiên bản không khớp: manifest ${manifest.version}, mã nguồn ${declared}`);
 }
+if (e2e) manifest.host_permissions = ['http://localhost/*', 'http://127.0.0.1/*'];
 await writeFile(join(out, 'manifest.json'), JSON.stringify(manifest, null, 2));
 await cp(join(root, 'src/options.html'), join(out, 'options.html'));
