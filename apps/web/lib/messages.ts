@@ -221,6 +221,21 @@ const MESSAGES: Record<string, string> = {
   INVALID_INPUT: 'Thông tin chưa hợp lệ. Kiểm tra lại các trường bắt buộc.',
   SELF_APPROVAL_NOT_ALLOWED: 'Người đề xuất không được tự duyệt yêu cầu của mình.',
   ACCOUNT_LOCKED: 'Tài khoản tạm khóa 15 phút do đăng nhập sai nhiều lần.',
+  ETHV_SIGNING_NOT_CONFIGURED: 'Tính năng đẩy sang eTHV chưa được bật trên hệ thống này.',
+  ETHV_NOT_READY: 'Hồ sơ chưa đủ điều kiện khai báo. Xử lý các lỗi màu đỏ trước.',
+  ETHV_ALREADY_DECLARED: 'Hồ sơ này đã được khai báo lên eTHV.',
+  ETHV_NOT_DECLARED: 'Hồ sơ chưa có khai báo nào để mở lại.',
+  ETHV_TICKET_NOT_FOUND: 'Không thấy phiếu đẩy. Hãy đẩy lại từ trang hồ sơ.',
+  ETHV_TICKET_NOT_YOURS: 'Phiếu này của người khác.',
+  ETHV_TICKET_NOT_OPEN: 'Phiếu đã dùng hoặc đã bị thay bằng phiếu mới. Hãy đẩy lại.',
+  ETHV_TICKET_EXPIRED: 'Phiếu đã hết hạn. Hãy đẩy lại.',
+  ETHV_TICKET_NOT_BEGUN: 'Phiếu chưa bắt đầu khai báo.',
+  ETHV_CONTENT_CHANGED: 'Hồ sơ đã bị sửa sau khi tạo phiếu. Hãy đẩy lại.',
+  ETHV_SCAN_CHANGED: 'Tệp scan của hồ sơ đã đổi sau khi tạo phiếu. Hãy đẩy lại.',
+  ETHV_NUMBER_DUPLICATE: 'Số vi bằng này đã dùng cho một hồ sơ khác đã khai báo.',
+  ETHV_CODE_DUPLICATE: 'Mã khai báo này đã gắn với một hồ sơ khác.',
+  ETHV_OVERDUE_ACK_REQUIRED: 'Hồ sơ quá hạn khai báo 3 ngày làm việc. Cần xác nhận khai báo muộn.',
+  ETHV_VIBANG_ONLY: 'Chỉ dùng cho hồ sơ vi bằng.',
 };
 
 export function messageFor(code: string | undefined): string {

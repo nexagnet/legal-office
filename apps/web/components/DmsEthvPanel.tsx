@@ -1,6 +1,8 @@
 import { CopyValueButton } from './CopyValueButton';
 import { InfoCard } from './ui/case-detail';
-import type { EthvExport, EthvFields } from '../lib/dms-ethv';
+import type { EthvDeclaration, EthvExport, EthvFields } from '../lib/dms-ethv';
+import { DmsEthvPushButton } from './DmsEthvPushButton';
+import { DmsEthvStatus } from './DmsEthvStatus';
 
 const ROWS: readonly (readonly [keyof EthvFields, string])[] = [
   ['soVibang', 'Số vi bằng'],
@@ -14,7 +16,17 @@ const ROWS: readonly (readonly [keyof EthvFields, string])[] = [
  * Dữ liệu để khai báo hồ sơ vi bằng lên eTHV: 5 ô đúng định dạng của eTHV, mỗi ô có nút sao chép. Hệ thống không tự gửi gì sang
  * eTHV; nhân viên dán vào form của eTHV và tự bấm Gửi. Lỗi chặn (đỏ) phải xử lý theo quy trình sửa đổi hồ sơ trước.
  */
-export function DmsEthvPanel({ data }: { readonly data: EthvExport }) {
+export function DmsEthvPanel({
+  data,
+  declaration,
+  userId,
+  isAdmin = false,
+}: {
+  readonly data: EthvExport;
+  readonly declaration?: EthvDeclaration;
+  readonly userId?: string | null;
+  readonly isAdmin?: boolean;
+}) {
   const errors = data.issues.filter((i) => i.severity === 'error');
   const warnings = data.issues.filter((i) => i.severity === 'warning');
   return (
@@ -77,7 +89,13 @@ export function DmsEthvPanel({ data }: { readonly data: EthvExport }) {
             );
           })}
         </dl>
+        {data.ready && userId && !declaration?.declared ? (
+          <DmsEthvPushButton caseId={data.caseId} userId={userId} />
+        ) : null}
       </InfoCard>
+      {declaration ? (
+        <DmsEthvStatus caseId={data.caseId} declaration={declaration} isAdmin={isAdmin} />
+      ) : null}
       <InfoCard title="Tệp đính kèm trên eTHV" id="ethv-scan">
         {data.scan ? (
           <p className="m-0 text-sm">
