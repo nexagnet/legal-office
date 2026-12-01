@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../app.module';
 import { SyntheticHeaderResolver } from '../http/actor';
 import { LocalFileStore } from '../storage/file-store';
+import { loadEthvSigner } from '../dms/ethv-ticket';
 import { withRequiredColumns } from './dms-required-fixture';
 
 // DMS qua HTTP thật + PostgreSQL thật + kho tệp trên đĩa. Toàn bộ dữ liệu giả lập.
@@ -85,6 +86,11 @@ describe.skipIf(!ADMIN_URL)('DMS HTTP (PostgreSQL + kho tệp)', () => {
         pool: appPool,
         resolver: new SyntheticHeaderResolver(),
         fileStore: new LocalFileStore(storeDir),
+        ethvSigner: loadEthvSigner({
+          ETHV_SIGNING_KEY: generateKeyPairSync('ed25519')
+            .privateKey.export({ type: 'pkcs8', format: 'der' })
+            .toString('base64'),
+        }),
       }),
       { logger: false },
     );
@@ -858,5 +864,59 @@ describe.skipIf(!ADMIN_URL)('DMS HTTP (PostgreSQL + kho tệp)', () => {
     expect((await api('GET', `/dms/cases/không-phải-uuid/ethv-export`, U.a)).status).toBe(400);
 
     expect((await api('GET', `/dms/cases/${id()}/ethv-export`, U.a)).status).toBe(404);
+  });
+  it('eTHV: phát phiếu có chữ ký, phiếu cũ bị thay thế, sự kiện chỉ ghi thêm, người ngoài 404', async () => {
+    await owner.query(
+      `INSERT INTO memberships (tenant_id, user_id, office_id, role) VALUES ($1,$2,$3,'THV'),($1,$4,$3,'THV') ON CONFLICT DO NOTHING`,
+      [T, U.a, OFF, U.b],
+    );
+    await owner.query(
+      `INSERT INTO of_thv_cards (tenant_id, office_id, user_id, full_name, card_no, updated_by)
+       VALUES ($1,$2,$3,'Nguyễn Văn Thử','THU-001',$4) ON CONFLICT DO NOTHING`,
+      [T, OFF, U.b, U.a],
+    );
+    const caseId = (
+      await api('POST', '/dms/cases', U.a, {
+        officeId: OFF,
+        domain: 'vibang',
+        title: 'Phiếu eTHV',
+        attributes: { so_ngay_vi_bang: '05/11/2026' },
+      })
+    ).json.label as string;
+    await api('PUT', `/dms/cases/${caseId}/thv`, U.a, { thvUserId: U.b });
+    // Bản nháp: chưa sẵn sàng nên không phát phiếu.
+    expect((await api('POST', `/dms/cases/${caseId}/ethv-tickets`, U.a)).status).toBe(422);
+    await api('POST', `/dms/cases/${caseId}/documents`, U.a, {
+      kind: 'N-04',
+      title: 'Vi bằng',
+      isOfficial: true,
+    });
+    await api('POST', `/dms/thv/cases/${caseId}/confirm`, U.b);
+    expect((await api('POST', `/dms/cases/${caseId}/record`, U.a)).status).toBe(200);
+
+    const keys = await api('GET', '/dms/ethv/public-keys', U.a);
+    expect(keys.status).toBe(200);
+    expect((keys.json.keys as Json[])[0]).toMatchObject({ alg: 'Ed25519' });
+
+    expect((await api('POST', `/dms/cases/${caseId}/ethv-tickets`, U.none)).status).toBe(404);
+    const t1 = await api('POST', `/dms/cases/${caseId}/ethv-tickets`, U.a);
+    expect(t1.status).toBe(201);
+    expect(String(t1.json.ticket)).toMatch(/^v1\.[\w-]+\.[\w-]+$/);
+    const t2 = await api('POST', `/dms/cases/${caseId}/ethv-tickets`, U.a);
+    expect(t2.status).toBe(201);
+    expect(t2.json.ticketId).not.toBe(t1.json.ticketId);
+
+    const ev = await api('GET', `/dms/cases/${caseId}/ethv-events`, U.a);
+    const names = (ev.json.rows as Json[]).map(
+      (r) => `${r.ticket_id === t1.json.ticketId ? '1' : '2'}:${r.event}`,
+    );
+    expect(names).toEqual(['2:ISSUED', '1:SUPERSEDED', '1:ISSUED']);
+    expect((await api('GET', `/dms/cases/${caseId}/ethv-events`, U.none)).json.rows).toEqual([]);
+
+    // Sự kiện và phiếu chỉ ghi thêm, kể cả với chủ cơ sở dữ liệu.
+    await expect(owner.query(`UPDATE dms_ethv_events SET event = 'CANCELLED'`)).rejects.toThrow(
+      /append-only/,
+    );
+    await expect(owner.query(`DELETE FROM dms_ethv_tickets`)).rejects.toThrow(/append-only/);
   });
 });

@@ -119,6 +119,7 @@ const INVALID = new Set([
   'UNKNOWN_PERMISSION',
   'INVALID_OBJECT_KEY',
   'CONFIRM_PHRASE_MISMATCH',
+  'ETHV_VIBANG_ONLY',
 ]);
 
 /** 2xx khi thành công; 403 từ chối quyền; 404 không thấy (kể cả khác tenant); 422 dữ liệu sai; 409 sai trạng thái. */

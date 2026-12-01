@@ -1,18 +1,23 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   Controller,
   Get,
+  HttpCode,
   HttpException,
   HttpStatus,
   Inject,
+  Optional,
   Param,
   ParseUUIDPipe,
+  Post,
   UseGuards,
 } from '@nestjs/common';
 import type { AuthenticatedActor } from '../http/actor';
 import { ActorGuard, CurrentActor } from '../http/actor.guard';
 import { VibangRepo } from '../vibang/vibang.repo';
+import { respond } from './dms-http';
 import { mergeCaseExtras } from './dms-extras';
+import { ETHV_MIN_EXTENSION, ETHV_TICKET_TTL_SECONDS, type EthvSigner } from './ethv-ticket';
 import {
   ETHV_NOTE_MAX,
   buildEthvVibang,
@@ -91,93 +96,197 @@ export function ethvPayloadHash(f: EthvVibangFields): string {
   return createHash('sha256').update(canon, 'utf8').digest('hex');
 }
 
+/** Kết quả tính 5 ô eTHV của một hồ sơ ở thời điểm hiện tại (dùng chung cho xuất, phát phiếu và về sau kiểm lại). */
+export interface EthvComputed {
+  readonly caseId: string;
+  readonly officeId: string;
+  readonly ready: boolean;
+  readonly fields: EthvVibangFields;
+  readonly issues: ReturnType<typeof buildEthvVibang>['issues'];
+  readonly contentLength: number;
+  readonly payloadSha256: string;
+  readonly scan: EthvScan | null;
+}
+
+export async function computeEthvExport(
+  repo: VibangRepo,
+  a: AuthenticatedActor,
+  id: string,
+): Promise<EthvComputed> {
+  const rows = await repo.rows<CaseRow>(a.tenantId, 'dms_get_case', [a.tenantId, a.userId, id]);
+  if (!rows[0])
+    throw new HttpException({ code: 'CASE_NOT_FOUND', label: null }, HttpStatus.NOT_FOUND);
+  const [c] = await mergeCaseExtras(repo, a, rows);
+  if (!c) throw new HttpException({ code: 'CASE_NOT_FOUND', label: null }, HttpStatus.NOT_FOUND);
+  if (c.domain !== 'vibang')
+    throw new HttpException(
+      { code: 'ETHV_EXPORT_VIBANG_ONLY', label: null },
+      HttpStatus.UNPROCESSABLE_ENTITY,
+    );
+
+  let thv: EthvThvCard | null = null;
+  if (c.thv_user_id) {
+    const cards = await repo.rows<ThvCardRow>(a.tenantId, 'of_search_thv_cards', [
+      a.tenantId,
+      a.userId,
+      c.office_id,
+    ]);
+    const k = cards.find((x) => x.user_id === c.thv_user_id);
+    if (k)
+      thv = {
+        fullName: k.full_name,
+        cardNo: k.card_no,
+        status: k.status,
+        effectiveFrom: k.effective_from,
+        effectiveTo: k.effective_to,
+      };
+  }
+
+  const docs = await repo.rows<DocRow>(a.tenantId, 'dms_list_documents', [
+    a.tenantId,
+    a.userId,
+    id,
+  ]);
+  const withFiles = await Promise.all(
+    docs
+      .filter((d) => d.scan_count > 0)
+      .map(async (d) => ({
+        ...d,
+        files: await repo.rows<FileRow>(a.tenantId, 'dms_list_files', [a.tenantId, a.userId, d.id]),
+      })),
+  );
+  const scan = pickEthvScan(withFiles);
+
+  const attrs = c.attributes ?? {};
+  const str = (v: unknown) => (v === null || v === undefined ? null : String(v));
+  const result = buildEthvVibang({
+    status: c.status,
+    voided: c.voided,
+    caseNumber: c.case_number,
+    dateText: str(attrs.so_ngay_vi_bang),
+    content: str(attrs.noi_dung_yeu_cau),
+    thv,
+    hasScan: scan !== null,
+    today: new Date().toISOString().slice(0, 10),
+  });
+  return {
+    caseId: c.id,
+    officeId: c.office_id,
+    ready: result.ready,
+    fields: result.fields,
+    issues: result.issues,
+    contentLength: result.contentLength,
+    payloadSha256: ethvPayloadHash(result.fields),
+    scan,
+  };
+}
+
+export const ETHV_SIGNER = Symbol('ETHV_SIGNER');
+
 /**
- * Xuất dữ liệu hồ sơ Vi bằng đã ghi sổ theo đúng 5 ô của form "Khai báo Vi bằng" trên eTHV (đã chuẩn hóa và kiểm tra), để nhân
- * viên sao chép hoặc để tiện ích trình duyệt điền sẵn. Chỉ đọc: không ghi gì vào hồ sơ. Quyền xem do các hàm `dms_*` quyết định
- * (cùng luật hiển thị với chi tiết hồ sơ); không trả CCCD hay ngày sinh vì Legal Office không lưu.
+ * Dữ liệu hồ sơ Vi bằng đã ghi sổ theo đúng 5 ô của form "Khai báo Vi bằng" trên eTHV (đã chuẩn hóa và kiểm tra), để nhân viên
+ * sao chép (xuất, chỉ đọc) hoặc để tiện ích trình duyệt điền sẵn (phiếu có chữ ký). Quyền xem do các hàm `dms_*` quyết định (cùng
+ * luật hiển thị với chi tiết hồ sơ); không trả CCCD hay ngày sinh vì Legal Office không lưu.
  */
 @Controller('dms')
 @UseGuards(ActorGuard)
 export class DmsEthvController {
-  constructor(@Inject(VibangRepo) private readonly repo: VibangRepo) {}
+  constructor(
+    @Inject(VibangRepo) private readonly repo: VibangRepo,
+    @Optional() @Inject(ETHV_SIGNER) private readonly signer: EthvSigner | null,
+  ) {}
 
   @Get('cases/:id/ethv-export')
   async ethvExport(@CurrentActor() a: AuthenticatedActor, @Param('id', ParseUUIDPipe) id: string) {
-    const rows = await this.repo.rows<CaseRow>(a.tenantId, 'dms_get_case', [
-      a.tenantId,
-      a.userId,
-      id,
-    ]);
-    if (!rows[0])
-      throw new HttpException({ code: 'CASE_NOT_FOUND', label: null }, HttpStatus.NOT_FOUND);
-    const [c] = await mergeCaseExtras(this.repo, a, rows);
-    if (!c) throw new HttpException({ code: 'CASE_NOT_FOUND', label: null }, HttpStatus.NOT_FOUND);
-    if (c.domain !== 'vibang')
+    const r = await computeEthvExport(this.repo, a, id);
+    return {
+      caseId: r.caseId,
+      officeId: r.officeId,
+      ready: r.ready,
+      fields: r.fields,
+      issues: r.issues,
+      contentLength: r.contentLength,
+      noteMax: ETHV_NOTE_MAX,
+      payloadSha256: r.payloadSha256,
+      scan: r.scan,
+    };
+  }
+
+  /** Khóa công khai để cấu hình tiện ích (chỉ khóa công khai; khóa riêng không rời server). 404 khi tính năng tắt. */
+  @Get('ethv/public-keys')
+  publicKeys() {
+    if (!this.signer)
       throw new HttpException(
-        { code: 'ETHV_EXPORT_VIBANG_ONLY', label: null },
+        { code: 'ETHV_SIGNING_NOT_CONFIGURED', label: null },
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    return { keys: [{ kid: this.signer.kid, alg: 'Ed25519', spki: this.signer.publicKeyBase64 }] };
+  }
+
+  /**
+   * Phát phiếu đẩy có chữ ký cho tiện ích. Chỉ khi hồ sơ sẵn sàng (không lỗi chặn): 422 kèm danh sách lỗi. DB kiểm quyền
+   * (như tích "đã trả kết quả"), hồ sơ đã ghi sổ, chưa hủy, chưa khai báo; phiếu cũ còn mở của hồ sơ bị thay thế.
+   */
+  @Post('cases/:id/ethv-tickets')
+  @HttpCode(HttpStatus.CREATED)
+  async issueTicket(@CurrentActor() a: AuthenticatedActor, @Param('id', ParseUUIDPipe) id: string) {
+    if (!this.signer)
+      throw new HttpException(
+        { code: 'ETHV_SIGNING_NOT_CONFIGURED', label: null },
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    const r = await computeEthvExport(this.repo, a, id);
+    if (!r.ready)
+      throw new HttpException(
+        { code: 'ETHV_NOT_READY', label: null, issues: r.issues },
         HttpStatus.UNPROCESSABLE_ENTITY,
       );
+    const ticketId = randomUUID();
+    const iat = Math.floor(Date.now() / 1000);
+    const exp = iat + ETHV_TICKET_TTL_SECONDS;
+    const op = await this.repo.call(a.tenantId, 'dms_ethv_ticket_issue', [
+      a.tenantId,
+      a.userId,
+      id,
+      ticketId,
+      r.payloadSha256,
+      r.scan?.sha256 ?? null,
+      new Date(exp * 1000).toISOString(),
+    ]);
+    respond(op);
+    const ticket = this.signer.sign({
+      v: 1,
+      kid: this.signer.kid,
+      tid: ticketId,
+      tenant: a.tenantId,
+      office: r.officeId,
+      case: id,
+      actor: a.userId,
+      iat,
+      exp,
+      fields: r.fields,
+      fh: r.payloadSha256,
+      scan: r.scan
+        ? {
+            sha256: r.scan.sha256,
+            size: r.scan.sizeBytes,
+            mime: r.scan.mime,
+            path: r.scan.downloadPath,
+          }
+        : null,
+      minExt: ETHV_MIN_EXTENSION,
+    });
+    return { ticketId, ticket, expiresAt: new Date(exp * 1000).toISOString() };
+  }
 
-    let thv: EthvThvCard | null = null;
-    if (c.thv_user_id) {
-      const cards = await this.repo.rows<ThvCardRow>(a.tenantId, 'of_search_thv_cards', [
-        a.tenantId,
-        a.userId,
-        c.office_id,
-      ]);
-      const k = cards.find((x) => x.user_id === c.thv_user_id);
-      if (k)
-        thv = {
-          fullName: k.full_name,
-          cardNo: k.card_no,
-          status: k.status,
-          effectiveFrom: k.effective_from,
-          effectiveTo: k.effective_to,
-        };
-    }
-
-    const docs = await this.repo.rows<DocRow>(a.tenantId, 'dms_list_documents', [
+  /** Các sự kiện khai báo eTHV của một hồ sơ (mới nhất trước); người xem được hồ sơ mới thấy. */
+  @Get('cases/:id/ethv-events')
+  async events(@CurrentActor() a: AuthenticatedActor, @Param('id', ParseUUIDPipe) id: string) {
+    const rows = await this.repo.rows(a.tenantId, 'dms_ethv_events_for_case', [
       a.tenantId,
       a.userId,
       id,
     ]);
-    const withFiles = await Promise.all(
-      docs
-        .filter((d) => d.scan_count > 0)
-        .map(async (d) => ({
-          ...d,
-          files: await this.repo.rows<FileRow>(a.tenantId, 'dms_list_files', [
-            a.tenantId,
-            a.userId,
-            d.id,
-          ]),
-        })),
-    );
-    const scan = pickEthvScan(withFiles);
-
-    const attrs = c.attributes ?? {};
-    const str = (v: unknown) => (v === null || v === undefined ? null : String(v));
-    const result = buildEthvVibang({
-      status: c.status,
-      voided: c.voided,
-      caseNumber: c.case_number,
-      dateText: str(attrs.so_ngay_vi_bang),
-      content: str(attrs.noi_dung_yeu_cau),
-      thv,
-      hasScan: scan !== null,
-      today: new Date().toISOString().slice(0, 10),
-    });
-
-    return {
-      caseId: c.id,
-      officeId: c.office_id,
-      ready: result.ready,
-      fields: result.fields,
-      issues: result.issues,
-      contentLength: result.contentLength,
-      noteMax: ETHV_NOTE_MAX,
-      payloadSha256: ethvPayloadHash(result.fields),
-      scan,
-    };
+    return { rows };
   }
 }

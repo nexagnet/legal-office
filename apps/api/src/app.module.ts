@@ -40,6 +40,8 @@ import { MailSettingsController } from './reminders/mail-settings.controller';
 import { VerificationController } from './verification/verification.controller';
 import { VibangIntakeController } from './vibang/vibang-intake.controller';
 import { FILE_STORE, type FileStore } from './storage/file-store';
+import { ETHV_SIGNER } from './dms/dms-ethv.controller';
+import type { EthvSigner } from './dms/ethv-ticket';
 import { VibangController } from './vibang/vibang.controller';
 import { VibangReadController } from './vibang/vibang-read.controller';
 import { VibangFilesController } from './vibang/vibang-files.controller';
@@ -52,6 +54,8 @@ export interface AppOptions {
   readonly auth?: AuthConfig;
   /** Kho tệp (R2/đĩa). Không đặt = các thao tác cần tệp trả 503. */
   readonly fileStore?: FileStore | null;
+  /** Khóa ký phiếu đẩy eTHV (Ed25519). Không đặt = tính năng phát phiếu tắt (503). */
+  readonly ethvSigner?: EthvSigner | null;
   /** Mailer theo tenant cho email xác thực Admin; không đặt = đọc cấu hình SMTP đã lưu (mặc định). */
   readonly tenantMailer?: TenantMailerResolver;
 }
@@ -114,6 +118,7 @@ export class AppModule {
             }
           : { provide: ACTOR_RESOLVER, useValue: options.resolver },
         { provide: FILE_STORE, useValue: options.fileStore ?? null },
+        { provide: ETHV_SIGNER, useValue: options.ethvSigner ?? null },
         PgService,
         VibangRepo,
         ActorGuard,

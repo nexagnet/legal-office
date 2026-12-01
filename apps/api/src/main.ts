@@ -4,6 +4,7 @@ import pg from 'pg';
 import { AppModule } from './app.module';
 import { resolverFromEnv } from './http/actor';
 import { fileStoreFromEnv } from './storage/file-store';
+import { loadEthvSigner } from './dms/ethv-ticket';
 import { startReminderSchedule } from './reminders/reminder-schedule';
 import { startScanPurgeSchedule } from './dms/scan-purge';
 import { rateLimit, rateRulesFromEnv, securityHeaders } from './http/hardening';
@@ -16,6 +17,7 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(
     AppModule.register({
       fileStore,
+      ethvSigner: loadEthvSigner(process.env),
       pool,
       resolver: process.env.AUTH_MODE === 'password' ? 'session' : resolverFromEnv(),
       auth: {
