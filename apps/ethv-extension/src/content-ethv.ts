@@ -1,10 +1,11 @@
 import { parseConfig } from './lib/config';
-import type { InternalMessage } from './lib/protocol';
+import type { InternalMessage, ListedItem, ReconcileSummary } from './lib/protocol';
 import type { Reply, StateView } from './lib/core';
 import { FIELD_KEYS, type FieldKey } from './lib/types';
 import { defaultDeps } from './form/fill';
 import { installSubmitGuard } from './form/guard';
 import { FormSession, type FormState } from './form/session';
+import { readDeclaration, readDeclaredList, type DeclaredRecord } from './form/reader';
 import { createPanel, type PanelModel, type RowStatus } from './ui';
 
 /**
@@ -27,6 +28,8 @@ const SERVER_MESSAGES: Record<string, string> = {
     'Phiếu đã dùng hoặc đã bị thay bằng phiếu mới. Hãy đẩy lại từ Legal Office.',
   CASE_NOT_RECORDED: 'Hồ sơ chưa ghi sổ hoặc đã bị hủy.',
   ETHV_NOT_READY: 'Hồ sơ chưa đủ điều kiện khai báo. Xem lỗi trên Legal Office.',
+  ETHV_CODE_DUPLICATE: 'Mã khai báo này đã gắn với một hồ sơ khác. Kiểm tra lại mã.',
+  ETHV_TICKET_NOT_BEGUN: 'Phiếu chưa bắt đầu. Bấm "Điền sẵn vào form" trước.',
 };
 
 const REASON_MESSAGES: Record<string, string> = {
@@ -62,17 +65,32 @@ async function main(): Promise<void> {
   let message: PanelModel['message'] = null;
   let overdueConfirm = false;
   let busy = false;
+  let hasReceipt = false;
+  let completed = false;
+  let listItems: ListedItem[] = [];
+  let reconcile: ReconcileSummary | null = null;
+  let listMessage: PanelModel['message'] = null;
+  let found: DeclaredRecord | null = null;
   let uninstallGuard: (() => void) | null = null;
 
   const panel = createPanel(document, {
     onFill: () => void fill(false),
     onOverdueConfirm: () => void fill(true),
     onDiscard: () => void discard(),
+    onRead: () => readCode(),
+    onRecord: (code) => void record(code),
+    onReconcile: () => void runReconcile(),
   });
 
   function draw(): void {
     if (!view) {
-      panel.host.style.display = 'none';
+      // Không có phiếu: chỉ hiện khung đối chiếu khi màn hình đang là danh sách đã khai báo.
+      if (listItems.length === 0) {
+        panel.host.style.display = 'none';
+        return;
+      }
+      panel.host.style.display = '';
+      panel.renderList({ count: listItems.length, busy, message: listMessage, result: reconcile });
       return;
     }
     panel.host.style.display = '';
@@ -81,9 +99,11 @@ async function main(): Promise<void> {
       expiresInSeconds: view.ticket.exp - Math.floor(Date.now() / 1000),
       rows: rowsOf(formState),
       message,
-      canFill: !(formState && formState.kind === 'FILLED_OK'),
+      canFill: !completed && !(formState && formState.kind === 'FILLED_OK'),
       overdueConfirm,
       busy,
+      afterSubmit: hasReceipt && !completed,
+      found: found ? { code: found.code, status: found.status } : null,
     });
   }
 
@@ -124,6 +144,7 @@ async function main(): Promise<void> {
           'error',
         );
       }
+      hasReceipt = true;
       const after = await session.fill();
       formState = after;
       uninstallGuard?.();
@@ -144,6 +165,81 @@ async function main(): Promise<void> {
     }
   }
 
+  function readCode(): void {
+    if (!view) return;
+    found = readDeclaration(document, view.ticket.fields);
+    if (found)
+      say(
+        `Đọc được bản khai báo mã ${found.code}. Kiểm tra rồi bấm "Ghi nhận vào Legal Office".`,
+        'info',
+      );
+    else
+      say(
+        'Không thấy bản khai báo của hồ sơ này trên màn hình hiện tại. Mở danh sách hoặc chi tiết khai báo rồi bấm lại, hoặc nhập mã tay.',
+        'error',
+      );
+  }
+
+  async function record(manualCode: string): Promise<void> {
+    if (!view || busy) return;
+    const code = found?.code ?? manualCode.trim();
+    if (!code) return say('Chưa có mã khai báo. Đọc từ màn hình hoặc nhập tay.', 'error');
+    busy = true;
+    draw();
+    try {
+      const r = await send({
+        kind: 'COMPLETE',
+        ethvCode: code,
+        ethvStatus: found?.status ?? null,
+        observed: found?.observed ?? {},
+      });
+      if (!r.ok) {
+        return say(
+          SERVER_MESSAGES[r.code ?? ''] ??
+            REASON_MESSAGES[r.reason] ??
+            `Không ghi nhận được (${r.code ?? r.reason}).`,
+          'error',
+        );
+      }
+      uninstallGuard?.();
+      uninstallGuard = null;
+      const done =
+        r.match === true
+          ? `Đã ghi nhận mã ${code} vào Legal Office. Nội dung đọc lại khớp hồ sơ.`
+          : `Đã ghi nhận mã ${code} vào Legal Office nhưng CHƯA đối chiếu khớp hết (có ô lệch hoặc không đọc được). Xem trạng thái trên hồ sơ.`;
+      session = null;
+      completed = true;
+      found = null;
+      say(done, r.match === true ? 'ok' : 'error');
+    } finally {
+      busy = false;
+      draw();
+    }
+  }
+
+  async function runReconcile(): Promise<void> {
+    if (busy) return;
+    busy = true;
+    listMessage = null;
+    draw();
+    try {
+      const r = await send({ kind: 'RECONCILE', items: listItems });
+      if (r.ok && r.reconcile) {
+        reconcile = r.reconcile;
+      } else {
+        listMessage = {
+          text:
+            REASON_MESSAGES[r.ok ? '' : r.reason] ??
+            `Không đối chiếu được (${r.ok ? '' : (r.code ?? r.reason)}).`,
+          kind: 'error',
+        };
+      }
+    } finally {
+      busy = false;
+      draw();
+    }
+  }
+
   async function discard(): Promise<void> {
     await send({ kind: 'CLEAR' });
     uninstallGuard?.();
@@ -152,12 +248,17 @@ async function main(): Promise<void> {
     session = null;
     formState = null;
     message = null;
+    hasReceipt = false;
+    completed = false;
+    found = null;
     draw();
   }
 
   async function refresh(): Promise<void> {
+    listItems = readDeclaredList(document);
     const r = await send({ kind: 'GET_STATE' });
     const next = r.ok && r.state ? r.state : null;
+    if (completed) return draw();
     if (!next && view) {
       view = null;
       formState = null;
@@ -167,6 +268,8 @@ async function main(): Promise<void> {
       formState = null;
       session = null;
       message = null;
+      hasReceipt = next.receiptValid;
+      found = null;
     }
     draw();
   }

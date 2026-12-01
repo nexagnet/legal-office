@@ -56,14 +56,19 @@ async function main(): Promise<void> {
           }),
         () => toPage(cfg, { type: 'PUSH_RESULT', ok: false, reason: 'EXTENSION_ERROR' }),
       );
-    } else if (m.type === 'BEGIN_RESULT' || m.type === 'COMPLETE_RESULT') {
+    } else if (
+      m.type === 'BEGIN_RESULT' ||
+      m.type === 'COMPLETE_RESULT' ||
+      m.type === 'RECONCILE_RESULT'
+    ) {
       pending.get(m.requestId)?.(m);
     }
   });
 
   chrome.runtime.onMessage.addListener((msg: ExtMessage, sender, sendResponse) => {
     if (sender.id !== chrome.runtime.id) return false;
-    if (msg.type !== 'NEED_BEGIN' && msg.type !== 'NEED_COMPLETE') return false;
+    if (msg.type !== 'NEED_BEGIN' && msg.type !== 'NEED_COMPLETE' && msg.type !== 'NEED_RECONCILE')
+      return false;
     const wait = waitForPage(msg.requestId, 30_000);
     toPage(cfg, msg);
     void wait.then((r) => sendResponse(r));

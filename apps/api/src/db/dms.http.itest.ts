@@ -1051,4 +1051,17 @@ describe.skipIf(!ADMIN_URL)('DMS HTTP (PostgreSQL + kho tệp)', () => {
     expect(reopened.status).toBe(200);
     expect((await api('POST', `/dms/cases/${caseId}/ethv-tickets`, U.a)).status).toBe(201);
   });
+  it('eTHV: đối chiếu hai chiều theo hồ sơ xem được, người ngoài không thấy hồ sơ nào', async () => {
+    const mine = await api('POST', '/dms/ethv/reconcile', U.a, {
+      items: [{ soVibang: '999/2026/VB-THV', code: 'KB-LA' }],
+    });
+    expect(mine.status).toBe(200);
+    expect(mine.json.notInLegalOffice).toEqual([{ soVibang: '999/2026/VB-THV', code: 'KB-LA' }]);
+    // Các hồ sơ vi bằng đã ghi sổ ở các test trước (chưa khai báo hết) hiện ra ở "thiếu trên eTHV".
+    expect((mine.json.missingOnEthv as Json[]).length).toBeGreaterThan(0);
+    const none = await api('POST', '/dms/ethv/reconcile', U.none, { items: [] });
+    expect(none.status).toBe(200);
+    expect(none.json.missingOnEthv).toEqual([]);
+    expect((await api('POST', '/dms/ethv/reconcile', U.a, { items: 'x' })).status).toBe(400);
+  });
 });

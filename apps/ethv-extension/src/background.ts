@@ -34,6 +34,19 @@ const core = new Core({
   keeper,
   nowSeconds: () => Math.floor(Date.now() / 1000),
   newRequestId: () => crypto.randomUUID(),
+  async findLegalOfficeTab() {
+    const cfg = await getConfig();
+    if (!cfg) return null;
+    const tabs = await chrome.tabs.query({ url: `${cfg.legalOfficeOrigin}/*` });
+    return tabs.find((t) => t.id !== undefined)?.id ?? null;
+  },
+  async askReconcile(tabId, msg) {
+    try {
+      return (await chrome.tabs.sendMessage(tabId, msg)) ?? null;
+    } catch {
+      return null;
+    }
+  },
   async askLegalOffice(tabId, msg) {
     try {
       return (await chrome.tabs.sendMessage(tabId, msg)) ?? null;

@@ -58,6 +58,10 @@ export const LEGAL_OFFICE_PAGE = `<!doctype html><meta charset="utf-8"><title>Le
       var r = await fetch('/api/begin', { method: 'POST', body: JSON.stringify({ ticketId: d.ticketId, overdueAck: d.overdueAck }) }).then(function (x) { return x.json(); });
       window.postMessage(Object.assign({ source: 'legal-office-web', v: 1, type: 'BEGIN_RESULT', requestId: d.requestId }, r), location.origin);
     }
+    if (d.type === 'NEED_RECONCILE') {
+      var rc = await fetch('/api/reconcile', { method: 'POST', body: JSON.stringify({ items: d.items }) }).then(function (x) { return x.json(); });
+      window.postMessage({ source: 'legal-office-web', v: 1, type: 'RECONCILE_RESULT', requestId: d.requestId, ok: true, result: rc }, location.origin);
+    }
     if (d.type === 'NEED_COMPLETE') {
       var c = await fetch('/api/complete', { method: 'POST', body: JSON.stringify(d) }).then(function (x) { return x.json(); });
       window.postMessage(Object.assign({ source: 'legal-office-web', v: 1, type: 'COMPLETE_RESULT', requestId: d.requestId }, c), location.origin);
@@ -68,3 +72,13 @@ export const LEGAL_OFFICE_PAGE = `<!doctype html><meta charset="utf-8"><title>Le
     window.postMessage({ source: 'legal-office-web', v: 1, type: 'PUSH', ticket: t.ticket, actorId: t.actorId }, location.origin);
   };
 </script>`;
+
+/** Màn sau khi gửi: bảng "Dữ liệu đã khai báo" (giả lập). */
+export const RESULT_TABLE = `<!doctype html><meta charset="utf-8"><title>Dữ liệu đã khai báo (giả lập)</title>
+<table>
+  <thead><tr><th>Mã khai báo</th><th>Số vi bằng</th><th>Ngày lập vi bằng</th><th>Thừa hành viên lập vi bằng</th><th>Trạng thái</th></tr></thead>
+  <tbody>
+    <tr><td>KB-2026-0002</td><td>38/2026/VB-THV</td><td>01/11/2026</td><td>Người Khác - OTHER-9</td><td>Đã tiếp nhận</td></tr>
+    <tr><td>KB-2026-0001</td><td>37/2026/VB-THV</td><td>31/10/2026</td><td>Nguyễn Văn Test - TEST-001</td><td>Chờ duyệt</td></tr>
+  </tbody>
+</table>`;

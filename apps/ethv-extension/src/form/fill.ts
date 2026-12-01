@@ -57,7 +57,7 @@ function hasName(text: string, name: string): boolean {
   return stripDiacritics(norm(text)).includes(stripDiacritics(norm(name)));
 }
 
-const matchesThv = (text: string, f: EthvFields): boolean =>
+export const matchesThv = (text: string, f: EthvFields): boolean =>
   hasCardNo(text, f.thvSoThe) && hasName(text, f.thvHoTen);
 
 async function fillThv(el: HTMLElement, f: EthvFields, deps: FillDeps): Promise<FillOutcome> {

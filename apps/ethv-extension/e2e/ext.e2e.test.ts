@@ -195,4 +195,84 @@ describe('tiện ích trên trang giả lập', () => {
     await waitPanel(ethv, 'Không liên lạc được trang Legal Office');
     expect(await ethv.inputValue('#so')).toBe('');
   });
+
+  it('sau khi gửi: đọc mã khai báo trên bảng, ghi nhận vào Legal Office kèm giá trị đọc lại', async () => {
+    await openLo();
+    const ethv = await ctx.newPage();
+    await ethv.goto(`${ETHV_ORIGIN}/form-a`);
+    await waitPanel(ethv, 'Vi bằng');
+    await clickPanel(ethv, 'Điền sẵn vào form');
+    await waitPanel(ethv, 'Đã điền và đọc lại: khớp');
+    await ethv.click('#gui');
+    // Mô phỏng eTHV chuyển sang màn "Dữ liệu đã khai báo".
+    await ethv.goto(`${ETHV_ORIGIN}/result`);
+    await waitPanel(ethv, 'Đọc mã khai báo trên màn hình');
+    await clickPanel(ethv, 'Đọc mã khai báo trên màn hình');
+    await waitPanel(ethv, 'Đọc được mã KB-2026-0001');
+    await clickPanel(ethv, 'Ghi nhận vào Legal Office');
+    await waitPanel(ethv, 'Đã ghi nhận mã KB-2026-0001');
+    expect(sites.stats.complete).toBe(1);
+    expect(sites.stats.lastComplete).toMatchObject({
+      type: 'NEED_COMPLETE',
+      ethvCode: 'KB-2026-0001',
+      ethvStatus: 'Chờ duyệt',
+      observed: {
+        soVibang: '37/2026/VB-THV',
+        ngayLap: '31/10/2026',
+        thvHoTen: 'Nguyễn Văn Test',
+        thvSoThe: 'TEST-001',
+      },
+    });
+    // Phiếu dùng một lần: sau khi ghi nhận không còn phiếu.
+    const [sw] = ctx.serviceWorkers();
+    expect(
+      await sw!.evaluate(async () => (await chrome.storage.session.get('ticket')).ticket),
+    ).toBeUndefined();
+  });
+
+  it('không đọc được thì nhập mã tay: vẫn ghi nhận nhưng các ô chưa đối chiếu', async () => {
+    await openLo();
+    const ethv = await ctx.newPage();
+    await ethv.goto(`${ETHV_ORIGIN}/form-a`);
+    await waitPanel(ethv, 'Vi bằng');
+    await clickPanel(ethv, 'Điền sẵn vào form');
+    await waitPanel(ethv, 'Đã điền và đọc lại: khớp');
+    await ethv.goto(`${ETHV_ORIGIN}/form-b`); // màn không có bản khai báo
+    await waitPanel(ethv, 'Đọc mã khai báo trên màn hình');
+    await clickPanel(ethv, 'Đọc mã khai báo trên màn hình');
+    await waitPanel(ethv, 'Không thấy bản khai báo');
+    await ethv.evaluate(() => {
+      const input = document
+        .getElementById('legal-office-ethv-panel')!
+        .shadowRoot!.querySelector('input')!;
+      input.value = 'KB-TAY-1';
+    });
+    await clickPanel(ethv, 'Ghi nhận vào Legal Office');
+    await waitPanel(ethv, 'Đã ghi nhận mã KB-TAY-1');
+    expect(sites.stats.lastComplete).toMatchObject({ ethvCode: 'KB-TAY-1', observed: {} });
+  });
+
+  it('danh sách đã khai báo (không có phiếu): đọc các dòng và đối chiếu hai chiều qua Legal Office', async () => {
+    const lo = await ctx.newPage();
+    await lo.goto(LO_ORIGIN);
+    await lo.waitForFunction(() =>
+      (window as unknown as { __events: string[] }).__events.includes('READY'),
+    );
+    const ethv = await ctx.newPage();
+    await ethv.goto(`${ETHV_ORIGIN}/result`);
+    await waitPanel(ethv, 'đối chiếu 2 dòng đã khai báo');
+    await clickPanel(ethv, 'Đối chiếu với Legal Office');
+    await waitPanel(ethv, 'Khớp hoàn toàn');
+    expect(sites.stats.reconcileItems).toBe(2);
+    const text = await panelText(ethv);
+    expect(text).toContain('Không có hồ sơ: 38/2026/VB-THV');
+    expect(text).toContain('Quá hạn chưa khai báo: 040/2026/VB-THV');
+  });
+
+  it('trang eTHV không phải danh sách và không có phiếu thì không hiện khung nào', async () => {
+    const ethv = await ctx.newPage();
+    await ethv.goto(`${ETHV_ORIGIN}/form-a`);
+    await ethv.waitForTimeout(1500);
+    expect(await panelText(ethv)).toBe('');
+  });
 });

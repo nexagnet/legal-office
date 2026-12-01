@@ -21,6 +21,18 @@ function setup(opts: { ask?: Ask; now?: () => number; noConfig?: boolean } = {})
     keeper,
     nowSeconds: opts.now ?? (() => NOW + 10),
     newRequestId: () => `req-${++n}`,
+    findLegalOfficeTab: async () => 5,
+    askReconcile: async () => ({
+      ok: true,
+      result: {
+        checked: 1,
+        matched: 1,
+        notInLegalOffice: [],
+        notRecordedHere: [],
+        differs: [],
+        missingOnEthv: [],
+      },
+    }),
     askLegalOffice:
       opts.ask ??
       (async (_tab, msg) => {

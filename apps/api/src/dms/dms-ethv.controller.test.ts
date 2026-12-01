@@ -21,6 +21,7 @@ interface Fixture {
   signer?: boolean;
   callResult?: { ok: boolean; code: string; label: string | null };
   ticket?: Record<string, unknown> | null;
+  overview?: Array<Record<string, unknown>>;
   holidays?: string[];
 }
 
@@ -59,6 +60,7 @@ function controller(fx: Fixture) {
       if (fn === 'dms_list_documents') return fx.docs ?? [];
       if (fn === 'dms_list_files') return fx.files?.[args[2] as string] ?? [];
       if (fn === 'dms_ethv_ticket_get') return fx.ticket ? [fx.ticket] : [];
+      if (fn === 'dms_ethv_overview') return fx.overview ?? [];
       if (fn === 'of_search_calendar')
         return (fx.holidays ?? []).map((day) => ({ kind: 'HOLIDAY', day, weekdays: null }));
       throw new Error(`unexpected ${fn}`);
@@ -446,5 +448,37 @@ describe('DmsEthvController.begin / complete / reopen', () => {
     await expect(ok.ctl.reopen(actor, CASE, { reason: 'eTHV trả lại' })).resolves.toMatchObject({
       code: 'ETHV_REOPENED',
     });
+  });
+});
+
+describe('DmsEthvController.reconcile', () => {
+  it('đối chiếu danh sách eTHV với hồ sơ xem được; danh sách quá dài hoặc sai dạng thì 400', async () => {
+    const { ctl } = controller({
+      overview: [
+        {
+          case_id: CASE,
+          office_id: OFFICE,
+          case_number: '037/2026/VB-THV',
+          number_key: '37/2026/VB-THV',
+          date_text: '31/10/2026',
+          declared: false,
+          ethv_code: null,
+        },
+      ],
+    });
+    const r = await ctl.reconcile(actor, {
+      items: [{ soVibang: '99/2026/VB-THV', code: 'KB-9' }],
+    });
+    expect(r.notInLegalOffice).toHaveLength(1);
+    expect(r.missingOnEthv).toHaveLength(1);
+    expect(r.missingOnEthv[0]).toMatchObject({ caseId: CASE, overdue: true });
+    await expect(ctl.reconcile(actor, { items: [{ soVibang: '' }] })).rejects.toMatchObject({
+      status: 400,
+    });
+    await expect(
+      ctl.reconcile(actor, {
+        items: Array.from({ length: 501 }, () => ({ soVibang: '1/2026/VB-THV' })),
+      }),
+    ).rejects.toMatchObject({ status: 400 });
   });
 });

@@ -14,7 +14,8 @@ export type ExtRequest =
       ethvCode: string;
       ethvStatus: string | null;
       observed: Record<string, string | null | undefined>;
-    };
+    }
+  | { type: 'NEED_RECONCILE'; requestId: string; items: unknown[] };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
@@ -34,7 +35,12 @@ export function readExtMessage(
 }
 
 export function asExtRequest(d: Record<string, unknown>): ExtRequest | null {
-  if (typeof d.requestId !== 'string' || typeof d.ticketId !== 'string') return null;
+  if (typeof d.requestId !== 'string') return null;
+  if (d.type === 'NEED_RECONCILE')
+    return Array.isArray(d.items) && d.items.length <= 500
+      ? { type: 'NEED_RECONCILE', requestId: d.requestId, items: d.items }
+      : null;
+  if (typeof d.ticketId !== 'string') return null;
   if (d.type === 'NEED_BEGIN')
     return {
       type: 'NEED_BEGIN',
@@ -79,6 +85,16 @@ export async function answerExtRequest(
         ...(typeof r.json.code === 'string' ? { code: r.json.code } : {}),
       };
     }
+    if (req.type === 'NEED_RECONCILE') {
+      const r = await post('/dms/ethv/reconcile', { items: req.items });
+      return {
+        ...base,
+        type: 'RECONCILE_RESULT',
+        ok: r.ok,
+        ...(r.ok ? { result: r.json } : {}),
+        ...(typeof r.json.code === 'string' ? { code: r.json.code } : {}),
+      };
+    }
     const r = await post(`/dms/ethv-tickets/${encodeURIComponent(req.ticketId)}/complete`, {
       ethvCode: req.ethvCode,
       ethvStatus: req.ethvStatus,
@@ -94,7 +110,12 @@ export async function answerExtRequest(
   } catch {
     return {
       ...base,
-      type: req.type === 'NEED_BEGIN' ? 'BEGIN_RESULT' : 'COMPLETE_RESULT',
+      type:
+        req.type === 'NEED_BEGIN'
+          ? 'BEGIN_RESULT'
+          : req.type === 'NEED_RECONCILE'
+            ? 'RECONCILE_RESULT'
+            : 'COMPLETE_RESULT',
       ok: false,
       code: 'NETWORK',
     };

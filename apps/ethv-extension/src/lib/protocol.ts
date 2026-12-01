@@ -1,5 +1,23 @@
 import type { FieldKey } from './types';
 
+/** Một dòng đọc từ danh sách đã khai báo trên eTHV. */
+export interface ListedItem {
+  soVibang: string;
+  ngayLap: string | null;
+  code: string | null;
+  status: string | null;
+}
+
+/** Kết quả đối chiếu do server trả (khớp `ReconcileResult` ở API); tiện ích chỉ hiển thị. */
+export interface ReconcileSummary {
+  checked: number;
+  matched: number;
+  notInLegalOffice: { soVibang: string; code: string | null }[];
+  notRecordedHere: { caseNumber: string | null; code: string | null }[];
+  differs: { caseNumber: string | null; issues: string[] }[];
+  missingOnEthv: { caseNumber: string | null; dueDate: string | null; overdue: boolean }[];
+}
+
 /**
  * Giao thức giữa trang Legal Office (window.postMessage) và tiện ích. Mọi thông điệp có `source` và `v`.
  * Trang Legal Office tự gọi API bằng phiên của nhân viên; tiện ích không bao giờ gọi API.
@@ -25,6 +43,13 @@ export type PageMessage =
       ok: boolean;
       match?: boolean;
       code?: string;
+    }
+  | {
+      type: 'RECONCILE_RESULT';
+      requestId: string;
+      ok: boolean;
+      result?: ReconcileSummary;
+      code?: string;
     };
 
 /** Tiện ích -> trang. */
@@ -39,7 +64,8 @@ export type ExtMessage =
       ethvCode: string;
       ethvStatus: string | null;
       observed: Partial<Record<FieldKey, string | null>>;
-    };
+    }
+  | { type: 'NEED_RECONCILE'; requestId: string; items: ListedItem[] };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
@@ -84,6 +110,16 @@ export function readPageMessage(
             ...(typeof d.code === 'string' ? { code: d.code } : {}),
           }
         : null;
+    case 'RECONCILE_RESULT':
+      return typeof d.requestId === 'string' && typeof d.ok === 'boolean'
+        ? {
+            type: 'RECONCILE_RESULT',
+            requestId: d.requestId,
+            ok: d.ok,
+            ...(isObj(d.result) ? { result: d.result as unknown as ReconcileSummary } : {}),
+            ...(typeof d.code === 'string' ? { code: d.code } : {}),
+          }
+        : null;
     default:
       return null;
   }
@@ -100,4 +136,5 @@ export type InternalMessage =
       ethvStatus: string | null;
       observed: Partial<Record<FieldKey, string | null>>;
     }
+  | { kind: 'RECONCILE'; items: ListedItem[] }
   | { kind: 'CLEAR' };
