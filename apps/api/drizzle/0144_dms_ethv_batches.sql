@@ -90,8 +90,10 @@ BEGIN
   IF EXISTS (SELECT 1 FROM dms_ethv_batch_events e WHERE e.tenant_id = p_tenant AND e.batch_id = p_batch AND e.case_id = p_case AND e.event = 'REVIEWED') THEN
     RETURN 'REVIEWED';
   END IF;
+  -- Chỉ tính sự kiện từ lúc duyệt lô: kết quả cũ ngoài lô không được quyết trạng thái hồ sơ trong lô.
   SELECT e.event INTO last_comp FROM dms_ethv_events e
    WHERE e.tenant_id = p_tenant AND e.case_id = p_case AND e.event IN ('COMPLETED_MATCH', 'COMPLETED_MISMATCH', 'REOPENED')
+     AND e.at >= (SELECT bb.created_at FROM dms_ethv_batches bb WHERE bb.tenant_id = p_tenant AND bb.id = p_batch)
    ORDER BY e.id DESC LIMIT 1;
   IF last_comp = 'COMPLETED_MATCH' THEN RETURN 'DONE'; END IF;
   IF last_comp = 'COMPLETED_MISMATCH' THEN RETURN 'NEEDS_REVIEW'; END IF;
@@ -316,7 +318,7 @@ END $$;
 CREATE FUNCTION dms_ethv_batch_issue(p_tenant uuid, p_actor uuid, p_batch uuid, p_case uuid, p_ticket uuid, p_payload_sha256 text,
                                      p_scan_sha256 text, p_expires_at timestamptz, p_daily_cap integer)
 RETURNS vibang_op LANGUAGE plpgsql AS $$
-DECLARE b dms_ethv_batches; st text; pk record; it dms_ethv_batch_items; issued_today integer; op vibang_op;
+DECLARE b dms_ethv_batches; st text; pk record; it dms_ethv_batch_items; issued_today integer; op vibang_op; l record;
 BEGIN
   -- Một lô chỉ phát một phiếu tại một thời điểm.
   PERFORM pg_advisory_xact_lock(hashtextextended('ethv_batch:' || p_batch::text, 0));
@@ -324,6 +326,11 @@ BEGIN
   IF NOT FOUND OR NOT dms_ethv_batch_visible(p_tenant, p_actor, p_batch) THEN
     RETURN vibang_audit(p_tenant, p_actor, 'dms.ethv.batch_issue', false, 'ETHV_BATCH_NOT_FOUND', NULL, NULL, p_batch::text);
   END IF;
+  -- Quyền ghi trên hồ sơ (như phát phiếu) phải có trước MỌI thao tác ghi, kể cả BLOCKED: người chỉ xem không được dừng lô.
+  SELECT * INTO l FROM dms_case_load(p_tenant, p_actor, p_case, 'dms.ethv.batch_issue', 'add_document');
+  IF l.denied IS NOT NULL THEN RETURN ROW(false, l.denied, NULL)::vibang_op; END IF;
+  -- Hạn mức ngày tính theo văn phòng nên khóa thêm theo văn phòng (thứ tự khóa luôn là lô rồi văn phòng).
+  PERFORM pg_advisory_xact_lock(hashtextextended('ethv_batch_office:' || b.office_id::text, 0));
   st := dms_ethv_batch_status(p_tenant, p_batch);
   IF st <> 'RUNNING' THEN
     RETURN vibang_audit(p_tenant, p_actor, 'dms.ethv.batch_issue', false,
@@ -365,13 +372,15 @@ END $$;
 -- Chỉ ghi được cho đúng hồ sơ kế tiếp của lô đang RUNNING và chỉ với lý do cố định.
 CREATE FUNCTION dms_ethv_batch_block(p_tenant uuid, p_actor uuid, p_batch uuid, p_case uuid, p_reason text)
 RETURNS vibang_op LANGUAGE plpgsql AS $$
-DECLARE b dms_ethv_batches; pk record;
+DECLARE b dms_ethv_batches; pk record; l record;
 BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended('ethv_batch:' || p_batch::text, 0));
   SELECT * INTO b FROM dms_ethv_batches WHERE id = p_batch AND tenant_id = p_tenant;
   IF NOT FOUND OR NOT dms_ethv_batch_visible(p_tenant, p_actor, p_batch) THEN
     RETURN vibang_audit(p_tenant, p_actor, 'dms.ethv.batch_block', false, 'ETHV_BATCH_NOT_FOUND', NULL, NULL, p_batch::text);
   END IF;
+  SELECT * INTO l FROM dms_case_load(p_tenant, p_actor, p_case, 'dms.ethv.batch_block', 'add_document');
+  IF l.denied IS NOT NULL THEN RETURN ROW(false, l.denied, NULL)::vibang_op; END IF;
   IF p_reason IS DISTINCT FROM 'NOT_READY' THEN
     RETURN vibang_audit(p_tenant, p_actor, 'dms.ethv.batch_block', false, 'INVALID_INPUT', b.office_id, NULL, p_batch::text);
   END IF;

@@ -1169,6 +1169,15 @@ describe.skipIf(!ADMIN_URL)('DMS HTTP (PostgreSQL + kho tệp)', () => {
     // Người ngoài không thấy lô; không phát được phiếu.
     expect((await api('GET', `/dms/ethv/batches/${batch}`, U.none)).status).toBe(404);
     expect((await api('POST', `/dms/ethv/batches/${batch}/next`, U.none)).status).toBe(404);
+    // Người chỉ có quyền xem hồ sơ thấy được lô nhưng không phát được phiếu và không dừng được lô.
+    expect((await api('GET', `/dms/ethv/batches/${batch}`, U.approver1)).status).toBe(200);
+    const viewerNext = await api('POST', `/dms/ethv/batches/${batch}/next`, U.approver1);
+    expect(viewerNext.status).toBe(403);
+    expect(
+      ((await api('GET', `/dms/ethv/batches/${batch}`, adm)).json.events as Json[]).some(
+        (e) => e.event === 'BLOCKED' || e.event === 'TICKET_ISSUED',
+      ),
+    ).toBe(false);
 
     // Hồ sơ đầu: phát phiếu, phát lại (thay phiếu cũ, tính 2 lượt), bắt đầu thì hồ sơ kế tiếp phải chờ.
     const n1 = await api('POST', `/dms/ethv/batches/${batch}/next`, U.a);
