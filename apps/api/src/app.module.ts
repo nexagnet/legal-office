@@ -26,6 +26,7 @@ import { DmsBrowseController } from './dms/dms-browse.controller';
 import { DmsSearchController } from './dms/dms-search.controller';
 import { DmsPermissionsController } from './dms/dms-permissions.controller';
 import { DmsNumbersController } from './dms/dms-numbers.controller';
+import { DmsEthvBatchController } from './dms/dms-ethv-batch.controller';
 import { DmsEthvController } from './dms/dms-ethv.controller';
 import { DmsThvController } from './dms/dms-thv.controller';
 import { EnforcementCaseController } from './enforcement/enforcement-case.controller';
@@ -99,6 +100,7 @@ export class AppModule {
         DmsNumbersController,
         DmsThvController,
         DmsEthvController,
+        DmsEthvBatchController,
       ],
       providers: [
         { provide: PG_POOL, useValue: options.pool },

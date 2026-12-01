@@ -1051,6 +1051,359 @@ describe.skipIf(!ADMIN_URL)('DMS HTTP (PostgreSQL + kho tệp)', () => {
     expect(reopened.status).toBe(200);
     expect((await api('POST', `/dms/cases/${caseId}/ethv-tickets`, U.a)).status).toBe(201);
   });
+  it('eTHV lô: công tắc mặc định tắt, chỉ Admin duyệt; chạy tuần tự; nội dung đổi sau khi duyệt thì dừng; xác nhận đã xem', async () => {
+    await owner.query(
+      `INSERT INTO memberships (tenant_id, user_id, office_id, role) VALUES ($1,$2,$3,'THV'),($1,$4,$3,'THV') ON CONFLICT DO NOTHING`,
+      [T, U.a, OFF, U.b],
+    );
+    await owner.query(
+      `INSERT INTO of_thv_cards (tenant_id, office_id, user_id, full_name, card_no, updated_by)
+       VALUES ($1,$2,$3,'Nguyễn Văn Thử','THU-001',$4) ON CONFLICT DO NOTHING`,
+      [T, OFF, U.b, U.a],
+    );
+    const adm = id();
+    await owner.query(`INSERT INTO users (id, tenant_id, external_ref) VALUES ($1,$2,$3)`, [
+      adm,
+      T,
+      adm,
+    ]);
+    await owner.query(
+      `INSERT INTO memberships (tenant_id, user_id, office_id, role) VALUES ($1,$2,$3,'ADMIN')`,
+      [T, adm, OFF],
+    );
+    const record = async (title: string) => {
+      const caseId = (
+        await api('POST', '/dms/cases', U.a, {
+          officeId: OFF,
+          domain: 'vibang',
+          title,
+          attributes: { so_ngay_vi_bang: '05/11/2026', noi_dung_yeu_cau: `Nội dung ${title}` },
+        })
+      ).json.label as string;
+      await api('PUT', `/dms/cases/${caseId}/thv`, U.a, { thvUserId: U.b });
+      await api('POST', `/dms/cases/${caseId}/documents`, U.a, {
+        kind: 'N-04',
+        title: 'Vi bằng',
+        isOfficial: true,
+      });
+      await api('POST', `/dms/thv/cases/${caseId}/confirm`, U.b);
+      expect((await api('POST', `/dms/cases/${caseId}/record`, U.a)).status).toBe(200);
+      return caseId;
+    };
+    const c1 = await record('Lô 1');
+    const c2 = await record('Lô 2');
+    const c3 = await record('Lô 3');
+    const draft = (
+      await api('POST', '/dms/cases', U.a, {
+        officeId: OFF,
+        domain: 'vibang',
+        title: 'Nháp lô',
+        attributes: { so_ngay_vi_bang: '05/11/2026' },
+      })
+    ).json.label as string;
+
+    // Công tắc mặc định TẮT: chưa tạo lô được; chỉ Admin bật/tắt, bắt buộc lý do; thành viên xem được.
+    const sw0 = await api('GET', `/dms/offices/${OFF}/ethv-switch`, U.a);
+    expect(sw0.status).toBe(200);
+    expect(sw0.json.enabled).toBe(false);
+    expect((await api('GET', `/dms/offices/${OFF}/ethv-switch`, U.none)).status).toBe(403);
+    const off = await api('POST', '/dms/ethv/batches', adm, { officeId: OFF, caseIds: [c1] });
+    expect(off.status).toBe(409);
+    expect(off.json.code).toBe('ETHV_BATCH_SWITCHED_OFF');
+    expect(
+      (await api('POST', `/dms/offices/${OFF}/ethv-switch`, U.a, { enabled: true, reason: 'x' }))
+        .status,
+    ).toBe(403);
+    expect(
+      (await api('POST', `/dms/offices/${OFF}/ethv-switch`, adm, { enabled: true })).status,
+    ).toBe(400);
+    expect(
+      (await api('POST', `/dms/offices/${OFF}/ethv-switch`, adm, { enabled: true, reason: 'thử' }))
+        .status,
+    ).toBe(200);
+
+    // Xem trước: sắp theo hạn rồi số; nháp báo chưa sẵn sàng.
+    const pv = await api('POST', '/dms/ethv/batches/preview', U.a, { caseIds: [c3, c1, draft] });
+    expect(pv.status).toBe(200);
+    expect((pv.json.items as Json[]).filter((i) => i.ready === false).map((i) => i.caseId)).toEqual(
+      [draft],
+    );
+
+    // Tạo lô: chỉ Admin; hồ sơ chưa sẵn sàng thì không tạo gì; vượt hạn mức 5 bị chặn; trùng hồ sơ bị chặn.
+    expect(
+      (await api('POST', '/dms/ethv/batches', U.a, { officeId: OFF, caseIds: [c1] })).status,
+    ).toBe(403);
+    const notReady = await api('POST', '/dms/ethv/batches', U.a, {
+      officeId: OFF,
+      caseIds: [c1, draft],
+    });
+    expect(notReady.status).toBe(422);
+    expect(notReady.json.code).toBe('ETHV_NOT_READY');
+    expect(
+      (
+        await api('POST', '/dms/ethv/batches', adm, {
+          officeId: OFF,
+          caseIds: Array.from({ length: 6 }, () => id()),
+        })
+      ).status,
+    ).toBe(422);
+    const made = await api('POST', '/dms/ethv/batches', adm, {
+      officeId: OFF,
+      caseIds: [c1, c2, c3],
+    });
+    expect(made.status).toBe(201);
+    const batch = made.json.batchId as string;
+    const busy = await api('POST', '/dms/ethv/batches', adm, { officeId: OFF, caseIds: [c2] });
+    expect(busy.status).toBe(409);
+    expect(busy.json.code).toBe('ETHV_BATCH_CASE_BUSY');
+    const fieldsOf = async (caseId: string) =>
+      (await api('GET', `/dms/cases/${caseId}/ethv-export`, U.a)).json.fields as Record<
+        string,
+        string
+      >;
+    const detail0 = await api('GET', `/dms/ethv/batches/${batch}`, adm);
+    expect(detail0.json.batch).toMatchObject({ status: 'RUNNING', total: 3, done: 0 });
+    const order = (detail0.json.items as Json[]).map((i) => i.caseId as string);
+    expect(order).toHaveLength(3);
+
+    // Người ngoài không thấy lô; không phát được phiếu.
+    expect((await api('GET', `/dms/ethv/batches/${batch}`, U.none)).status).toBe(404);
+    expect((await api('POST', `/dms/ethv/batches/${batch}/next`, U.none)).status).toBe(404);
+    // Người chỉ có quyền xem hồ sơ thấy được lô nhưng không phát được phiếu và không dừng được lô.
+    expect((await api('GET', `/dms/ethv/batches/${batch}`, U.approver1)).status).toBe(200);
+    const viewerNext = await api('POST', `/dms/ethv/batches/${batch}/next`, U.approver1);
+    expect(viewerNext.status).toBe(403);
+    expect(
+      ((await api('GET', `/dms/ethv/batches/${batch}`, adm)).json.events as Json[]).some(
+        (e) => e.event === 'BLOCKED' || e.event === 'TICKET_ISSUED',
+      ),
+    ).toBe(false);
+
+    // Hồ sơ đầu: phát phiếu, phát lại (thay phiếu cũ, tính 2 lượt), bắt đầu thì hồ sơ kế tiếp phải chờ.
+    const n1 = await api('POST', `/dms/ethv/batches/${batch}/next`, U.a);
+    expect(n1.status).toBe(201);
+    expect(n1.json.caseId).toBe(order[0]);
+    expect(String(n1.json.ticket)).toMatch(/^v1\./);
+    const n1b = await api('POST', `/dms/ethv/batches/${batch}/next`, U.a);
+    expect(n1b.status).toBe(201);
+    expect(n1b.json.caseId).toBe(order[0]);
+    expect(n1b.json.ticketId).not.toBe(n1.json.ticketId);
+    expect(
+      (await api('POST', `/dms/ethv-tickets/${n1b.json.ticketId}/begin`, U.a, { overdueAck: true }))
+        .status,
+    ).toBe(200);
+    const wait = await api('POST', `/dms/ethv/batches/${batch}/next`, U.a);
+    expect(wait.status).toBe(409);
+    expect(wait.json.code).toBe('ETHV_BATCH_ITEM_IN_PROGRESS');
+    const done1 = await api('POST', `/dms/ethv-tickets/${n1b.json.ticketId}/complete`, U.a, {
+      ethvCode: 'LO-1',
+      observed: await fieldsOf(order[0]!),
+    });
+    expect(done1.status).toBe(200);
+    expect(done1.json.match).toBe(true);
+
+    // Sau khi duyệt, Admin sửa nội dung hồ sơ thứ ba: hồ sơ đó không được phát phiếu, lô dừng chờ xem lại.
+    const third = order[2]!;
+    expect(
+      (
+        await api('POST', `/dms/cases/${third}/admin-edit`, adm, {
+          attributes: { noi_dung_yeu_cau: 'Nội dung đã sửa sau khi duyệt lô' },
+          reason: 'Sửa lỗi chính tả',
+        })
+      ).status,
+    ).toBe(200);
+    const n2 = await api('POST', `/dms/ethv/batches/${batch}/next`, U.a);
+    expect(n2.status).toBe(201);
+    expect(n2.json.caseId).toBe(order[1]);
+    await api('POST', `/dms/ethv-tickets/${n2.json.ticketId}/begin`, U.a, { overdueAck: true });
+    expect(
+      (
+        await api('POST', `/dms/ethv-tickets/${n2.json.ticketId}/complete`, U.a, {
+          ethvCode: 'LO-2',
+          observed: await fieldsOf(order[1]!),
+        })
+      ).json.match,
+    ).toBe(true);
+    const changed = await api('POST', `/dms/ethv/batches/${batch}/next`, U.a);
+    expect(changed.status).toBe(409);
+    expect(changed.json.code).toBe('ETHV_BATCH_CONTENT_CHANGED');
+    const again = await api('POST', `/dms/ethv/batches/${batch}/next`, U.a);
+    expect(again.json.code).toBe('ETHV_BATCH_NEEDS_REVIEW');
+    const detail1 = await api('GET', `/dms/ethv/batches/${batch}`, adm);
+    expect(detail1.json.batch).toMatchObject({ status: 'NEEDS_REVIEW', done: 2, needsReview: 1 });
+    // Chỉ Admin xác nhận đã xem, bắt buộc lý do; sau đó lô hoàn tất. Sự kiện đủ và chỉ ghi thêm.
+    expect(
+      (
+        await api('POST', `/dms/ethv/batches/${batch}/control`, U.a, {
+          action: 'REVIEW',
+          reason: 'x',
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (await api('POST', `/dms/ethv/batches/${batch}/control`, adm, { action: 'REVIEW' })).status,
+    ).toBe(400);
+    expect(
+      (
+        await api('POST', `/dms/ethv/batches/${batch}/control`, adm, {
+          action: 'REVIEW',
+          reason: 'Đã kiểm tay',
+        })
+      ).status,
+    ).toBe(200);
+    const detail2 = await api('GET', `/dms/ethv/batches/${batch}`, adm);
+    expect(detail2.json.batch).toMatchObject({ status: 'FINISHED', done: 3 });
+    const kinds = (detail2.json.events as Json[]).map((e) => e.event);
+    expect(kinds).toEqual(
+      expect.arrayContaining(['APPROVED', 'TICKET_ISSUED', 'BLOCKED', 'REVIEWED']),
+    );
+    await expect(owner.query(`UPDATE dms_ethv_batch_events SET event = 'STOPPED'`)).rejects.toThrow(
+      /append-only/,
+    );
+    await expect(owner.query(`DELETE FROM dms_ethv_batch_items`)).rejects.toThrow(/append-only/);
+    const lst = await api('GET', '/dms/ethv/batches', adm);
+    expect((lst.json.items as Json[]).some((b) => b.id === batch)).toBe(true);
+    expect((await api('GET', '/dms/ethv/batches', U.none)).json.items).toEqual([]);
+  });
+  it('eTHV lô: tạm dừng, tiếp tục, công tắc tắt là dừng khẩn cấp, hạn mức ngày, kết quả không rõ, lệch khi hoàn tất, dừng hẳn', async () => {
+    const adm = (
+      await owner.query(
+        `SELECT user_id FROM memberships WHERE tenant_id = $1 AND office_id = $2 AND role = 'ADMIN' LIMIT 1`,
+        [T, OFF],
+      )
+    ).rows[0].user_id as string;
+    const record = async (title: string) => {
+      const caseId = (
+        await api('POST', '/dms/cases', U.a, {
+          officeId: OFF,
+          domain: 'vibang',
+          title,
+          attributes: { so_ngay_vi_bang: '05/11/2026', noi_dung_yeu_cau: `Nội dung ${title}` },
+        })
+      ).json.label as string;
+      await api('PUT', `/dms/cases/${caseId}/thv`, U.a, { thvUserId: U.b });
+      await api('POST', `/dms/cases/${caseId}/documents`, U.a, {
+        kind: 'N-04',
+        title: 'Vi bằng',
+        isOfficial: true,
+      });
+      await api('POST', `/dms/thv/cases/${caseId}/confirm`, U.b);
+      expect((await api('POST', `/dms/cases/${caseId}/record`, U.a)).status).toBe(200);
+      return caseId;
+    };
+    const d1 = await record('Dừng 1');
+    const d2 = await record('Dừng 2');
+    const d3 = await record('Dừng 3');
+    const batch = (
+      await api('POST', '/dms/ethv/batches', adm, { officeId: OFF, caseIds: [d1, d2, d3] })
+    ).json.batchId as string;
+    const ctl = (user: string, action: string, reason?: string) =>
+      api('POST', `/dms/ethv/batches/${batch}/control`, user, { action, reason });
+    expect((await ctl(adm, 'RESUME', 'x')).json.code).toBe('ETHV_BATCH_BAD_STATE');
+    expect((await ctl(U.a, 'PAUSE', 'x')).status).toBe(403);
+    expect((await ctl(adm, 'PAUSE', 'Kiểm lại')).status).toBe(200);
+    expect((await api('POST', `/dms/ethv/batches/${batch}/next`, U.a)).json.code).toBe(
+      'ETHV_BATCH_PAUSED',
+    );
+    expect((await ctl(adm, 'RESUME', 'Xong')).status).toBe(200);
+    const t1 = await api('POST', `/dms/ethv/batches/${batch}/next`, U.a);
+    expect(t1.status).toBe(201);
+
+    // Tối đa 3 lần phát phiếu mỗi hồ sơ: lần thứ 4 bị từ chối dù phiếu mới nhất còn hạn.
+    const first = t1.json.caseId as string;
+    const t1b = await api('POST', `/dms/ethv/batches/${batch}/next`, U.a);
+    const t1c = await api('POST', `/dms/ethv/batches/${batch}/next`, U.a);
+    expect([t1b.status, t1c.status, t1b.json.caseId, t1c.json.caseId]).toEqual([
+      201,
+      201,
+      first,
+      first,
+    ]);
+    const fourth = await api('POST', `/dms/ethv/batches/${batch}/next`, U.a);
+    expect(fourth.status).toBe(409);
+    expect(fourth.json.code).toBe('ETHV_BATCH_MAX_ATTEMPTS');
+    const tLast = t1c.json.ticketId as string;
+
+    // Hạn mức ngày (gọi thẳng hàm DB với trần 1): đã phát 3 phiếu hôm nay nên bị chặn.
+
+    const capped = await owner.query(
+      `SELECT * FROM dms_ethv_batch_issue($1,$2,$3,$4,$5,$6,$7,$8,1)`,
+      [
+        T,
+        U.a,
+        batch,
+        first,
+        id(),
+        'a'.repeat(64),
+        null,
+        new Date(Date.now() + 5 * 60_000).toISOString(),
+      ],
+    );
+    expect(capped.rows[0].code).toBe('ETHV_BATCH_DAILY_CAP');
+
+    // Kết quả không rõ: phiếu đã bắt đầu quá 30 phút mà không hoàn tất => cần xem lại, không tự thử lại.
+    await owner.query(
+      `INSERT INTO dms_ethv_events (tenant_id, ticket_id, case_id, event, actor_id, at)
+       VALUES ($1,$2,$3,'BEGUN',$4, now() - interval '2 hours')`,
+      [T, tLast, first, U.a],
+    );
+    const lost = await api('GET', `/dms/ethv/batches/${batch}`, adm);
+    expect(lost.json.batch).toMatchObject({ status: 'NEEDS_REVIEW', needsReview: 1 });
+    expect((await api('POST', `/dms/ethv/batches/${batch}/next`, U.a)).json.code).toBe(
+      'ETHV_BATCH_NEEDS_REVIEW',
+    );
+    expect((await ctl(adm, 'REVIEW', 'Đã đối chiếu danh sách eTHV')).status).toBe(200);
+    expect((await ctl(adm, 'REVIEW', 'lại')).json.code).toBe('ETHV_BATCH_NOTHING_TO_REVIEW');
+
+    // Lệch khi hoàn tất => cần xem lại.
+    const t2 = await api('POST', `/dms/ethv/batches/${batch}/next`, U.a);
+    expect(t2.status).toBe(201);
+    expect(t2.json.caseId).not.toBe(first);
+    await api('POST', `/dms/ethv-tickets/${t2.json.ticketId}/begin`, U.a, { overdueAck: true });
+    const f2 = (await api('GET', `/dms/cases/${t2.json.caseId}/ethv-export`, U.a)).json
+      .fields as Record<string, string>;
+    const mis = await api('POST', `/dms/ethv-tickets/${t2.json.ticketId}/complete`, U.a, {
+      ethvCode: 'LO-LECH',
+      observed: { ...f2, thvSoThe: 'SAI' },
+    });
+    expect(mis.json.match).toBe(false);
+    expect((await api('GET', `/dms/ethv/batches/${batch}`, adm)).json.batch).toMatchObject({
+      status: 'NEEDS_REVIEW',
+    });
+    expect((await ctl(adm, 'REVIEW', 'Admin đã xem lệch')).status).toBe(200);
+
+    // Công tắc tắt = dừng khẩn cấp: không phát được phiếu; bật lại thì chạy tiếp; dừng hẳn thì không hoàn lại.
+    expect(
+      (
+        await api('POST', `/dms/offices/${OFF}/ethv-switch`, adm, {
+          enabled: false,
+          reason: 'Khẩn cấp',
+        })
+      ).status,
+    ).toBe(200);
+    expect((await api('POST', `/dms/ethv/batches/${batch}/next`, U.a)).json.code).toBe(
+      'ETHV_BATCH_SWITCHED_OFF',
+    );
+    expect(
+      (await api('POST', '/dms/ethv/batches', adm, { officeId: OFF, caseIds: [d3] })).json.code,
+    ).toBe('ETHV_BATCH_SWITCHED_OFF');
+    expect(
+      (
+        await api('POST', `/dms/offices/${OFF}/ethv-switch`, adm, {
+          enabled: true,
+          reason: 'Hết sự cố',
+        })
+      ).status,
+    ).toBe(200);
+    expect((await ctl(adm, 'STOP', 'Dừng hẳn lô này')).status).toBe(200);
+    expect((await api('POST', `/dms/ethv/batches/${batch}/next`, U.a)).json.code).toBe(
+      'ETHV_BATCH_STOPPED',
+    );
+    expect((await ctl(adm, 'RESUME', 'x')).json.code).toBe('ETHV_BATCH_BAD_STATE');
+    // Hồ sơ chưa khai báo của lô đã dừng được đưa vào lô mới.
+    const again = await api('POST', '/dms/ethv/batches', adm, { officeId: OFF, caseIds: [d3] });
+    expect(again.status).toBe(201);
+  });
   it('eTHV: đối chiếu hai chiều theo hồ sơ xem được, người ngoài không thấy hồ sơ nào', async () => {
     const mine = await api('POST', '/dms/ethv/reconcile', U.a, {
       items: [{ soVibang: '999/2026/VB-THV', code: 'KB-LA' }],

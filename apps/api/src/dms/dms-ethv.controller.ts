@@ -203,7 +203,11 @@ interface TicketRow {
 }
 
 /** Lịch làm việc của văn phòng để tính hạn 3 ngày làm việc (mặc định thứ Hai đến thứ Sáu, không ngày lễ). */
-async function loadWorkingCalendar(repo: VibangRepo, a: AuthenticatedActor, officeId: string) {
+export async function loadWorkingCalendar(
+  repo: VibangRepo,
+  a: AuthenticatedActor,
+  officeId: string,
+) {
   const rows = await repo.rows<{
     kind: string;
     day: string | null;
@@ -215,6 +219,39 @@ async function loadWorkingCalendar(repo: VibangRepo, a: AuthenticatedActor, offi
       .filter((r) => r.kind === 'HOLIDAY' && r.day !== null)
       .map((r) => r.day as string),
   };
+}
+
+/** Ký phiếu đẩy cho một hồ sơ đã tính xong 5 ô (dùng chung cho phát phiếu thường và phát phiếu theo lô). */
+export function signEthvTicketFor(
+  signer: EthvSigner,
+  a: AuthenticatedActor,
+  r: EthvComputed,
+  ticketId: string,
+  iat: number,
+  exp: number,
+): string {
+  return signer.sign({
+    v: 1,
+    kid: signer.kid,
+    tid: ticketId,
+    tenant: a.tenantId,
+    office: r.officeId,
+    case: r.caseId,
+    actor: a.userId,
+    iat,
+    exp,
+    fields: r.fields,
+    fh: r.payloadSha256,
+    scan: r.scan
+      ? {
+          sha256: r.scan.sha256,
+          size: r.scan.sizeBytes,
+          mime: r.scan.mime,
+          path: r.scan.downloadPath,
+        }
+      : null,
+    minExt: ETHV_MIN_EXTENSION,
+  });
 }
 
 const observedField = z.string().max(5000).nullable().optional();
@@ -325,28 +362,7 @@ export class DmsEthvController {
       new Date(exp * 1000).toISOString(),
     ]);
     respond(op);
-    const ticket = this.signer.sign({
-      v: 1,
-      kid: this.signer.kid,
-      tid: ticketId,
-      tenant: a.tenantId,
-      office: r.officeId,
-      case: id,
-      actor: a.userId,
-      iat,
-      exp,
-      fields: r.fields,
-      fh: r.payloadSha256,
-      scan: r.scan
-        ? {
-            sha256: r.scan.sha256,
-            size: r.scan.sizeBytes,
-            mime: r.scan.mime,
-            path: r.scan.downloadPath,
-          }
-        : null,
-      minExt: ETHV_MIN_EXTENSION,
-    });
+    const ticket = signEthvTicketFor(this.signer, a, r, ticketId, iat, exp);
     return { ticketId, ticket, expiresAt: new Date(exp * 1000).toISOString() };
   }
 

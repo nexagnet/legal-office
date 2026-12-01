@@ -236,6 +236,30 @@ const MESSAGES: Record<string, string> = {
   ETHV_CODE_DUPLICATE: 'Mã khai báo này đã gắn với một hồ sơ khác.',
   ETHV_OVERDUE_ACK_REQUIRED: 'Hồ sơ quá hạn khai báo 3 ngày làm việc. Cần xác nhận khai báo muộn.',
   ETHV_VIBANG_ONLY: 'Chỉ dùng cho hồ sơ vi bằng.',
+  ETHV_BATCH_NOT_FOUND: 'Không thấy lô này hoặc bạn không có quyền xem.',
+  ETHV_BATCH_SWITCHED_OFF:
+    'Chế độ khai báo theo lô đang TẮT cho văn phòng này. Admin bật lại ở trang Khai báo eTHV theo lô.',
+  ETHV_BATCH_TOO_LARGE: 'Lô có quá nhiều hồ sơ so với hạn mức mỗi lô.',
+  ETHV_BATCH_OFFICE_MISMATCH: 'Có hồ sơ không thuộc văn phòng đã chọn.',
+  ETHV_BATCH_CASE_BUSY: 'Có hồ sơ đang nằm trong một lô khác chưa xong.',
+  ETHV_BATCH_PAUSED: 'Lô đang tạm dừng. Admin bấm Tiếp tục để chạy.',
+  ETHV_BATCH_STOPPED: 'Lô đã dừng hẳn. Tạo lô mới cho các hồ sơ còn lại.',
+  ETHV_BATCH_FINISHED: 'Lô đã hoàn tất.',
+  ETHV_BATCH_NEEDS_REVIEW:
+    'Có hồ sơ cần xem lại (lệch, không rõ kết quả hoặc nội dung đã đổi). Admin kiểm tra rồi xác nhận đã xem.',
+  ETHV_BATCH_ITEM_IN_PROGRESS:
+    'Hồ sơ trước đang khai báo dở. Hoàn tất nó trước; nếu không rõ đã gửi hay chưa thì chờ 30 phút để lô tự dừng chờ xem lại.',
+  ETHV_BATCH_NOT_NEXT: 'Hồ sơ này không phải hồ sơ kế tiếp của lô. Tải lại trang.',
+  ETHV_BATCH_MAX_ATTEMPTS:
+    'Hồ sơ này đã phát phiếu 3 lần. Dùng phiếu đã phát, hoặc nhờ Admin xem lại hồ sơ.',
+  ETHV_BATCH_DAILY_CAP: 'Đã chạm hạn mức số hồ sơ trong ngày của văn phòng. Tiếp tục vào ngày mai.',
+  ETHV_BATCH_CONTENT_CHANGED:
+    'Hồ sơ đã đổi sau khi Admin duyệt lô nên bị dừng chờ xem lại. Không phát phiếu.',
+  ETHV_BATCH_BAD_STATE: 'Thao tác này không dùng được ở trạng thái hiện tại của lô.',
+  ETHV_BATCH_NOTHING_TO_REVIEW: 'Không có hồ sơ nào cần xem lại.',
+  ETHV_BATCH_APPROVED: 'Đã duyệt lô.',
+  ETHV_BATCH_SWITCH_ON: 'Đã bật chế độ khai báo theo lô cho văn phòng.',
+  ETHV_BATCH_SWITCH_OFF: 'Đã tắt chế độ khai báo theo lô (dừng khẩn cấp mọi lô).',
 };
 
 export function messageFor(code: string | undefined): string {

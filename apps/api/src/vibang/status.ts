@@ -20,6 +20,7 @@ const FORBIDDEN = new Set([
 ]);
 const NOT_FOUND = new Set([
   'ETHV_TICKET_NOT_FOUND',
+  'ETHV_BATCH_NOT_FOUND',
   'CASE_NOT_FOUND',
   'SUBMISSION_NOT_FOUND',
   'UPLOAD_NOT_FOUND',
@@ -122,6 +123,8 @@ const INVALID = new Set([
   'INVALID_OBJECT_KEY',
   'CONFIRM_PHRASE_MISMATCH',
   'ETHV_VIBANG_ONLY',
+  'ETHV_BATCH_TOO_LARGE',
+  'ETHV_BATCH_OFFICE_MISMATCH',
 ]);
 
 /** 2xx khi thành công; 403 từ chối quyền; 404 không thấy (kể cả khác tenant); 422 dữ liệu sai; 409 sai trạng thái. */

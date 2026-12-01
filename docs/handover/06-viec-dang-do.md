@@ -89,3 +89,7 @@ fhome` (tài khoản thứ hai), `northflank get job logs --projectId legal-offi
 | G7 | Mở rộng sang Tống đạt, Xác minh THA, Tổ chức THA | 🤖 | Cần ảnh form (G1) |
 | G8 | Ràng buộc "3 ngày làm việc" để khai báo: đối chiếu văn bản pháp luật | ⚖ | Đang là giả định từ kế hoạch |
 | G9 | Chạy test e2e tiện ích (`test:e2e`, cần Chromium) trong CI | 🤖 | Hiện chạy cục bộ/đám mây, chưa có job |
+| G10 | **Mức 3 giai đoạn 1 (duyệt lô một lần) đã code** (migration 0144; `docs/engineering/ethv-extension.md` mục "Khai báo theo lô"). Cần: bật công tắc từng văn phòng, thử trên eTHV thật khi có G1/G3 | 🧑 quyết, 🤖 làm | Người vẫn bấm Gửi. Chưa tự gửi, chưa robot |
+| G11 | **Ai nhận cảnh báo lô** (nhân viên nào, qua kênh nào) và **SMTP/webhook trên production**: hiện cảnh báo chỉ trong ứng dụng | 🧑 | Chưa biết người nhận |
+| G12 | **Hỏi khách:** khai báo xong có sửa/hủy được không, điều khoản eTHV nói gì về công cụ tự động | 🧑 ⚖ | Chưa biết; chưa bật tự gửi khi chưa rõ. Đã quyết **không** soạn email xin kênh chính thức |
+| G13 | Mức 3 giai đoạn sau (tự gửi, robot không người): thiết kế ở mục 13 kế hoạch, **không xây** tới khi có G11, G12, G3 và đồng ý của chủ dự án | 🧑 | Xác thực eTHV không có OTP/CAPTCHA (theo khách) |
