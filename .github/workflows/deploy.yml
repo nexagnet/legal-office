@@ -2,12 +2,14 @@ name: deploy
 
 # CD của Legal Office. Mô tả đầy đủ ở docs/engineering/cd-quy-trinh.md.
 #
-#   dev        (server Tencent 2vCPU/2GB): TỰ ĐỘNG deploy khi `ci` xanh trên main (workflow_run, đúng commit đã qua ci),
-#                                         hoặc bấm tay Run workflow > dev để chạy lại. Không cần ai duyệt.
+#   dev        (server Tencent 2vCPU/2GB): MẶC ĐỊNH TẮT tự động (từ 2026-12-04). Chỉ bấm tay Run workflow > dev.
+#                                         Muốn bật lại tự deploy sau khi `ci` xanh trên main: đặt biến repo DEV_AUTO_DEPLOY = true
+#                                         (Settings > Secrets and variables > Actions > Variables). Xoá biến hoặc đặt khác `true` để tắt lại.
 #   production (server Mắt Bão, ổ 100GB, FILE_STORE=local): KHÔNG BAO GIỜ TỰ DEPLOY. Chỉ chủ dự án vào
 #                                         Actions > deploy > Run workflow, chọn production, rồi duyệt Environment `production` (chỉ nhánh main).
 #
 # production chỉ đi qua workflow_dispatch: không được thêm push, pull_request, schedule hay workflow_run cho production.
+# Trigger workflow_run vẫn giữ để bật lại bằng biến; khi biến chưa đặt, các job bị bỏ qua (skipped), không đụng server nào.
 # Thứ tự: kiểm `ci` xanh đúng commit -> kiểm máy đủ chỗ -> build 3 image, đẩy GHCR -> SSH chạy deploy.sh
 #         (tự quay lại bản cũ nếu /health lỗi) -> kiểm sức khoẻ từ ngoài (nếu có HEALTH_URL) -> tóm tắt run.
 # Bí mật DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS: đặt RIÊNG ở từng Environment (dev, production), không đặt ở cấp repo.
@@ -36,7 +38,8 @@ permissions:
 # Mỗi môi trường một hàng đợi. Không huỷ lần đang chạy (huỷ giữa chừng khi đang khởi động lại API là nguy hiểm);
 # nhiều merge liên tiếp thì chỉ giữ lần chờ MỚI NHẤT, các lần chờ cũ bị bỏ (gộp).
 concurrency:
-  group: legal-office-deploy-${{ inputs.target || 'dev' }}
+  # Khi tự động đang tắt, mỗi lần kích hoạt tự động có nhóm riêng (skip-<run id>) để không chen vào hàng đợi deploy dev bấm tay.
+  group: legal-office-deploy-${{ inputs.target || (vars.DEV_AUTO_DEPLOY == 'true' && 'dev' || format('skip-{0}', github.run_id)) }}
   cancel-in-progress: false
 
 jobs:
@@ -46,10 +49,11 @@ jobs:
     name: kiem-tra-ci-xanh
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    # Tự động: chỉ khi ci (push vào main) thành công. Bấm tay: chỉ từ nhánh main.
+    # Tự động: chỉ khi biến repo DEV_AUTO_DEPLOY = true (mặc định tắt) VÀ ci (push vào main) thành công.
+    # Bấm tay: chỉ từ nhánh main.
     if: >-
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+      (github.event_name == 'workflow_run' && vars.DEV_AUTO_DEPLOY == 'true' && github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main')
     steps:
       - name: Yêu cầu các check bắt buộc đã thành công trên ${{ github.event.workflow_run.head_sha || github.sha }}
