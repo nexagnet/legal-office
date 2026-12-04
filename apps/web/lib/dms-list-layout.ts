@@ -48,10 +48,6 @@ const numberThenDate =
     return m && m[1] ? { primary: m[1], secondary: m[2]! } : { primary: v };
   };
 
-/** Cột đánh dấu của sổ: có giá trị thì hiện ✓. */
-const tick =
-  (key: string) =>
-  (get: Getter): ListCellText => ({ primary: get(key) ? '✓' : '' });
 const withPrefix = (prefix: string, value: string): string =>
   value && !new RegExp(`^(${prefix}|hợp đồng|quyết định)`, 'i').test(value)
     ? `${prefix} ${value}`
@@ -161,41 +157,41 @@ const LAYOUTS: Readonly<Record<string, readonly ListColumn[]>> = {
     ACTIONS,
   ],
   tongdat: [
-    { ...STT, width: 110 },
-    { id: 'loai', head: 'Loại văn bản', width: 90, cell: text('loai_van_ban') },
+    { ...STT, width: 100 },
+    { id: 'loai', head: 'Loại văn bản', width: 80, cell: text('loai_van_ban') },
     {
       id: 'so_ngay',
       head: 'Số, ngày, tháng, năm văn bản cần tống đạt',
-      width: 110,
+      width: 100,
       cell: numberThenDate('so_ngay_van_ban'),
     },
     {
       id: 'toa_an',
       group: 'Cơ quan giao văn bản tống đạt',
       head: 'Tòa án',
-      width: 80,
-      cell: tick('co_quan_toa_an'),
+      width: 100,
+      cell: text('co_quan_toa_an'),
     },
     {
       id: 'thads',
       group: 'Cơ quan giao văn bản tống đạt',
       head: 'Cơ quan THADS',
-      width: 80,
-      cell: tick('co_quan_thads'),
+      width: 100,
+      cell: text('co_quan_thads'),
     },
     {
       id: 'ksat',
       group: 'Cơ quan giao văn bản tống đạt',
       head: 'Cơ quan kiểm sát',
-      width: 80,
-      cell: tick('co_quan_kiem_sat'),
+      width: 100,
+      cell: text('co_quan_kiem_sat'),
     },
-    { id: 'ngay', head: 'Ngày tống đạt', width: 90, cell: text('ngay_tong_dat') },
-    { id: 'hinh_thuc', head: 'Hình thức tống đạt', width: 90, cell: text('hinh_thuc_tong_dat') },
+    { id: 'ngay', head: 'Ngày tống đạt', width: 80, cell: text('ngay_tong_dat') },
+    { id: 'hinh_thuc', head: 'Hình thức tống đạt', width: 80, cell: text('hinh_thuc_tong_dat') },
     {
       id: 'thv',
       head: 'THV thực hiện (họ tên, số thẻ)',
-      width: 110,
+      width: 100,
       cell: nameThenRest('thua_hanh_vien'),
     },
     { id: 'ghi_chu', head: 'Ghi chú', width: 80, cell: text('ghi_chu') },
