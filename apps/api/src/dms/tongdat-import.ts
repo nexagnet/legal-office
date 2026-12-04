@@ -377,8 +377,9 @@ export async function parseTongDatWorkbook(bytes: Buffer): Promise<ParsedImport>
     }
     if (headerRow === 0) continue;
     const rows: ImportRow[] = [];
-    for (let r = headerRow + 1; r <= ws.rowCount; r++) {
-      const row = ws.getRow(r);
+    // eachRow chỉ đi qua các dòng có dữ liệu thật: tệp nhỏ có một ô ở dòng 1.000.000 không làm vòng quét chạy cả triệu lần.
+    ws.eachRow({ includeEmpty: false }, (row, r) => {
+      if (r <= headerRow) return;
       const attributes: Record<string, string> = {};
       let title = '';
       for (const [col, key] of columns) {
@@ -387,10 +388,10 @@ export async function parseTongDatWorkbook(bytes: Buffer): Promise<ParsedImport>
         else attributes[key] = v;
       }
       const checked = checkRow({ line: r, title, attributes });
-      if (!checked) continue;
+      if (!checked) return;
       if (rows.length >= MAX_IMPORT_ROWS) throw new ImportError('IMPORT_TOO_MANY_ROWS');
       rows.push(checked);
-    }
+    });
     if (rows.length === 0) throw new ImportError('IMPORT_EMPTY');
     // Trùng số văn bản trong cùng tệp: chỉ cảnh báo (cùng một văn bản có thể tống đạt cho nhiều người).
     const seen = new Map<string, number>();

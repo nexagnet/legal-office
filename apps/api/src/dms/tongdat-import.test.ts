@@ -233,6 +233,21 @@ function zipWith(name: string, raw: Buffer, claimedSize: number): Buffer {
   return Buffer.concat([localPart, cd, eocd]);
 }
 
+describe('nhập Excel Tống đạt: tệp thưa', () => {
+  it('một ô ở dòng rất xa không làm quét hàng triệu dòng và dòng đó vẫn đọc được', async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Tống đạt');
+    ws.addRow(HEAD);
+    ws.addRow(['A', '1', 'T', null]);
+    ws.getCell(1_000_000, 1).value = 'Cuối';
+    const buf = Buffer.from(await wb.xlsx.writeBuffer());
+    const t0 = Date.now();
+    const r = await parseTongDatWorkbook(buf);
+    expect(Date.now() - t0).toBeLessThan(3000);
+    expect(r.rows.map((x) => x.line)).toEqual([2, 1_000_000]);
+  });
+});
+
 describe('nhập Excel Tống đạt: chặn zip bomb', () => {
   it('khai kích thước giải nén nhỏ nhưng dữ liệu thật rất lớn vẫn bị chặn (không tin số khai báo)', async () => {
     const bomb = zipWith('xl/worksheets/sheet1.xml', Buffer.alloc(80 * 1024 * 1024), 100);

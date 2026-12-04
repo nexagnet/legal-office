@@ -162,7 +162,8 @@ export function DmsExcelImport({
     } finally {
       setBusy(false);
       setProgress(null);
-      setResult({ created, failed });
+      // Lô đầu bị từ chối cả lô (hết phiên...) thì chỉ hiện lỗi, không hiện "Đã tạo 0 hồ sơ".
+      if (created > 0 || failed.length > 0) setResult({ created, failed });
       if (created > 0) setPreview(null);
     }
   }
