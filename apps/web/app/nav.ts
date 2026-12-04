@@ -256,8 +256,14 @@ export const NAV: readonly NavItem[] = [
   },
 ];
 
-export function visibleNav(roles: readonly Role[]): readonly NavItem[] {
-  return [OVERVIEW, ...NAV].filter((n) => !n.hidden && n.roles.some((r) => roles.includes(r)));
+/** `extraSlugs`: mục được hiện thêm nhờ mã quyền (Nhóm quyền), dù vai của người dùng không nằm trong `roles` của mục đó. */
+export function visibleNav(
+  roles: readonly Role[],
+  extraSlugs: readonly string[] = [],
+): readonly NavItem[] {
+  return [OVERVIEW, ...NAV].filter(
+    (n) => !n.hidden && (n.roles.some((r) => roles.includes(r)) || extraSlugs.includes(n.slug)),
+  );
 }
 
 export const hrefOf = (i: Pick<NavItem, 'slug' | 'href'>): string => i.href ?? `/${i.slug}`;

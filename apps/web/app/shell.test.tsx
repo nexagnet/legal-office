@@ -54,6 +54,11 @@ describe('navigation', () => {
     expect(visibleNav([])).toEqual([]);
   });
 
+  it('hiện Vật tư văn phòng cho vai ngoài danh sách khi được cấp quyền qua Nhóm quyền', () => {
+    expect(visibleNav(['THV']).map((n) => n.slug)).not.toContain('vat-tu');
+    expect(visibleNav(['THV'], ['vat-tu']).map((n) => n.slug)).toContain('vat-tu');
+  });
+
   it('has no accounting menu and unique slugs', () => {
     expect(NAV.map((n) => n.label.toLowerCase()).join('|')).not.toMatch(/kế toán|thanh toán|misa/);
     expect(new Set(NAV.map((n) => n.slug)).size).toBe(NAV.length);

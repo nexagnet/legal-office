@@ -357,14 +357,12 @@ export function DmsDraftActions({
 /** Cụm chủ dự án yêu cầu gõ trước khi hủy hồ sơ đã ghi sổ (máy chủ kiểm lại). */
 export const VOID_CONFIRM_PHRASE = 'dong y xuan ban';
 
-/** Admin hủy hồ sơ đã ghi sổ: không xóa, chỉ đánh dấu "đã hủy" và ghi vào cột Ghi chú của sổ. */
+/** Admin xóa hồ sơ đã ghi sổ (nhãn "Xóa hồ sơ" cho cả 4 nghiệp vụ); cách ghi vào sổ do máy chủ quyết định. */
 export function DmsVoidCase({
   caseId,
-  label,
   noteText,
 }: {
   readonly caseId: string;
-  readonly label: string;
   /** Chữ sẽ hiện ở cột Ghi chú, ví dụ "Đã hủy vi bằng". */
   readonly noteText: string;
 }) {
@@ -376,16 +374,16 @@ export function DmsVoidCase({
   return (
     <>
       <Button type="button" variant="danger" disabled={busy} onClick={() => setOpen(true)}>
-        Hủy {label}
+        Xóa hồ sơ
       </Button>
       <Modal
         open={open}
         onOpenChange={setOpen}
-        title={`Hủy ${label}?`}
-        description={`Không xóa dữ liệu. Hồ sơ vẫn nằm trong sổ, giữ nguyên STT, cột Ghi chú hiện "${noteText}". Không hoàn tác được.`}
+        title="Xóa hồ sơ?"
+        description={`Dữ liệu vẫn được lưu để đối chiếu. Hồ sơ vẫn nằm trong sổ, giữ nguyên STT, cột Ghi chú hiện "${noteText}". Không hoàn tác được.`}
       >
         <form
-          aria-label={`Hủy ${label}`}
+          aria-label="Xóa hồ sơ"
           className="grid gap-3"
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
@@ -402,7 +400,7 @@ export function DmsVoidCase({
           }}
         >
           <label className="grid gap-1 text-[13px] font-semibold">
-            Lý do hủy
+            Lý do xóa
             <Input
               value={reason}
               onChange={(e) => setReason(e.target.value)}
@@ -423,7 +421,7 @@ export function DmsVoidCase({
           {error ? <p role="alert">{error}</p> : null}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
-              Không hủy
+              Không xóa
             </Button>
             <Button type="submit" variant="danger" loading={busy} disabled={!ready}>
               OK
