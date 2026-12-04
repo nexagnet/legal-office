@@ -177,7 +177,8 @@ export function DmsExcelImport({
         <p className="mt-2 text-[13px]">
           Mỗi dòng là một hồ sơ Tống đạt. Ba cột cơ quan giao văn bản nhập{' '}
           <strong>tên cơ quan</strong> (không đánh dấu ✓). Không điền STT: hệ thống cấp khi xác nhận
-          lưu chính thức. Tối đa 1.000 dòng mỗi tệp.
+          lưu chính thức (cột STT trong tệp bị bỏ qua). Tệp mẫu chia cột giống Sổ theo dõi tống đạt,
+          nhập từ hàng 4. Tối đa 1.000 dòng mỗi tệp.
         </p>
         <Button asChild variant="secondary" className="mt-3">
           <a className="no-underline" href="/api/dms/import/tongdat/template" download>

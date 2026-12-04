@@ -24,10 +24,44 @@ async function sheet(rows: ExcelJS.CellValue[][], name = 'Tống đạt'): Promi
 
 const HEAD = [
   'Loại văn bản',
-  'Số, ngày, tháng, năm văn bản cần tống đạt',
-  'Cơ quan giao: Tòa án',
-  'Ngày tống đạt',
+  'Số, ngày, tháng, năm văn bản tống đạt',
+  'Cơ quan Tòa án',
+  'Ngày, tháng, năm tống đạt',
 ];
+
+/** Tiêu đề hai tầng đúng như "Sổ theo dõi tống đạt" của văn phòng (ô gộp), kèm dòng số cột 1-10. */
+async function paperLedger(data: ExcelJS.CellValue[][]): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Sheet1');
+  ws.addRow([
+    'STT',
+    'LOẠI VĂN BẢN',
+    'SỐ, NGÀY, THÁNG, NĂM VĂN BẢN TỐNG ĐẠT',
+    'TÊN CƠ QUAN GIAO VĂN BẢN',
+    null,
+    null,
+    'NGÀY, THÁNG, NĂM TỐNG ĐẠT',
+    'HÌNH THỨC TỐNG ĐẠT ĐÃ THỰC HIỆN',
+    'THỪA HÀNH VIÊN THỰC HIỆN TỐNG ĐẠT',
+    'GHI CHÚ',
+  ]);
+  ws.addRow([
+    'STT',
+    'LOẠI VĂN BẢN',
+    'SỐ, NGÀY, THÁNG, NĂM VĂN BẢN TỐNG ĐẠT',
+    'CƠ QUAN TÒA ÁN',
+    'CƠ QUAN THADS',
+    'CƠ QUAN KIỂM SÁT',
+    'NGÀY, THÁNG, NĂM TỐNG ĐẠT',
+    'HÌNH THỨC TỐNG ĐẠT ĐÃ THỰC HIỆN',
+    '(Ghi rõ họ tên, số thẻ)',
+    'GHI CHÚ',
+  ]);
+  ws.addRow([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  for (const m of ['J1:J2', 'A1:A2', 'B1:B2', 'C1:C2', 'D1:F1', 'G1:G2', 'H1:H2']) ws.mergeCells(m);
+  data.forEach((r) => ws.addRow(r));
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
 
 describe('nhập Excel Tống đạt: cột và tệp mẫu', () => {
   it('mọi cột sổ S-01 (trừ STT) đều có cột nhập, cùng thứ tự', () => {
@@ -41,11 +75,53 @@ describe('nhập Excel Tống đạt: cột và tệp mẫu', () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(buf as unknown as ArrayBuffer);
     expect(wb.worksheets.map((w) => w.name)).toEqual(['Tống đạt', 'Hướng dẫn']);
-    expect(wb.worksheets[0]!.getRow(1).values).toEqual([
-      undefined,
-      ...TONGDAT_IMPORT_FIELDS.map((f) => f.header),
-    ]);
+    const ws = wb.worksheets[0]!;
+    // Bố cục như sổ theo dõi của văn phòng: tiêu đề hai tầng (ô gộp), dòng số cột 1-10, chưa có dòng dữ liệu.
+    expect(ws.getRow(1).getCell(1).value).toBe('STT');
+    expect(ws.getRow(1).getCell(4).value).toBe('TÊN CƠ QUAN GIAO VĂN BẢN');
+    expect(ws.getRow(2).getCell(4).value).toBe('CƠ QUAN TÒA ÁN');
+    expect(ws.getRow(2).getCell(9).value).toBe('(Ghi rõ họ tên, số thẻ)');
+    expect(ws.getRow(3).values).toEqual([undefined, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     await expect(parseTongDatWorkbook(buf)).rejects.toMatchObject({ code: 'IMPORT_EMPTY' });
+  });
+
+  it('điền dữ liệu từ hàng 4 của tệp mẫu rồi nhập lại: đọc đủ cột, bỏ STT, không coi dòng số cột là dữ liệu', async () => {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load((await buildTongDatTemplate()) as unknown as ArrayBuffer);
+    wb.worksheets[0]!.addRow([
+      1,
+      'Bản án',
+      '12A/2026/QĐ-TA ngày 10/10/2026',
+      'TAND quận Hai Bà Trưng',
+      null,
+      null,
+      '15/10/2026',
+      'Trực tiếp',
+      'Nguyễn Văn A, số thẻ 123',
+      'Giao tại nhà',
+      'Hồ sơ A',
+      '0912 345 678',
+      'Khách quen',
+    ]);
+    const r = await parseTongDatWorkbook(Buffer.from(await wb.xlsx.writeBuffer()));
+    expect(r.rows).toHaveLength(1);
+    expect(r.rows[0]).toMatchObject({
+      line: 4,
+      title: 'Hồ sơ A',
+      errors: [],
+      warnings: [],
+      attributes: {
+        loai_van_ban: 'Bản án',
+        co_quan_toa_an: 'TAND quận Hai Bà Trưng',
+        ngay_tong_dat: '15/10/2026',
+        hinh_thuc_tong_dat: 'Trực tiếp',
+        thua_hanh_vien: 'Nguyễn Văn A, số thẻ 123',
+        ghi_chu: 'Giao tại nhà',
+        so_dien_thoai: '0912 345 678',
+        note: 'Khách quen',
+      },
+    });
+    expect(r.ignored).toEqual([]);
   });
 });
 
@@ -166,6 +242,85 @@ describe('nhập Excel Tống đạt: đọc tệp', () => {
     ];
     await expect(parseTongDatWorkbook(await sheet(many))).rejects.toMatchObject({
       code: 'IMPORT_TOO_MANY_ROWS',
+    });
+  });
+});
+
+describe('nhập Excel Tống đạt: sổ theo dõi tống đạt của văn phòng', () => {
+  it('tiêu đề hai tầng có ô gộp: nhận đủ 3 cột cơ quan, thừa hành viên, bỏ STT và dòng số cột', async () => {
+    const r = await parseTongDatWorkbook(
+      await paperLedger([
+        [
+          1,
+          'Quyết định',
+          '45/QĐ-THA ngày 11/10/2026',
+          null,
+          'Chi cục THADS quận Cầu Giấy',
+          null,
+          new Date(Date.UTC(2026, 9, 16)),
+          'niem yet',
+          'Trần B, số thẻ 77',
+          null,
+        ],
+        [
+          2,
+          'Bản án',
+          '9/2026/DS-ST',
+          'TAND thành phố',
+          null,
+          'VKSND quận',
+          '17/10/2026',
+          'Qua bưu chính',
+          null,
+          'Gửi đảm bảo',
+        ],
+      ]),
+    );
+    expect(r.rows.map((x) => x.line)).toEqual([4, 5]);
+    expect(r.rows[0]).toMatchObject({
+      errors: [],
+      warnings: [],
+      attributes: {
+        loai_van_ban: 'Quyết định',
+        so_ngay_van_ban: '45/QĐ-THA ngày 11/10/2026',
+        co_quan_thads: 'Chi cục THADS quận Cầu Giấy',
+        ngay_tong_dat: '16/10/2026',
+        hinh_thuc_tong_dat: 'Niêm yết',
+        thua_hanh_vien: 'Trần B, số thẻ 77',
+      },
+    });
+    expect(r.rows[0]!.attributes.co_quan_toa_an).toBeUndefined();
+    expect(r.rows[1]!.attributes).toMatchObject({
+      co_quan_toa_an: 'TAND thành phố',
+      co_quan_kiem_sat: 'VKSND quận',
+      ghi_chu: 'Gửi đảm bảo',
+    });
+    expect(r.recognized).toHaveLength(9);
+    expect(r.ignored).toEqual([]);
+  });
+
+  it('chưa có dòng nào: báo trống; tệp tiêu đề một tầng kiểu cũ vẫn nhập được và dòng dữ liệu đầu không bị nuốt', async () => {
+    await expect(parseTongDatWorkbook(await paperLedger([]))).rejects.toMatchObject({
+      code: 'IMPORT_EMPTY',
+    });
+    const old = await parseTongDatWorkbook(
+      await sheet([
+        [
+          'Loại văn bản',
+          'Cơ quan giao: Tòa án',
+          'Cơ quan giao: Cơ quan THADS',
+          'Thừa hành viên thực hiện (họ tên, số thẻ)',
+        ],
+        ['Tòa án', 'TAND A', 'THADS B', 'C'],
+      ]),
+    );
+    expect(old.rows).toHaveLength(1);
+    expect(old.rows[0]!.line).toBe(2);
+    expect(old.rows[0]!.attributes).toMatchObject({
+      loai_van_ban: 'Tòa án',
+      co_quan_toa_an: 'TAND A',
+      co_quan_thads: 'THADS B',
+      thua_hanh_vien: 'C',
     });
   });
 });
