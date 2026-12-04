@@ -350,6 +350,13 @@ export default async function DmsDomainPage({
               </Link>
             </Button>
           )}
+          {domain.code === 'tongdat' && canDraft(permissions, domain.code) ? (
+            <Button asChild variant="secondary" className="min-h-10 px-5 text-[15px] font-bold">
+              <Link className="no-underline" href={`${base}/nhap-excel`}>
+                Nhập từ Excel
+              </Link>
+            </Button>
+          ) : null}
           {canDraft(permissions, domain.code) ? (
             <NewDmsCaseButton
               officeId={officeId}
