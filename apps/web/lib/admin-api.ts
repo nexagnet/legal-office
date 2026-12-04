@@ -9,6 +9,7 @@ export interface Member {
   readonly legalSigner: boolean;
   readonly hasLogin: boolean;
   readonly suspended?: boolean;
+  readonly offboarded?: boolean;
   readonly branches: readonly string[];
 }
 
