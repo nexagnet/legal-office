@@ -94,8 +94,9 @@ export function filterDmsCases(
 ): DmsCaseRow[] {
   const needle = q.trim().toLowerCase();
   return rows.filter((r) => {
-    if (filter === 'thieu-scan' && !(r.document_count > 0 && r.scan_count === 0)) return false;
-    if (filter === 'du-scan' && !(r.document_count > 0 && r.scan_count > 0)) return false;
+    // Hồ sơ chưa có tài liệu nào cũng chưa có scan nên tính là thiếu scan (khớp bộ lọc DB).
+    if (filter === 'thieu-scan' && r.scan_count !== 0) return false;
+    if (filter === 'du-scan' && r.scan_count <= 0) return false;
     if (!needle) return true;
     return [r.title, ...cellsOf(r.id)].some((s) => s.toLowerCase().includes(needle));
   });
