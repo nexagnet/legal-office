@@ -2,6 +2,7 @@ import { colsToParam, type ColFilters } from './dms-col-filters';
 import { API_URL } from './server';
 import type { DmsBookRow, DmsBookSpec, DmsCaseRow, DmsFilter } from './dms';
 import { filterToParams } from './dms-filter-params';
+import { apiFetch } from './api-fetch';
 
 export {
   filterToParams,
@@ -111,7 +112,7 @@ export function exportCasesHref(p: DmsCaseSearchParams): string {
 
 async function getJson<T>(path: string, cookie: string | null): Promise<T | 'error'> {
   try {
-    const res = await fetch(`${API_URL}${path}`, {
+    const res = await apiFetch(`${API_URL}${path}`, {
       headers: cookie ? { cookie } : {},
       cache: 'no-store',
     });

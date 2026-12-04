@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { DmsNumberImport, type NumberRow } from '../../../components/DmsNumberImport';
 import { OfficeSettingsForm } from '../../../components/OfficeSettingsForm';
 import { API_URL, currentSession, requestCookie } from '../../../lib/server';
+import { apiFetch } from '../../../lib/api-fetch';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,10 +15,13 @@ interface Settings {
 
 async function load(officeId: string, cookie: string | null): Promise<Settings | 'error'> {
   try {
-    const res = await fetch(`${API_URL}/office/settings?officeId=${encodeURIComponent(officeId)}`, {
-      headers: cookie ? { cookie } : {},
-      cache: 'no-store',
-    });
+    const res = await apiFetch(
+      `${API_URL}/office/settings?officeId=${encodeURIComponent(officeId)}`,
+      {
+        headers: cookie ? { cookie } : {},
+        cache: 'no-store',
+      },
+    );
     if (!res.ok) return 'error';
     return (await res.json()) as Settings;
   } catch {
@@ -36,7 +40,7 @@ async function loadNumberStatus(
   cookie: string | null,
 ): Promise<NumberStatus | 'error'> {
   try {
-    const res = await fetch(
+    const res = await apiFetch(
       `${API_URL}/dms/number-status?officeId=${encodeURIComponent(officeId)}`,
       { headers: cookie ? { cookie } : {}, cache: 'no-store' },
     );

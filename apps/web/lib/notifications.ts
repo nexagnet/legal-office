@@ -1,5 +1,6 @@
 import { API_URL } from './server';
 import type { NotificationItem } from './notifications-view';
+import { apiFetch } from './api-fetch';
 
 export * from './notifications-view';
 
@@ -9,7 +10,7 @@ export async function loadNotifications(
   officeId: string,
 ): Promise<NotificationItem[] | 'error'> {
   try {
-    const res = await fetch(
+    const res = await apiFetch(
       `${API_URL}/office/notifications?officeId=${encodeURIComponent(officeId)}&limit=200`,
       { headers: cookie ? { cookie } : {}, cache: 'no-store' },
     );

@@ -1,3 +1,4 @@
+import { apiFetch } from '../lib/api-fetch';
 import type { Role } from './nav';
 
 export interface Membership {
@@ -65,7 +66,7 @@ interface MeBody {
 export async function loadSession(
   cookie: string | null,
   env: Record<string, string | undefined> = process.env,
-  fetcher: Fetcher = (url, init) => fetch(url, { ...init, cache: 'no-store' }),
+  fetcher: Fetcher = (url, init) => apiFetch(url, { ...init, cache: 'no-store' }),
 ): Promise<Session> {
   const tenantName = env.TENANT_NAME ?? 'Văn phòng';
   if (env.NODE_ENV !== 'production') {

@@ -1,4 +1,5 @@
 import { API_URL } from './server';
+import { apiFetch } from './api-fetch';
 
 export interface CaseDetail {
   readonly id: string;
@@ -20,7 +21,7 @@ export interface CaseDetail {
 
 export async function getJson<T>(path: string, cookie: string | null): Promise<T | 404 | 'error'> {
   try {
-    const res = await fetch(`${API_URL}${path}`, {
+    const res = await apiFetch(`${API_URL}${path}`, {
       headers: cookie ? { cookie } : {},
       cache: 'no-store',
     });

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import NextTopLoader from 'nextjs-toploader';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { AppShell } from '../components/AppShell';
 import { AppToaster } from '../components/AppToaster';
 import { FaviconSync } from '../components/FaviconSync';
@@ -20,6 +20,7 @@ import { loadPendingSubmissionCount } from '../lib/dms-submissions';
 import { loadOfficeName } from '../lib/office-name';
 import { currentSession, requestCookie } from '../lib/server';
 import { EthvBridge } from '../components/EthvBridge';
+import { NavWatchdog } from '../components/NavWatchdog';
 
 export const metadata: Metadata = {
   title: 'Quản lý văn phòng',
@@ -80,6 +81,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           shadow={false}
           crawlSpeed={300}
         />
+        <Suspense fallback={null}>
+          <NavWatchdog />
+        </Suspense>
         <AppShell
           items={items}
           tenantName={
