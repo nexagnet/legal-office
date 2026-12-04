@@ -265,6 +265,44 @@ export class DmsCasesController {
     return { year: q.year, rows, pending, returned };
   }
 
+  /** Tổng hợp số liệu theo ngày hoặc tháng ghi sổ (giờ Việt Nam) trong một khoảng ngày, theo nghiệp vụ. Chỉ phần người xem được quyền đọc. */
+  @Get('report/by-period')
+  async reportByPeriod(@CurrentActor() a: AuthenticatedActor, @Query() query: unknown) {
+    const isoDate = z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .refine((s) => {
+        const d = new Date(`${s}T00:00:00Z`);
+        return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s);
+      });
+    const q = parse(
+      z
+        .object({
+          officeId: uuid,
+          from: isoDate,
+          to: isoDate,
+          unit: z.enum(['day', 'month']).default('day'),
+          branchId: uuid.optional(),
+        })
+        .strict()
+        .refine((v) => v.to >= v.from, { message: 'to < from' })
+        .refine((v) => (Date.parse(v.to) - Date.parse(v.from)) / 86_400_000 <= 3660, {
+          message: 'range too long',
+        }),
+      query,
+    );
+    const rows = await this.repo.rows(a.tenantId, 'dms_report_by_period', [
+      a.tenantId,
+      a.userId,
+      q.officeId,
+      q.from,
+      q.to,
+      q.unit,
+      q.branchId ?? null,
+    ]);
+    return { from: q.from, to: q.to, unit: q.unit, rows };
+  }
+
   @Get('cases/:id')
   async one(@CurrentActor() a: AuthenticatedActor, @Param('id', ParseUUIDPipe) id: string) {
     const rows = await this.repo.rows<{ id: string }>(a.tenantId, 'dms_get_case', [
