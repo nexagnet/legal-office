@@ -1148,6 +1148,7 @@ export class OfficeController {
       has_login: boolean;
       branches: string[];
       suspended: boolean;
+      offboarded: boolean;
     }>(a, 'of_search_members', [officeId]);
     return rows.map((r) => ({
       userId: r.user_id,
@@ -1157,6 +1158,7 @@ export class OfficeController {
       hasLogin: r.has_login,
       branches: r.branches,
       suspended: r.suspended,
+      offboarded: r.offboarded,
     }));
   }
 
