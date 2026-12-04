@@ -87,10 +87,16 @@ describe('buildBookPdf', () => {
     expect(pages(await build(BOOKS['S-02'], 200))).toBeGreaterThan(5);
   });
 
-  it('S-01 có dấu ✓ nên nhúng thêm phông có dấu này', async () => {
+  it('S-01: dòng cũ ghi ✓ ở cột cơ quan vẫn in được nên nhúng thêm phông có dấu này; tên cơ quan nhập mới không cần', async () => {
+    const legacy = rowsFor(BOOKS['S-01'], 3).map((r) => ({
+      ...r,
+      case_attributes: { ...r.case_attributes, co_quan_toa_an: '✓' },
+    }));
+    const named = await build(BOOKS['S-01'], 3);
+    expect(named.toString('latin1')).not.toContain('DejaVuSans');
     const buf = await buildBookPdf({
       spec: BOOKS['S-01'],
-      rows: rowsFor(BOOKS['S-01'], 3),
+      rows: legacy,
       year: 2026,
       officeName: null,
     });

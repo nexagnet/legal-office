@@ -24,5 +24,11 @@ describe('gợi ý giá trị cho cột sổ cần lọc theo nghiệp vụ', ()
     cleanup();
     const t = render(<AttrInput name="co_quan_toa_an" tick />);
     expect(t.container.querySelector('input')!.getAttribute('placeholder')).toBe('Gõ x nếu có');
+    cleanup();
+    // Cột cơ quan giao văn bản của Tống đạt nhập tên, không chỉ đánh dấu.
+    const name = render(<AttrInput name="co_quan_toa_an" />);
+    expect(name.container.querySelector('input')!.getAttribute('placeholder')).toBe(
+      'Tên Tòa án giao văn bản',
+    );
   });
 });

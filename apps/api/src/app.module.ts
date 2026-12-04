@@ -19,6 +19,7 @@ import { AssetsController } from './assets/assets.controller';
 import { DmsActivityController } from './dms/dms-activity.controller';
 import { DmsAmendmentsController } from './dms/dms-amendments.controller';
 import { DmsCasesController } from './dms/dms-cases.controller';
+import { DmsImportController } from './dms/dms-import.controller';
 import { DmsScansController } from './dms/dms-scans.controller';
 import { DmsSubmissionsController } from './dms/dms-submissions.controller';
 import { DmsLegacyController } from './dms/dms-legacy.controller';
@@ -91,6 +92,7 @@ export class AppModule {
         DmsAmendmentsController,
         DmsActivityController,
         DmsCasesController,
+        DmsImportController,
         DmsSubmissionsController,
         DmsScansController,
         DmsLegacyController,

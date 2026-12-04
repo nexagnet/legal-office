@@ -193,7 +193,7 @@ describe('DmsDomainTable (Figma danh sách 4 nghiệp vụ)', () => {
     expect(sttRange([])).toBe('—');
   });
 
-  it('Tống đạt: mỗi hồ sơ một hàng phẳng giống 3 nghiệp vụ kia, ✓ ở cột cơ quan, không có nút mở rộng', () => {
+  it('Tống đạt: mỗi hồ sơ một hàng phẳng giống 3 nghiệp vụ kia, tên cơ quan ở cột cơ quan, không có nút mở rộng', () => {
     const tdSpec: DmsBookSpec = {
       ...spec,
       code: 'S-01',
@@ -203,8 +203,8 @@ describe('DmsDomainTable (Figma danh sách 4 nghiệp vụ)', () => {
         { no: 1, heading: 'STT', key: 'stt' },
         { no: 2, heading: 'LOẠI', key: 'loai_van_ban' },
         { no: 3, heading: 'SỐ, NGÀY', key: 'so_ngay_van_ban', autoNumber: true },
-        { no: 4, heading: 'Tòa án', key: 'co_quan_toa_an', tick: true },
-        { no: 5, heading: 'Cơ quan THADS', key: 'co_quan_thads', tick: true },
+        { no: 4, heading: 'Tòa án', key: 'co_quan_toa_an' },
+        { no: 5, heading: 'Cơ quan THADS', key: 'co_quan_thads' },
         { no: 7, heading: 'NGÀY', key: 'ngay_tong_dat' },
       ],
     };
@@ -216,7 +216,7 @@ describe('DmsDomainTable (Figma danh sách 4 nghiệp vụ)', () => {
       case_attributes: {
         loai_van_ban: 'Giấy báo',
         so_ngay_van_ban: '10/10/2026',
-        co_quan_toa_an: 'x',
+        co_quan_toa_an: 'Tòa án nhân dân quận Hai Bà Trưng',
         ngay_tong_dat: '15/10/2026',
       },
     };
@@ -236,7 +236,8 @@ describe('DmsDomainTable (Figma danh sách 4 nghiệp vụ)', () => {
     expect(screen.getByText('Giấy báo')).toBeTruthy();
     expect(screen.getByText('010/2026/TĐ-TPL')).toBeTruthy();
     expect(screen.getByText('15/10/2026')).toBeTruthy();
-    expect(screen.getAllByText('✓')).toHaveLength(1);
+    expect(screen.getByText('Tòa án nhân dân quận Hai Bà Trưng')).toBeTruthy();
+    expect(screen.queryByText('✓')).toBeNull();
     expect(screen.queryByRole('button', { name: /dòng Sổ S-01/ })).toBeNull();
   });
 

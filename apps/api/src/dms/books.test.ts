@@ -19,7 +19,7 @@ describe('định nghĩa sổ nghiệp vụ', () => {
     expect(bookForDomain('khac')).toBeUndefined();
   });
 
-  it('không tự điền hộ: ô thiếu để trống; dòng S-01 cũ (theo giấy tờ) vẫn đọc được từ thuộc tính giấy tờ; cột tick hiện ✓', () => {
+  it('không tự điền hộ: ô thiếu để trống; dòng S-01 cũ (theo giấy tờ) vẫn đọc được từ thuộc tính giấy tờ; cột cơ quan giao hiện đúng tên đã nhập (giá trị ✓ cũ vẫn giữ nguyên)', () => {
     const row = {
       stt: 3,
       case_title: 't',
@@ -32,7 +32,7 @@ describe('định nghĩa sổ nghiệp vụ', () => {
       'Giấy triệu tập',
       '45/GTT, 02/10/2026',
       '',
-      '✓',
+      'x',
       '',
       '',
       '',
@@ -103,7 +103,7 @@ describe('định nghĩa sổ nghiệp vụ', () => {
       '20',
       'Bản án',
       'Số 12A/2026/QĐ-TA ngày 10/10/2026',
-      '✓',
+      'x',
       '',
       '',
       '15/10/2026',

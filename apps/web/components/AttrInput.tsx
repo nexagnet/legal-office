@@ -11,6 +11,13 @@ export const ATTR_SUGGESTIONS: Readonly<Record<string, readonly string[]>> = {
   ket_qua_thi_hanh_an: ['Thi hành xong', 'Đang thi hành', 'Đình chỉ thi hành', 'Chấm dứt thi hành'],
 };
 
+/** Gợi ý cách điền cho cột nhập tên (Tống đạt: tên cơ quan giao văn bản; trước kia chỉ đánh dấu ✓). */
+const ATTR_PLACEHOLDERS: Readonly<Record<string, string>> = {
+  co_quan_toa_an: 'Tên Tòa án giao văn bản',
+  co_quan_thads: 'Tên cơ quan THADS giao văn bản',
+  co_quan_kiem_sat: 'Tên cơ quan kiểm sát giao văn bản',
+};
+
 export function AttrInput({
   name,
   defaultValue,
@@ -30,7 +37,11 @@ export function AttrInput({
         name={name}
         defaultValue={defaultValue}
         maxLength={2000}
-        placeholder={tick ? 'Gõ x nếu có' : options ? 'Chọn gợi ý hoặc gõ' : undefined}
+        placeholder={
+          tick
+            ? 'Gõ x nếu có'
+            : (ATTR_PLACEHOLDERS[name] ?? (options ? 'Chọn gợi ý hoặc gõ' : undefined))
+        }
         list={listId}
         onBlur={onBlur}
       />
