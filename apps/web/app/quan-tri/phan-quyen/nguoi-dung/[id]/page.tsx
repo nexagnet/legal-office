@@ -3,6 +3,7 @@ import { AdminBanner } from '../../../../../components/admin-banner';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { BranchAccessSection } from '../../../../../components/permissions/BranchAccessSection';
+import { MemberOffboardButton } from '../../../../../components/permissions/MemberOffboardButton';
 import { MemberSuspendButton } from '../../../../../components/permissions/MemberSuspendButton';
 import { PermissionTabs } from '../../../../../components/permissions/PermissionTabs';
 import { ResetMemberPasswordButton } from '../../../../../components/permissions/ResetMemberPasswordButton';
@@ -96,7 +97,8 @@ export default async function EffectivePage({
   const groupCodes = person.groups.flatMap((g) => g.permissions);
   const baseline = [...overridableBaseline(groupCodes)];
   const effective = effectivePermissions(ctx.groups, id, activeOverrides);
-  const rows = person.suspended ? [] : effectiveByDomain(ctx.groups, id, activeOverrides);
+  const blocked = person.suspended || person.offboarded;
+  const rows = blocked ? [] : effectiveByDomain(ctx.groups, id, activeOverrides);
   const state = accountState(person);
   const history = ctx.requests.filter((r) => r.user_id === id);
   const canSeeLabor = ctx.roles.includes('ADMIN') || ctx.roles.includes('TRUONG_VP');
@@ -207,7 +209,7 @@ export default async function EffectivePage({
                     ? 'ok'
                     : state === 'waiting'
                       ? 'brass'
-                      : state === 'suspended'
+                      : state === 'suspended' || state === 'offboarded'
                         ? 'danger'
                         : 'warn'
                 }
@@ -219,8 +221,15 @@ export default async function EffectivePage({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {ctx.canApprove && id !== ctx.userId ? (
+          {ctx.canApprove && id !== ctx.userId && !person.offboarded ? (
             <MemberSuspendButton userId={id} officeId={ctx.officeId} suspended={person.suspended} />
+          ) : null}
+          {ctx.canApprove && id !== ctx.userId ? (
+            <MemberOffboardButton
+              userId={id}
+              officeId={ctx.officeId}
+              offboarded={person.offboarded}
+            />
           ) : null}
           {ctx.canApprove && id !== ctx.userId && person.email ? (
             <ResetMemberPasswordButton userId={id} email={person.email} />
@@ -235,7 +244,14 @@ export default async function EffectivePage({
           ) : null}
         </div>
       </section>
-      {person.suspended ? (
+      {person.offboarded ? (
+        <p role="status" className="callout">
+          <strong>Tài khoản đã nghỉ việc</strong>
+          Người này không đăng nhập được và không có quyền hiệu lực. Hồ sơ, tài liệu và nhật ký do
+          người này tạo vẫn được giữ nguyên. Khôi phục thì quyền theo các nhóm dưới đây có hiệu lực
+          trở lại.
+        </p>
+      ) : person.suspended ? (
         <p role="status" className="callout">
           <strong>Tài khoản đang tạm khóa</strong>
           Người này không đăng nhập được và không có quyền hiệu lực. Mở khóa thì quyền theo các nhóm
@@ -278,14 +294,18 @@ export default async function EffectivePage({
         <h2 id="eff-t" className="font-serif text-lg">
           Quyền hiệu lực theo nghiệp vụ
         </h2>
-        {person.isAdmin && !person.suspended ? (
+        {person.isAdmin && !blocked ? (
           <p className="text-sm">
             Admin mặc nhiên có mọi quyền ở tất cả nghiệp vụ, phạm vi toàn văn phòng.
           </p>
         ) : null}
-        {rows.length === 0 && (!person.isAdmin || person.suspended) ? (
+        {rows.length === 0 && (!person.isAdmin || blocked) ? (
           <p className="muted">
-            {person.suspended ? 'Đang tạm khóa: không có quyền hiệu lực.' : 'Chưa có quyền nào.'}
+            {person.offboarded
+              ? 'Đã nghỉ việc: không có quyền hiệu lực.'
+              : person.suspended
+                ? 'Đang tạm khóa: không có quyền hiệu lực.'
+                : 'Chưa có quyền nào.'}
           </p>
         ) : null}
         {rows.length > 0 ? (
@@ -329,7 +349,7 @@ export default async function EffectivePage({
         userId={id}
         branches={officeBranches}
         granted={branchAccess.filter((b) => b.userId === id)}
-        canEdit={ctx.canApprove && !person.suspended}
+        canEdit={ctx.canApprove && !blocked}
         seesAll={person.isAdmin || effective.includes('dms.permission.approve')}
       />
 

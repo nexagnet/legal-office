@@ -22,15 +22,19 @@ const STATE_TONE: Record<AccountState, PillTone> = {
   'no-access': 'warn',
   waiting: 'brass',
   suspended: 'danger',
+  offboarded: 'danger',
 };
 
-type Loc = 'tat-ca' | 'cho-duyet' | 'chua-co-quyen' | 'tam-khoa';
+type Loc = 'tat-ca' | 'cho-duyet' | 'chua-co-quyen' | 'tam-khoa' | 'nghi-viec';
 
 const isLoc = (v: string | undefined): v is Loc =>
-  v === 'cho-duyet' || v === 'chua-co-quyen' || v === 'tam-khoa';
+  v === 'cho-duyet' || v === 'chua-co-quyen' || v === 'tam-khoa' || v === 'nghi-viec';
 
 export function personMatches(p: PersonRow, loc: Loc, q: string, place = ''): boolean {
   if (place && !p.isAdmin && !p.branches.includes(place)) return false;
+  // Mặc định ("Tất cả") ẩn người đã nghỉ việc; xem họ ở nút "Đã nghỉ việc".
+  if (loc === 'nghi-viec') return p.offboarded && (!q || normalizeText(p.label).includes(q));
+  if (p.offboarded) return false;
   if (loc === 'cho-duyet' && p.pending.length === 0) return false;
   if (loc === 'chua-co-quyen' && accountState(p) !== 'no-access' && accountState(p) !== 'waiting')
     return false;
@@ -116,6 +120,12 @@ export function UsersTab({
                 href: href('tam-khoa', q, 1, place),
                 count: count('tam-khoa'),
               },
+              {
+                key: 'nghi-viec',
+                label: 'Đã nghỉ việc',
+                href: href('nghi-viec', q, 1, place),
+                count: count('nghi-viec'),
+              },
             ]}
           />
         </div>
@@ -200,7 +210,7 @@ function UserRow({ p }: { readonly p: PersonRow }) {
         </span>
       </th>
       <td>
-        {p.suspended ? (
+        {p.suspended || p.offboarded ? (
           <span className="grid">
             <span>Không còn quyền hiệu lực</span>
             <span className="person-mail">Nhóm và lịch sử giữ nguyên</span>

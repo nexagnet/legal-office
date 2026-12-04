@@ -115,6 +115,8 @@ const ACTION_LABEL: Readonly<Record<string, string>> = {
   'ad.member.rename': 'Đổi tên thành viên',
   'ad.member.suspend': 'Tạm khóa tài khoản',
   'ad.member.reactivate': 'Mở lại tài khoản',
+  'ad.member.offboard': 'Xóa tài khoản (nghỉ việc)',
+  'ad.member.restore': 'Khôi phục tài khoản',
   'ad.branch.create': 'Tạo chi nhánh',
   'ad.branch.rename': 'Đổi tên chi nhánh',
   'ad.case.assign_branch': 'Gán chi nhánh cho hồ sơ',

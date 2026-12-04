@@ -419,6 +419,8 @@ export interface PersonRow {
   readonly hasLogin: boolean;
   /** Tạm khóa: không đăng nhập, không có quyền hiệu lực; dữ liệu và lịch sử giữ nguyên. */
   readonly suspended: boolean;
+  /** Đã nghỉ việc (xóa mềm): chặn truy cập như tạm khóa nhưng là trạng thái kết thúc; dữ liệu và lịch sử giữ nguyên. */
+  readonly offboarded: boolean;
   readonly legacyRole: string | null;
   readonly branches: readonly string[];
   readonly groups: readonly DmsGroup[];
@@ -426,10 +428,11 @@ export interface PersonRow {
   readonly pending: readonly PermissionRequest[];
 }
 
-export type AccountState = 'active' | 'no-access' | 'waiting' | 'suspended';
+export type AccountState = 'active' | 'no-access' | 'waiting' | 'suspended' | 'offboarded';
 
 /** Admin (vai ADMIN) mặc nhiên đủ quyền; người khác có quyền khi thuộc ít nhất một nhóm. */
 export function accountState(p: PersonRow): AccountState {
+  if (p.offboarded) return 'offboarded';
   if (p.suspended) return 'suspended';
   if (p.isAdmin || p.groups.length > 0) return 'active';
   return p.pending.length > 0 ? 'waiting' : 'no-access';
@@ -440,6 +443,7 @@ export const ACCOUNT_STATE_LABEL: Readonly<Record<AccountState, string>> = {
   'no-access': 'Đã tạo, chưa có quyền',
   waiting: 'Chờ phê duyệt',
   suspended: 'Tạm khóa',
+  offboarded: 'Đã nghỉ việc',
 };
 
 interface MemberInput {
@@ -448,6 +452,7 @@ interface MemberInput {
   readonly role: string | null;
   readonly hasLogin: boolean;
   readonly suspended?: boolean;
+  readonly offboarded?: boolean;
   readonly branches: readonly string[];
 }
 
@@ -474,6 +479,7 @@ export function buildPersonRows(
       isAdmin: rows.some((r) => r.role === 'ADMIN'),
       hasLogin: rows.some((r) => r.hasLogin),
       suspended: rows.some((r) => r.suspended === true),
+      offboarded: rows.some((r) => r.offboarded === true),
       legacyRole: nonAdmin,
       branches: [...new Set(rows.flatMap((r) => r.branches))],
       groups: groupsOfUser(groups, userId),
@@ -508,6 +514,9 @@ const PERMISSION_MESSAGES: Readonly<Record<string, string>> = {
   GROUP_RETIRED: 'Nhóm này đã ngừng dùng. Hãy dùng lại nhóm trước khi đề xuất thay đổi.',
   MEMBER_SUSPENDED: 'Đã tạm khóa tài khoản.',
   MEMBER_REACTIVATED: 'Đã mở khóa tài khoản.',
+  MEMBER_OFFBOARDED:
+    'Tài khoản đã nghỉ việc: không đăng nhập được. Dùng "Khôi phục" nếu cần mở lại.',
+  MEMBER_RESTORED: 'Đã khôi phục tài khoản.',
   TEMPLATE_PROTECTED:
     'Nhóm mẫu được bảo vệ, không sửa trực tiếp. Hãy sao chép thành nhóm tùy chỉnh.',
   ADMIN_GROUP_PROTECTED: 'Nhóm Admin là nhóm hệ thống, không xóa và không đổi được.',
@@ -607,6 +616,7 @@ export interface MemberRow {
   readonly pending: boolean;
   readonly legacyRole: string | null;
   readonly suspended: boolean;
+  readonly offboarded: boolean;
 }
 
 export function toMemberRow(p: PersonRow): MemberRow {
@@ -621,5 +631,6 @@ export function toMemberRow(p: PersonRow): MemberRow {
     pending: p.pending.length > 0,
     legacyRole: p.legacyRole,
     suspended: p.suspended,
+    offboarded: p.offboarded,
   };
 }
