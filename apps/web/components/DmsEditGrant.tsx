@@ -29,8 +29,8 @@ export function editGrantText(g: DmsEditGrant): string {
 }
 
 /**
- * Dấu hiệu trong cột "Đã trả KQ" của danh sách: avatar người đang xin (viền nét đứt, chờ duyệt) hoặc đang được sửa tạm thời
- * (viền liền). Bấm vào mở hồ sơ, nơi Admin duyệt hoặc người xin kết thúc.
+ * Nhãn nhỏ dưới mã hồ sơ ở cột "STT · Mã hồ sơ" của danh sách: "Chờ duyệt sửa" (viền nét đứt) hoặc "Đang được sửa" (nền xanh),
+ * kèm avatar người xin. Bấm vào mở hồ sơ, nơi Admin duyệt hoặc người xin kết thúc.
  */
 export function EditGrantBadge({
   grant,
@@ -40,15 +40,22 @@ export function EditGrantBadge({
   readonly href: string;
 }) {
   const text = editGrantText(grant);
+  const pending = grant.status === 'PENDING';
   return (
     <Link
       href={href}
-      className="dms-grant-badge"
-      data-state={grant.status === 'PENDING' ? 'pending' : 'active'}
+      className="dms-grant-chip"
+      data-state={pending ? 'pending' : 'active'}
       title={text}
       aria-label={text}
     >
-      <Avatar name={grant.requested_by_name ?? ''} id={grant.requested_by} size="sm" />
+      <Avatar
+        name={grant.requested_by_name ?? ''}
+        id={grant.requested_by}
+        size="sm"
+        className="size-5 text-[9px]"
+      />
+      {pending ? 'Chờ duyệt sửa' : 'Đang được sửa'}
     </Link>
   );
 }

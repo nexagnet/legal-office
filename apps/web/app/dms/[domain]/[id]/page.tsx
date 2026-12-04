@@ -273,15 +273,9 @@ export default async function DmsCasePage({
     : c.status === 'CANCELLED'
       ? `?${listKey}=da-huy`
       : '';
-  // Tiêu đề theo Figma T1: "Vi bằng số 031/2026/VB-THV ngày 12/11/2026" (ngày ghi sổ, chưa ghi sổ thì ngày tạo).
-  const headingDate = new Intl.DateTimeFormat('en-GB', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    timeZone: 'Asia/Ho_Chi_Minh',
-  }).format(new Date(c.recorded_at ?? c.created_at));
+  // Tiêu đề: "Vi bằng số 031/2026/VB-THV" (không in ngày ghi nhận của hệ thống: ít giá trị, chữ rất to).
   const heading = c.case_number
-    ? `${domain.label} số ${c.case_number} ngày ${headingDate}`
+    ? `${domain.label} số ${c.case_number}`
     : `${c.title} · Chi tiết hồ sơ`;
   return (
     <section aria-labelledby="t">

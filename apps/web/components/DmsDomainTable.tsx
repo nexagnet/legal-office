@@ -22,6 +22,13 @@ const headText = (c: ListColumn, sttLabel: string): ReactNode =>
     c.head
   );
 
+/** Cột thuộc sổ S-0x (tiêu đề và giá trị dùng Times New Roman như bản in): STT, cột sổ thường, cột số tự cấp của Văn thư. */
+const inBook = (c: ListColumn): boolean =>
+  c.special === 'stt' ||
+  c.special === 'number' ||
+  (c.special === undefined && c.cell !== undefined);
+const headFont = (c: ListColumn): string | undefined => (inBook(c) ? 'font-so' : undefined);
+
 /** Tiêu đề cột, kèm phễu lọc theo cột khi cột lọc được. */
 const headOf = (
   c: ListColumn,
@@ -157,6 +164,7 @@ export function DmsDomainTable({
                       key={g.cols[0]!.id}
                       scope="col"
                       rowSpan={2}
+                      className={headFont(g.cols[0]!)}
                       data-leaf={layout.indexOf(g.cols[0]!)}
                     >
                       {headOf(g.cols[0]!, sttLabel, filterCtx)}
@@ -165,6 +173,7 @@ export function DmsDomainTable({
                     <th
                       key={g.cols[0]!.id}
                       scope="colgroup"
+                      className="font-so"
                       colSpan={g.cols.length}
                       data-gstart={layout.indexOf(g.cols[0]!)}
                       data-gcount={g.cols.length}
@@ -178,7 +187,12 @@ export function DmsDomainTable({
                 {layout
                   .filter((c) => c.group)
                   .map((c) => (
-                    <th key={c.id} scope="col" data-leaf={layout.indexOf(c)}>
+                    <th
+                      key={c.id}
+                      scope="col"
+                      className={headFont(c)}
+                      data-leaf={layout.indexOf(c)}
+                    >
                       {headOf(c, sttLabel, filterCtx)}
                     </th>
                   ))}
@@ -187,7 +201,7 @@ export function DmsDomainTable({
           ) : (
             <tr>
               {layout.map((c, i) => (
-                <th key={c.id} scope="col" data-leaf={i}>
+                <th key={c.id} scope="col" className={headFont(c)} data-leaf={i}>
                   {headOf(c, sttLabel, filterCtx)}
                 </th>
               ))}
@@ -226,10 +240,10 @@ export function DmsDomainTable({
               return (
                 <th key={c.id} scope="row" className="dms-stt">
                   <span className="dms-stt-in">
-                    <b>
+                    <b className="font-so">
                       {sttLabel} {sttRange(bookRows.map((br) => br.stt))}
                     </b>
-                    <Link href={`${basePath}/${r.id}`} className="dms-code">
+                    <Link href={`${basePath}/${r.id}`} className="dms-code font-so">
                       {r.case_number ?? r.title}
                     </Link>
                     {r.case_number ? <Clamp muted>{r.title}</Clamp> : null}
@@ -237,6 +251,9 @@ export function DmsDomainTable({
                       <span className="dms-pill" data-tone="danger">
                         {r.void_note ?? 'Đã hủy'}
                       </span>
+                    ) : null}
+                    {r.edit_grant ? (
+                      <EditGrantBadge grant={r.edit_grant} href={`${basePath}/${r.id}`} />
                     ) : null}
                     {layout.some((x) => x.special === 'actions') ? (
                       <span className="dms-actions dms-stt-actions" aria-hidden="true">
@@ -282,24 +299,19 @@ export function DmsDomainTable({
                   {draft ? (
                     <span aria-hidden="true">—</span>
                   ) : (
-                    <span className="dms-returned-cell">
-                      <ReturnedToggle
-                        caseId={r.id}
-                        initial={r.returned}
-                        editable={canMarkReturned && r.status === 'RECORDED'}
-                        caseLabel={r.case_number ?? r.title}
-                        ariaPrefix={returnedLabels(r.domain).aria}
-                      />
-                      {r.edit_grant ? (
-                        <EditGrantBadge grant={r.edit_grant} href={`${basePath}/${r.id}`} />
-                      ) : null}
-                    </span>
+                    <ReturnedToggle
+                      caseId={r.id}
+                      initial={r.returned}
+                      editable={canMarkReturned && r.status === 'RECORDED'}
+                      caseLabel={r.case_number ?? r.title}
+                      ariaPrefix={returnedLabels(r.domain).aria}
+                    />
                   )}
                 </td>
               );
             if (draft && c.special === 'number')
               return (
-                <td key={c.id} className="dms-number">
+                <td key={c.id} className="dms-number font-so">
                   —
                 </td>
               );
@@ -343,7 +355,7 @@ export function DmsDomainTable({
               );
             if (c.special === 'number')
               return (
-                <td key={c.id} className="dms-number">
+                <td key={c.id} className="dms-number font-so">
                   {bookRows[0]?.stt ?? '—'}
                 </td>
               );
@@ -385,13 +397,13 @@ export function DmsDomainTable({
             const v = c.cell?.(get, getters) ?? { primary: '' };
             if (draft)
               return (
-                <td key={c.id}>
+                <td key={c.id} className="font-so">
                   <Clamp>{v.primary || '—'}</Clamp>
                   <Clamp muted>{v.secondary || (v.primary ? '' : '—')}</Clamp>
                 </td>
               );
             return (
-              <td key={c.id} className={v.primary === '✓' ? 'dms-tick' : undefined}>
+              <td key={c.id} className={v.primary === '✓' ? 'dms-tick font-so' : 'font-so'}>
                 <Clamp>{v.primary}</Clamp>
                 <Clamp muted>{v.secondary ?? ''}</Clamp>
               </td>
