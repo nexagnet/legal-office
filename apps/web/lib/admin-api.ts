@@ -1,5 +1,6 @@
 import type { ThvCard } from '../components/ThvCardsForm';
 import type { MailSettings } from '../components/MailSettingsForm';
+import { cache } from 'react';
 import { API_URL } from './server';
 import { apiFetch } from './api-fetch';
 
@@ -44,8 +45,10 @@ const q = (officeId: string) => `officeId=${encodeURIComponent(officeId)}`;
 
 export const loadMembers = (cookie: string | null, officeId: string) =>
   get<Member[]>(`/office/members?${q(officeId)}`, cookie);
-export const loadRequests = (cookie: string | null, officeId: string) =>
-  get<AccessRow[]>(`/admin/access-requests?${q(officeId)}`, cookie);
+/** Dùng chung trong một yêu cầu: khung Quản trị và trang Phân quyền cùng cần. */
+export const loadRequests = cache((cookie: string | null, officeId: string) =>
+  get<AccessRow[]>(`/admin/access-requests?${q(officeId)}`, cookie),
+);
 export const loadMailSettings = (cookie: string | null, officeId: string) =>
   get<MailSettings>(`/office/mail-settings?${q(officeId)}`, cookie);
 export async function loadThvCards(cookie: string | null, officeId: string): Promise<ThvCard[]> {
