@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/button';
 import { DataTable } from '../../components/ui/data-table';
 import { matchesQuery } from '../../lib/search';
 import { API_URL, currentSession, requestCookie } from '../../lib/server';
+import { apiFetch } from '../../lib/api-fetch';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +19,7 @@ const day = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeZone: 'As
 
 async function load(cookie: string | null, officeId: string): Promise<FormRow[] | 'error'> {
   try {
-    const res = await fetch(
+    const res = await apiFetch(
       `${API_URL}/office/tt06-forms?officeId=${encodeURIComponent(officeId)}`,
       {
         headers: cookie ? { cookie } : {},

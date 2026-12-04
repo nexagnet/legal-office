@@ -36,6 +36,7 @@ import { FilterChips } from '../../components/ui/filter-chips';
 import { TabNav } from '../../components/ui/tab-nav';
 import { loadMyDmsPermissions } from '../../lib/dms';
 import { API_URL, currentSession, requestCookie } from '../../lib/server';
+import { apiFetch } from '../../lib/api-fetch';
 
 export const dynamic = 'force-dynamic';
 
@@ -66,10 +67,13 @@ async function get<T>(
   officeId: string,
 ): Promise<T[] | 'error'> {
   try {
-    const res = await fetch(`${API_URL}/office/${path}?officeId=${encodeURIComponent(officeId)}`, {
-      headers: cookie ? { cookie } : {},
-      cache: 'no-store',
-    });
+    const res = await apiFetch(
+      `${API_URL}/office/${path}?officeId=${encodeURIComponent(officeId)}`,
+      {
+        headers: cookie ? { cookie } : {},
+        cache: 'no-store',
+      },
+    );
     if (!res.ok) return 'error';
     return (await res.json()) as T[];
   } catch {
@@ -93,7 +97,7 @@ async function loadLines(
   stocktakeId: string,
 ): Promise<StocktakeLine[] | 'error'> {
   try {
-    const res = await fetch(
+    const res = await apiFetch(
       `${API_URL}/office/stocktakes/${encodeURIComponent(stocktakeId)}/lines?officeId=${encodeURIComponent(officeId)}`,
       { headers: cookie ? { cookie } : {}, cache: 'no-store' },
     );
@@ -117,7 +121,7 @@ async function loadMovements(
   filters: URLSearchParams,
 ): Promise<StockMovement[] | 'error'> {
   try {
-    const res = await fetch(
+    const res = await apiFetch(
       `${API_URL}/office/movements?officeId=${encodeURIComponent(officeId)}&${filters.toString()}`,
       { headers: cookie ? { cookie } : {}, cache: 'no-store' },
     );
