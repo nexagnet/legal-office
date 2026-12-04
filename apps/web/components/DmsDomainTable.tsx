@@ -5,6 +5,7 @@ import { scanState } from '../lib/dms';
 import type { DmsSearchCase } from '../lib/dms-browse';
 import { bookGetter, sttRange, type ListColumn } from '../lib/dms-list-layout';
 import { returnedLabels } from '../lib/dms-list-layout';
+import { EditGrantBadge } from './DmsEditGrant';
 import { ReturnedToggle } from './ReturnedToggle';
 import { DmsColumnFilter } from './DmsColumnFilter';
 import { DataTable } from './ui/data-table';
@@ -281,13 +282,18 @@ export function DmsDomainTable({
                   {draft ? (
                     <span aria-hidden="true">—</span>
                   ) : (
-                    <ReturnedToggle
-                      caseId={r.id}
-                      initial={r.returned}
-                      editable={canMarkReturned && r.status === 'RECORDED'}
-                      caseLabel={r.case_number ?? r.title}
-                      ariaPrefix={returnedLabels(r.domain).aria}
-                    />
+                    <span className="dms-returned-cell">
+                      <ReturnedToggle
+                        caseId={r.id}
+                        initial={r.returned}
+                        editable={canMarkReturned && r.status === 'RECORDED'}
+                        caseLabel={r.case_number ?? r.title}
+                        ariaPrefix={returnedLabels(r.domain).aria}
+                      />
+                      {r.edit_grant ? (
+                        <EditGrantBadge grant={r.edit_grant} href={`${basePath}/${r.id}`} />
+                      ) : null}
+                    </span>
                   )}
                 </td>
               );

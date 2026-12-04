@@ -81,6 +81,9 @@ const ACTION_LABEL: Readonly<Record<string, string>> = {
   'dms.case.update_draft': 'Sửa nháp hồ sơ',
   'dms.case.cancel_draft': 'Hủy nháp hồ sơ',
   'dms.case.void': 'Admin hủy hồ sơ đã ghi sổ',
+  'dms.edit_grant.request': 'Xin quyền sửa tạm thời',
+  'dms.edit_grant.decide': 'Admin duyệt hoặc từ chối quyền sửa tạm thời',
+  'dms.edit_grant.end': 'Kết thúc hoặc thu hồi quyền sửa tạm thời',
   'dms.case.record': 'Xác nhận lưu chính thức (cấp số hồ sơ)',
   'dms.case.set_returned': 'Đổi ô "Đã trả kết quả"',
   'dms.case.set_branch': 'Gán chi nhánh cho hồ sơ',
@@ -155,6 +158,15 @@ export function activityNote(row: Pick<ActivityRow, 'action' | 'detail'>): strin
       return STATUS[str('status')] ?? '';
     case 'dms.case.record':
       return str('case_number');
+    case 'dms.edit_grant.decide':
+      return d.approved === true
+        ? `Đã duyệt${typeof d.hours === 'number' ? ` ${d.hours} giờ` : ''}`
+        : d.approved === false
+          ? 'Từ chối'
+          : '';
+    case 'dms.case.admin_edit':
+    case 'dms.document.admin_edit':
+      return d.via_edit_grant === true ? 'Sửa bằng quyền sửa tạm thời' : '';
     default:
       return '';
   }

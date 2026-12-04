@@ -173,6 +173,18 @@ export async function loadMyDmsPermissions(
   return body === 'error' ? [] : body.permissions;
 }
 
+/** Yêu cầu sửa tạm thời đang mở của một hồ sơ đã ghi sổ: chờ Admin duyệt, hoặc đã duyệt và còn hạn (`expires_at`). */
+export interface DmsEditGrant {
+  readonly grant_id: string;
+  readonly status: 'PENDING' | 'APPROVED';
+  /** Mã người xin, để hiện avatar. */
+  readonly requested_by: string;
+  readonly requested_by_name: string | null;
+  readonly requested_at: string;
+  readonly reason: string;
+  readonly expires_at: string | null;
+}
+
 export interface DmsCaseDetail extends DmsCaseRow {
   readonly office_id: string;
   readonly attributes: Record<string, unknown>;
@@ -192,6 +204,8 @@ export interface DmsCaseDetail extends DmsCaseRow {
   readonly voided?: boolean;
   readonly void_note?: string | null;
   readonly void_reason?: string | null;
+  /** Yêu cầu sửa tạm thời đang mở (null: không có). */
+  readonly edit_grant?: DmsEditGrant | null;
 }
 
 export interface DmsDocumentRow {
