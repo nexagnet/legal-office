@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { loadMembers, type Member } from './admin-api';
 import { loadMyDmsPermissions } from './dms';
 import { API_URL, currentSession, requestCookie } from './server';
@@ -77,16 +78,16 @@ export async function loadOfficeBranches(
   return body === 'error' ? [] : body.branches;
 }
 
-export async function loadPermissionRequests(
-  cookie: string | null,
-  officeId: string,
-): Promise<PermissionRequest[] | 'error'> {
-  const body = await getJson<{ rows: PermissionRequest[] }>(
-    `/dms/permission-requests?${q(officeId)}`,
-    cookie,
-  );
-  return body === 'error' ? 'error' : body.rows;
-}
+/** Dùng chung trong một yêu cầu: khung Quản trị và trang con cùng cần danh sách này. */
+export const loadPermissionRequests = cache(
+  async (cookie: string | null, officeId: string): Promise<PermissionRequest[] | 'error'> => {
+    const body = await getJson<{ rows: PermissionRequest[] }>(
+      `/dms/permission-requests?${q(officeId)}`,
+      cookie,
+    );
+    return body === 'error' ? 'error' : body.rows;
+  },
+);
 
 export interface PermissionContext {
   readonly officeId: string;

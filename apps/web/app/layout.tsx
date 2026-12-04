@@ -44,9 +44,21 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     session.status === 'authenticated' &&
     (baseItems.some((i) => i.slug === 'dms-van-phong' || i.slug === 'dms-tai-lieu-cu') ||
       !baseItems.some((i) => i.slug === 'vat-tu'));
-  const myPermissions = needsPermissions
-    ? await loadMyDmsPermissions(await requestCookie(), officeId)
-    : [];
+  const cookie = await requestCookie();
+  // Ba lần hỏi API dưới đây không phụ thuộc nhau nên chạy song song (trước đây nối đuôi: mỗi lần tải trang chờ cộng dồn).
+  // Huy hiệu "Trình / Duyệt" chỉ có nghĩa với Admin (người duyệt); lỗi tải thì coi như 0, không làm hỏng khung trang.
+  // Tên văn phòng lấy từ Cài đặt văn phòng (không dùng biến môi trường), để đổi tên là thấy ngay.
+  const [myPermissions, pendingSubmissions, officeName] = await Promise.all([
+    officeId && needsPermissions
+      ? loadMyDmsPermissions(cookie, officeId)
+      : Promise.resolve([] as string[]),
+    officeId && session.status === 'authenticated' && session.roles.includes('ADMIN')
+      ? loadPendingSubmissionCount(cookie, officeId)
+      : Promise.resolve(0),
+    officeId && session.status === 'authenticated'
+      ? loadOfficeName(cookie, officeId)
+      : Promise.resolve(null),
+  ]);
   const allItems =
     session.status === 'authenticated'
       ? visibleNav(session.roles, myPermissions.includes('dms.stock.write') ? ['vat-tu'] : [])
@@ -58,16 +70,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       (i.slug !== 'dms-van-phong' || showOfficeCases) &&
       (i.slug !== 'dms-tai-lieu-cu' || showLegacy),
   );
-  // Huy hiệu "Trình / Duyệt" chỉ có nghĩa với Admin (người duyệt); lỗi tải thì coi như 0, không làm hỏng khung trang.
-  const pendingSubmissions =
-    officeId && session.status === 'authenticated' && session.roles.includes('ADMIN')
-      ? await loadPendingSubmissionCount(await requestCookie(), officeId)
-      : 0;
-  // Tên văn phòng lấy từ Cài đặt văn phòng (không dùng biến môi trường), để đổi tên là thấy ngay.
-  const officeName =
-    officeId && session.status === 'authenticated'
-      ? await loadOfficeName(await requestCookie(), officeId)
-      : null;
   return (
     <html lang="vi">
       <body>

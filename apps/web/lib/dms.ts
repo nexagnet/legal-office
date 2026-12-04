@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { API_URL } from './server';
 
 /** Bốn nghiệp vụ DMS. `slug` là đường dẫn web, `code` là mã miền ở API/DB. */
@@ -163,16 +164,16 @@ export async function loadRecordProblems(
   return body === 'error' ? [] : body.problems;
 }
 
-export async function loadMyDmsPermissions(
-  cookie: string | null,
-  officeId: string,
-): Promise<string[]> {
-  const body = await getJson<{ permissions: string[] }>(
-    `/dms/me/permissions?officeId=${encodeURIComponent(officeId)}`,
-    cookie,
-  );
-  return body === 'error' ? [] : body.permissions;
-}
+/** Một yêu cầu chỉ hỏi quyền một lần: khung chung và trang con (và các lần tải khác trong cùng yêu cầu) dùng chung kết quả. */
+export const loadMyDmsPermissions = cache(
+  async (cookie: string | null, officeId: string): Promise<string[]> => {
+    const body = await getJson<{ permissions: string[] }>(
+      `/dms/me/permissions?officeId=${encodeURIComponent(officeId)}`,
+      cookie,
+    );
+    return body === 'error' ? [] : body.permissions;
+  },
+);
 
 /** Yêu cầu sửa tạm thời đang mở của một hồ sơ đã ghi sổ: chờ Admin duyệt, hoặc đã duyệt và còn hạn (`expires_at`). */
 export interface DmsEditGrant {
