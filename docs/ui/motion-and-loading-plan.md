@@ -1,3 +1,5 @@
+> **Cập nhật 04/12/2026: không đặt `app/loading.tsx`.** Trên bản build production (Next 15.5, React đi kèm Next là bản 08/2025 còn lỗi `useDeferredValue`), khung loading gốc làm chuyển trang mềm kẹt mãi: máy chủ trả về sau khoảng 200ms nhưng địa chỉ không đổi, F5 thì vào ngay (vercel/next.js#86151, react/react#35821). Đo trên bản build production với 600 hồ sơ giả: từ Danh sách Vi bằng bấm Tống đạt, hoặc từ chi tiết hồ sơ bấm lại Vi bằng, trước khi gỡ kẹt 8,2 giây (chỉ nhờ lưới an toàn của PR #538, không có lưới này thì kẹt hẳn), sau khi gỡ 0,2 đến 0,35 giây. Bản gỡ lỗi (dev) không bị. Phản hồi khi bấm hiện nay là thanh tiến trình trên cùng và vòng quay cạnh mục menu. Chỉ cân nhắc đặt lại `loading.tsx` khi đã lên Next 16 và đo lại bằng đúng các thao tác trên.
+
 # Kế hoạch phản hồi tức thì và hiệu ứng tải (apps/web)
 
 > Trạng thái: **ĐANG TRIỂN KHAI** (Figma N14 đã duyệt). Tiến độ ở mục 9.
