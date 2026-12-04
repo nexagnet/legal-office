@@ -149,6 +149,31 @@ describe.skipIf(!ADMIN_URL)('Văn phòng phẩm theo Nhóm quyền (PostgreSQL)'
     expect((await op(T, 'of_adjust', [T, U.old, batch, 4, 'Kiểm kê'])).ok).toBe(true);
   });
 
+  it('người chỉ có Nhóm quyền dms.stock.write cũng đọc được tồn, lô và lịch sử; người không có quyền không thấy tồn', async () => {
+    for (const u of [U.a, U.b])
+      await owner.query(
+        `INSERT INTO memberships (tenant_id, user_id, office_id, role) VALUES ($1,$2,$3,'THV') ON CONFLICT DO NOTHING`,
+        [T, u, OFF],
+      );
+    const stock = (u: string) =>
+      call(T, `SELECT name, on_hand FROM of_search_stock($1,$2,$3) WHERE name = 'Giấy A4'`, [
+        T,
+        u,
+        OFF,
+      ]);
+    const withStock = await stock(U.a);
+    expect(withStock.some((r) => r.on_hand !== null && Number(r.on_hand) > 0)).toBe(true);
+    expect((await stock(U.b)).every((r) => r.on_hand === null)).toBe(true);
+    const batches = (u: string) =>
+      call(T, `SELECT * FROM of_search_batches($1,$2,$3)`, [T, u, OFF]);
+    expect((await batches(U.a)).length).toBeGreaterThan(0);
+    expect(await batches(U.b)).toHaveLength(0);
+    const moves = (u: string) =>
+      call(T, `SELECT * FROM of_search_movements($1,$2,$3,NULL,NULL,NULL,NULL,50)`, [T, u, OFF]);
+    expect((await moves(U.a)).length).toBeGreaterThan(0);
+    expect(await moves(U.b)).toHaveLength(0);
+  });
+
   it('mã quyền dms.stock.write cấp được qua Nhóm quyền', async () => {
     const g = (await owner.query(`SELECT id FROM dms_permission_groups WHERE name = 'Kho'`)).rows[0]
       .id;

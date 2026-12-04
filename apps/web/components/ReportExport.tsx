@@ -8,21 +8,13 @@ export interface ReportExportRow {
   readonly label: string;
   readonly value: number | null;
   readonly prev: number | null;
-  readonly status: string;
   readonly source: string;
 }
 
 const BOM = String.fromCharCode(0xfeff);
-const HEADER = ['Nhóm', 'Chỉ tiêu', 'Số liệu', 'Kỳ trước', 'Khả năng tính', 'Nguồn dữ liệu'];
+const HEADER = ['Nhóm', 'Chỉ tiêu', 'Số liệu', 'Kỳ trước', 'Nguồn dữ liệu'];
 const cell = (v: number | null) => (v === null ? '' : String(v));
-const line = (r: ReportExportRow) => [
-  r.group,
-  r.label,
-  cell(r.value),
-  cell(r.prev),
-  r.status,
-  r.source,
-];
+const line = (r: ReportExportRow) => [r.group, r.label, cell(r.value), cell(r.prev), r.source];
 
 /** Bảng dán được vào Excel (cột cách nhau bằng Tab). */
 export function reportToTsv(rows: readonly ReportExportRow[]): string {
