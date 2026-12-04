@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DmsVoidCase } from '../components/DmsCaseActions';
+import { DmsVoidCase, voidConsequence } from '../components/DmsCaseActions';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
@@ -33,5 +33,18 @@ describe('Admin xóa hồ sơ', () => {
       reason: 'Nhập nhầm',
       confirm: 'dong y xuan ban',
     });
+  });
+
+  it('báo trước hậu quả theo vị trí dòng: mới nhất thì gỡ dòng, ở giữa thì ghi chèn', () => {
+    expect(voidConsequence('newest', 'Đã hủy vi bằng')).toMatch(/gỡ khỏi sổ/);
+    expect(voidConsequence('newest', 'Đã hủy vi bằng')).not.toMatch(/Đã hủy vi bằng/);
+    expect(voidConsequence('middle', 'Đã hủy vi bằng')).toMatch(/Đã hủy vi bằng/);
+    expect(voidConsequence('middle', 'Đã hủy vi bằng')).toMatch(/ghi chèn/);
+  });
+
+  it('hộp xác nhận nói đúng hậu quả của dòng mới nhất', () => {
+    render(<DmsVoidCase caseId="c1" noteText="Đã hủy vi bằng" slot="newest" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa hồ sơ' }));
+    expect(screen.getByText(/dành cho hồ sơ ghi sổ kế tiếp/)).toBeTruthy();
   });
 });

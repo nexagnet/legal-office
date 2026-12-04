@@ -62,6 +62,17 @@ Xem tệp 04 mục 3. Tóm tắt: ổ cứng của khách, chạy trên PC của
 - **Giao diện tối giản**; bỏ giải thích thừa; gộp tab trùng ở chi tiết hồ sơ.
 - **Dữ liệu dev chỉ là test**: Claude toàn quyền xóa/seed lại dev, nhưng migration trên dữ liệu thật phải có kế hoạch riêng.
 
+## 6b. Sổ S-0x: xóa hồ sơ, ghi chèn, trang, phông (04/12/2026)
+
+Áp dụng cả 4 nghiệp vụ (Vi bằng S-02, Tống đạt S-01, Xác minh S-04, Tổ chức THA S-05). Migration 0148, test `dms-void-reuse.itest.ts`.
+
+- **Xóa hồ sơ mới nhất** (STT lớn nhất còn hiệu lực): dòng bị gỡ khỏi sổ, không ghi "hủy"; STT và số hồ sơ dành cho hồ sơ ghi sổ kế tiếp.
+- **Xóa hồ sơ ở giữa**: dòng ghi "Đã hủy ..." ở cột Ghi chú cho đến khi có hồ sơ mới. Hồ sơ ghi sổ kế tiếp được **ghi chèn** vào đúng dòng đó (nhận lại STT và số hồ sơ của dòng hủy; dòng hủy thấp nhất dùng trước). Chỉ khi chưa có hồ sơ mới thì dòng mới giữ chữ "hủy".
+- Cách hiểu "ghi chèn" là suy luận từ lời chủ dự án (hồ sơ mới dùng lại số dòng hủy, không phải chèn thêm dòng giữa sổ). Hệ quả cần biết: hồ sơ đã xóa và hồ sơ ghi chèn có cùng số hồ sơ, và ngày trong sổ không còn tăng dần ở dòng ghi chèn.
+- **Dữ liệu vẫn bất biến**: hồ sơ đã xóa, dòng sổ cũ, lý do, nhật ký đều còn; không DELETE/UPDATE. `dms_book_entries.gen` là lần cấp thứ mấy của một STT; sổ chỉ đọc dòng hiện hành. `dms_book_counters.last_value` nay là "STT cuối còn hiệu lực" (có thể hạ xuống khi xóa dòng cuối, không thấp hơn số đã nhập từ sổ giấy; cho phép 0). Chỉ mục số hồ sơ không còn duy nhất.
+- **Trang**: PDF sổ chỉ đánh số trang ruột (từ 1), "Tổng số trang" ở bìa 2 chỉ tính trang ruột.
+- **Phông**: giao diện về phông cũ (Be Vietnam Pro, Source Serif 4); Times New Roman chỉ ở các trường ghi vào sổ S-0x (lớp `font-so`) và bản in PDF (Tinos, cùng số đo). Thư email giữ phông Times New Roman như PR #516.
+
 ## 7. Phương án đã loại (liệt kê để khỏi hỏi lại)
 
 OVH dedicated/Public Cloud HA; Hetzner (không có datacenter châu Á); PaaS (Fly, Railway, Render); Neon/Supabase; Cloudflare Workers + D1; Oracle Always Free làm máy chính; mini PC tại văn phòng; shared hosting; Meilisearch/Typesense cho tìm kiếm (RAM 2GB); OCR bằng dịch vụ ngoài (không gửi dữ liệu thật ra ngoài); OCR 200GB trên VPS (40–60 ngày); gỡ rồi áp lại Bucket Lock lúc nhập; tự duyệt sửa đổi sau N giờ (bỏ 01/11); luồng đề xuất/duyệt đổi quyền (bỏ 04/11); đăng nhập bằng link email (bỏ 04/11); chuyển nameserver sang Cloudflare (chủ dự án quyết không).

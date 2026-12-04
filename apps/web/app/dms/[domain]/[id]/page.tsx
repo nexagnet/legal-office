@@ -56,6 +56,13 @@ const fmt = new Intl.DateTimeFormat('vi-VN', {
   timeStyle: 'short',
   timeZone: 'Asia/Ho_Chi_Minh',
 });
+/** Dòng sổ của hồ sơ đã xóa hiện ra sao (`book_slot` từ API, migration 0148). */
+const VOID_SLOT_TEXT: Record<string, string> = {
+  noted: 'Dòng sổ còn trong sổ với chữ hủy, chờ hồ sơ ghi sổ kế tiếp ghi chèn vào.',
+  removed: 'Dòng sổ đã được gỡ khỏi sổ, STT dành cho hồ sơ ghi sổ kế tiếp.',
+  replaced: 'STT của dòng này đã được hồ sơ khác ghi chèn vào.',
+};
+
 /** Chữ ghi vào cột Ghi chú của sổ khi Admin hủy hồ sơ (khớp `dms_void_note` ở migration 0140). */
 const VOID_NOTE: Record<string, string> = {
   vibang: 'Đã hủy vi bằng',
@@ -315,13 +322,17 @@ export default async function DmsCasePage({
       />
       {isVoided ? (
         <NoticeBar tone="info">
-          {c.void_note ?? 'Đã hủy'}. Lý do: {c.void_reason ?? '—'}. Hồ sơ vẫn nằm trong sổ, không
-          sửa thêm được.
+          {c.void_note ?? 'Đã hủy'}. Lý do: {c.void_reason ?? '—'}.{' '}
+          {VOID_SLOT_TEXT[c.book_slot ?? ''] ?? VOID_SLOT_TEXT.noted} Hồ sơ không sửa thêm được.
         </NoticeBar>
       ) : null}
       {canVoid ? (
         <div className="mb-3 flex justify-end">
-          <DmsVoidCase caseId={c.id} noteText={VOID_NOTE[domain.code] ?? 'Đã hủy'} />
+          <DmsVoidCase
+            caseId={c.id}
+            noteText={VOID_NOTE[domain.code] ?? 'Đã hủy'}
+            slot={c.book_slot}
+          />
         </div>
       ) : null}
       {c.status === 'RECORDED' && !canAdminEdit && !isVoided ? (
@@ -470,6 +481,7 @@ export default async function DmsCasePage({
           {!isDraft && book && book.source === 'case' ? (
             <InfoCard title={`Nội dung sổ ${book.code}`} id="info-so">
               <InfoGrid
+                bookFont
                 items={inputColumns(book).map((col) => {
                   const v = String(c.attributes[col.key] ?? '');
                   return [
