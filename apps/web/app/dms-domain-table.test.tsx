@@ -187,6 +187,46 @@ describe('DmsDomainTable (Figma danh sách 4 nghiệp vụ)', () => {
     expect(cell).toEqual({ primary: 'Phải THA: A', secondary: 'Được THA: B' });
   });
 
+  it('thứ tự cột theo sổ: Ghi chú ngay sau Thừa hành viên; Đã trả KQ, Tài liệu, Xem · Tải nằm sau cùng', () => {
+    const ids = (d: string) => listLayoutFor(d)!.map((c) => c.id);
+    const tail = ['returned', 'scan', 'actions'];
+    for (const d of ['vibang', 'tongdat', 'xacminh', 'tochuc']) {
+      const l = ids(d);
+      expect(l.slice(-3)).toEqual(tail);
+      expect(l[l.indexOf('thv') + 1]).toBe('ghi_chu');
+    }
+    expect(ids('xacminh').slice(1, 3)).toEqual(['phone', 'hd_qd']);
+    expect(ids('tochuc').slice(1, 3)).toEqual(['phone', 'hd_qd']);
+  });
+
+  it('phông Times New Roman (font-so) chỉ ở tiêu đề và giá trị cột sổ; Đã trả KQ, Tài liệu, Xem · Tải giữ phông giao diện', () => {
+    const { container } = render(
+      <DmsDomainTable
+        rows={[caseRow({ case_number: '030/2026/VB-THV' })]}
+        caption="c"
+        basePath="/dms/vi-bang"
+        layout={listLayoutFor('vibang')!}
+        spec={spec}
+        byCase={new Map([['c1', [bookRow]]])}
+        sttLabel="STT"
+        tableKey="t-font"
+      />,
+    );
+    const fontOf = (name: string) =>
+      screen.getByRole('columnheader', { name: new RegExp(name) }).className.includes('font-so');
+    expect(fontOf('Người yêu cầu lập vi bằng')).toBe(true);
+    expect(fontOf('Ghi chú')).toBe(true);
+    expect(fontOf('STT')).toBe(true);
+    expect(fontOf('Đã trả KQ')).toBe(false);
+    expect(fontOf('Tài liệu')).toBe(false);
+    expect(fontOf('Xem')).toBe(false);
+    const tds = [...container.querySelectorAll('tbody td')];
+    const heads = [...container.querySelectorAll('thead th')];
+    heads.slice(1).forEach((h, i) => {
+      expect(tds[i]!.className.includes('font-so')).toBe(h.className.includes('font-so'));
+    });
+  });
+
   it('Tống đạt: dải STT (hồ sơ cũ nhiều dòng sổ)', () => {
     expect(sttRange([10, 11, 12, 13])).toBe('10–13');
     expect(sttRange([6])).toBe('6');
