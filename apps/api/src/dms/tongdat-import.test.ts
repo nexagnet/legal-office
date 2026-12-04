@@ -1,8 +1,10 @@
+import { crc32, deflateRawSync } from 'node:zlib';
 import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import { BOOKS } from './books';
 import {
   ImportError,
+  assertSafeXlsx,
   MAX_IMPORT_ROWS,
   TONGDAT_IMPORT_FIELDS,
   autoTitle,
@@ -196,5 +198,62 @@ describe('nhập Excel Tống đạt: kiểm từng dòng', () => {
     expect(r.errors[0]).toContain('Tên hồ sơ');
     expect(autoTitle({ loai_van_ban: 'Bản án' }, 2)).toBe('Tống đạt · Bản án');
     expect(autoTitle({}, 7)).toBe('Tống đạt · nhập Excel dòng 7');
+  });
+});
+
+/** Zip tối thiểu một mục, cho phép khai SAI kích thước giải nén (như tệp độc hại). */
+function zipWith(name: string, raw: Buffer, claimedSize: number): Buffer {
+  const data = deflateRawSync(raw);
+  const nm = Buffer.from(name);
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(20, 4);
+  local.writeUInt16LE(8, 8);
+  local.writeUInt32LE(crc32(raw), 14);
+  local.writeUInt32LE(data.length, 18);
+  local.writeUInt32LE(claimedSize, 22);
+  local.writeUInt16LE(nm.length, 26);
+  const central = Buffer.alloc(46);
+  central.writeUInt32LE(0x02014b50, 0);
+  central.writeUInt16LE(20, 4);
+  central.writeUInt16LE(20, 6);
+  central.writeUInt16LE(8, 10);
+  central.writeUInt32LE(crc32(raw), 16);
+  central.writeUInt32LE(data.length, 20);
+  central.writeUInt32LE(claimedSize, 24);
+  central.writeUInt16LE(nm.length, 28);
+  const localPart = Buffer.concat([local, nm, data]);
+  const cd = Buffer.concat([central, nm]);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(1, 8);
+  eocd.writeUInt16LE(1, 10);
+  eocd.writeUInt32LE(cd.length, 12);
+  eocd.writeUInt32LE(localPart.length, 16);
+  return Buffer.concat([localPart, cd, eocd]);
+}
+
+describe('nhập Excel Tống đạt: chặn zip bomb', () => {
+  it('khai kích thước giải nén nhỏ nhưng dữ liệu thật rất lớn vẫn bị chặn (không tin số khai báo)', async () => {
+    const bomb = zipWith('xl/worksheets/sheet1.xml', Buffer.alloc(80 * 1024 * 1024), 100);
+    expect(bomb.length).toBeLessThan(200 * 1024); // vài chục KB nén, qua được trần 5 MB của tệp
+    expect(() => assertSafeXlsx(bomb)).toThrowError(
+      expect.objectContaining({ code: 'IMPORT_UNZIP_TOO_LARGE' }),
+    );
+    await expect(parseTongDatWorkbook(bomb)).rejects.toMatchObject({
+      code: 'IMPORT_UNZIP_TOO_LARGE',
+    });
+  });
+
+  it('tệp xlsx thật và tệp zip nhỏ vẫn qua; dữ liệu nén hỏng bị từ chối', async () => {
+    expect(() => assertSafeXlsx(zipWith('a.txt', Buffer.from('xin chào'), 8))).not.toThrow();
+    const ok = await sheet([HEAD, ['A', '1', 'T', null]]);
+    expect(() => assertSafeXlsx(ok)).not.toThrow();
+    const broken = zipWith('a.txt', Buffer.from('xin chào xin chào'), 17);
+    broken[35] = 0xff;
+
+    expect(() => assertSafeXlsx(broken)).toThrowError(
+      expect.objectContaining({ code: 'IMPORT_NOT_XLSX' }),
+    );
   });
 });

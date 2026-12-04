@@ -85,11 +85,14 @@ export function DmsExcelImport({
     setResult(null);
     setPreview(null);
     try {
-      const res = await fetch('/api/dms/import/tongdat/preview', {
-        method: 'POST',
-        headers: { 'content-type': XLSX_MIME },
-        body: file,
-      });
+      const res = await fetch(
+        `/api/dms/import/tongdat/preview?officeId=${encodeURIComponent(officeId)}`,
+        {
+          method: 'POST',
+          headers: { 'content-type': XLSX_MIME },
+          body: file,
+        },
+      );
       const json = (await res.json().catch(() => ({}))) as Partial<Preview> & { code?: string };
       if (!res.ok)
         return setError(

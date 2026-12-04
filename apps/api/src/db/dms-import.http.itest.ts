@@ -179,7 +179,13 @@ describe.skipIf(!ADMIN_URL)('Nhập Tống đạt từ Excel (PostgreSQL)', () =
         null,
       ],
     ]);
-    const r = await call('POST', '/dms/import/tongdat/preview', U.td, buf, XLSX_MIME);
+    const r = await call(
+      'POST',
+      `/dms/import/tongdat/preview?officeId=${OFF}`,
+      U.td,
+      buf,
+      XLSX_MIME,
+    );
     expect(r.status).toBe(200);
     expect(r.json.rows).toHaveLength(2);
     expect(r.json.rows[0]).toMatchObject({
@@ -197,7 +203,7 @@ describe.skipIf(!ADMIN_URL)('Nhập Tống đạt từ Excel (PostgreSQL)', () =
   it('xem trước từ chối tệp sai loại hoặc giả xlsx', async () => {
     const pdf = await call(
       'POST',
-      '/dms/import/tongdat/preview',
+      `/dms/import/tongdat/preview?officeId=${OFF}`,
       U.td,
       Buffer.from('%PDF-1.4'),
       'application/pdf',
@@ -206,7 +212,7 @@ describe.skipIf(!ADMIN_URL)('Nhập Tống đạt từ Excel (PostgreSQL)', () =
     expect(pdf.json.code).toBe('INVALID_DOCUMENT');
     const fake = await call(
       'POST',
-      '/dms/import/tongdat/preview',
+      `/dms/import/tongdat/preview?officeId=${OFF}`,
       U.td,
       Buffer.from('không phải zip'),
       XLSX_MIME,
@@ -214,7 +220,7 @@ describe.skipIf(!ADMIN_URL)('Nhập Tống đạt từ Excel (PostgreSQL)', () =
     expect(fake.status).toBe(422);
     const noHeader = await call(
       'POST',
-      '/dms/import/tongdat/preview',
+      `/dms/import/tongdat/preview?officeId=${OFF}`,
       U.td,
       await workbook([
         ['a', 'b'],
@@ -224,6 +230,28 @@ describe.skipIf(!ADMIN_URL)('Nhập Tống đạt từ Excel (PostgreSQL)', () =
     );
     expect(noHeader.status).toBe(422);
     expect(noHeader.json.code).toBe('IMPORT_NO_HEADER');
+  });
+
+  it('xem trước cần quyền tạo nháp Tống đạt ở văn phòng (kiểm trước khi đọc tệp) và officeId', async () => {
+    const buf = await workbook([HEAD, ['A', '1', 'T', null, null, null]]);
+    const denied = await call(
+      'POST',
+      `/dms/import/tongdat/preview?officeId=${OFF}`,
+      U.other,
+      buf,
+      XLSX_MIME,
+    );
+    expect(denied.status).toBe(403);
+    const none = await call(
+      'POST',
+      `/dms/import/tongdat/preview?officeId=${OFF}`,
+      U.none,
+      buf,
+      XLSX_MIME,
+    );
+    expect(none.status).toBe(403);
+    const noOffice = await call('POST', '/dms/import/tongdat/preview', U.td, buf, XLSX_MIME);
+    expect(noOffice.status).toBe(400);
   });
 
   it('nhập: mỗi dòng một hồ sơ NHÁP (chưa có STT); dòng lỗi bị bỏ qua; ghi sổ rồi sổ S-01 hiện tên cơ quan', async () => {

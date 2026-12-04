@@ -8,6 +8,7 @@ import {
   HttpStatus,
   Inject,
   Post,
+  Query,
   Req,
   Res,
   UseGuards,
@@ -50,6 +51,9 @@ const commitBody = z
   })
   .strict();
 
+/** Đang đọc một tệp Excel (chỉ cho một tệp một lúc trên mỗi tiến trình API). */
+let busy = false;
+
 interface RowFailure {
   readonly line: number;
   readonly code: string;
@@ -75,22 +79,44 @@ export class DmsImportController {
     return new StreamableFile(await buildTongDatTemplate());
   }
 
-  /** Đọc tệp .xlsx và kiểm từng dòng; không ghi gì vào DB. */
+  /**
+   * Đọc tệp .xlsx và kiểm từng dòng; không ghi gì vào DB. Chỉ người được tạo nháp Tống đạt ở văn phòng này mới được đọc tệp
+   * (kiểm trước khi nhận thân yêu cầu), và chỉ xử lý một tệp một lúc: máy chủ nhỏ, một bản API.
+   */
   @Post('preview')
   @HttpCode(HttpStatus.OK)
   async preview(
-    @CurrentActor() _a: AuthenticatedActor,
+    @CurrentActor() a: AuthenticatedActor,
+    @Query() query: unknown,
     @Headers('content-type') contentType: string | undefined,
     @Headers('content-length') contentLength: string | undefined,
     @Req() req: RawBody,
   ) {
+    const q = parse(z.object({ officeId: uuid }).strict(), query);
+    const perms = await this.repo.rows<{ permission: string }>(a.tenantId, 'dms_my_permissions', [
+      a.tenantId,
+      a.userId,
+      q.officeId,
+    ]);
+    if (
+      !perms.some(
+        (p) => p.permission === 'tongdat.draft.own' || p.permission === 'tongdat.draft.all',
+      )
+    )
+      throw new HttpException({ code: 'PERMISSION_DENIED', label: null }, HttpStatus.FORBIDDEN);
+    // Nhận tệp (đã giới hạn 5 MB) trước, chỉ khóa phần đọc xlsx để một người tải chậm không chặn người khác.
     const file = await receiveFile(req, contentType, contentLength, [XLSX_MIME], MAX_IMPORT_BYTES);
+    if (busy)
+      throw new HttpException({ code: 'IMPORT_BUSY', label: null }, HttpStatus.TOO_MANY_REQUESTS);
+    busy = true;
     try {
       return await parseTongDatWorkbook(file.bytes);
     } catch (e) {
       if (e instanceof ImportError)
         throw new HttpException({ code: e.code, label: null }, HttpStatus.UNPROCESSABLE_ENTITY);
       throw e;
+    } finally {
+      busy = false;
     }
   }
 

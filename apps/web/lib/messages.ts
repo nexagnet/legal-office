@@ -134,6 +134,7 @@ const MESSAGES: Record<string, string> = {
   IMPORT_NOT_XLSX: 'Chỉ nhận tệp Excel .xlsx. Mở tệp bằng Excel, chọn Lưu thành .xlsx rồi thử lại.',
   IMPORT_NO_HEADER:
     'Không thấy hàng tiêu đề của tệp mẫu. Hãy tải tệp mẫu và điền vào đúng các cột, giữ nguyên hàng tiêu đề.',
+  IMPORT_BUSY: 'Máy chủ đang đọc một tệp Excel khác. Hãy thử lại sau vài giây.',
   IMPORT_EMPTY: 'Tệp chưa có dòng dữ liệu nào.',
   IMPORT_TOO_MANY_ROWS: 'Tệp có quá 1.000 dòng. Hãy chia thành nhiều tệp nhỏ hơn.',
   IMPORT_UNZIP_TOO_LARGE: 'Tệp Excel quá lớn sau khi giải nén. Hãy kiểm tra lại tệp.',

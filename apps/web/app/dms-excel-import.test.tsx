@@ -28,7 +28,7 @@ function mockApi(preview: unknown, branches: unknown[] = [], commit?: (n: number
   return vi.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
     const u = String(url);
     if (u.includes('/me/branches')) return reply(200, { rows: branches });
-    if (u.endsWith('/preview')) return reply(200, preview);
+    if (u.includes('/preview')) return reply(200, preview);
     if (u.endsWith('/commit')) {
       const n = (JSON.parse((init as RequestInit).body as string) as { rows: unknown[] }).rows
         .length;

@@ -1,3 +1,4 @@
+import { inflateRawSync } from 'node:zlib';
 import ExcelJS from 'exceljs';
 import { BOOKS } from './books';
 import { PHONE_KEY, isValidPhone } from './dms-phone';
@@ -290,8 +291,15 @@ export interface ParsedImport {
   readonly ignored: readonly string[];
 }
 
-/** Tổng dung lượng giải nén theo danh bạ trung tâm của tệp zip; không đọc được thì coi là không hợp lệ. */
-function unzippedSize(buf: Buffer): number {
+/** Số mục tối đa trong tệp zip (một sổ Excel bình thường chỉ vài chục). */
+const MAX_ZIP_ENTRIES = 300;
+
+/**
+ * Chặn "zip bomb" bằng cách GIẢI NÉN THẬT từng mục với trần tổng dung lượng (zlib dừng ngay khi vượt trần, không đợi giải nén xong).
+ * Không tin kích thước giải nén do chính tệp khai báo: kẻ gửi tệp có thể khai nhỏ rồi nhét dữ liệu nén rất lớn. Kích thước nén
+ * và vị trí mục lấy từ danh bạ trung tâm, cùng nguồn mà thư viện đọc xlsx dùng. Tệp hỏng hoặc khai sai bị từ chối.
+ */
+export function assertSafeXlsx(buf: Buffer): void {
   const minEocd = 22;
   let eocd = -1;
   for (let i = buf.length - minEocd; i >= Math.max(0, buf.length - minEocd - 0xffff); i--) {
@@ -302,20 +310,44 @@ function unzippedSize(buf: Buffer): number {
   }
   if (eocd < 0) throw new ImportError('IMPORT_NOT_XLSX');
   const count = buf.readUInt16LE(eocd + 10);
+  if (count > MAX_ZIP_ENTRIES) throw new ImportError('IMPORT_UNZIP_TOO_LARGE');
   let p = buf.readUInt32LE(eocd + 16);
-  let total = 0;
+  let budget = MAX_UNZIPPED_BYTES;
   for (let n = 0; n < count; n++) {
     if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50)
       throw new ImportError('IMPORT_NOT_XLSX');
-    total += buf.readUInt32LE(p + 24);
+    const method = buf.readUInt16LE(p + 10);
+    const compressed = buf.readUInt32LE(p + 20);
+    const local = buf.readUInt32LE(p + 42);
     p += 46 + buf.readUInt16LE(p + 28) + buf.readUInt16LE(p + 30) + buf.readUInt16LE(p + 32);
+    if (local + 30 > buf.length || buf.readUInt32LE(local) !== 0x04034b50)
+      throw new ImportError('IMPORT_NOT_XLSX');
+    const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+    if (start + compressed > buf.length) throw new ImportError('IMPORT_NOT_XLSX');
+    const data = buf.subarray(start, start + compressed);
+    if (method === 0) {
+      budget -= data.length;
+    } else if (method === 8) {
+      try {
+        budget -= inflateRawSync(data, { maxOutputLength: Math.max(budget, 1) }).length;
+      } catch (e) {
+        // Vượt trần giải nén (ERR_BUFFER_TOO_LARGE) khác với dữ liệu nén hỏng.
+        throw new ImportError(
+          (e as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE'
+            ? 'IMPORT_UNZIP_TOO_LARGE'
+            : 'IMPORT_NOT_XLSX',
+        );
+      }
+    } else {
+      throw new ImportError('IMPORT_NOT_XLSX');
+    }
+    if (budget < 0) throw new ImportError('IMPORT_UNZIP_TOO_LARGE');
   }
-  return total;
 }
 
 /** Đọc tệp .xlsx: tìm hàng tiêu đề (trong 20 dòng đầu), đọc các dòng dưới nó, kiểm từng dòng. Trần 1000 dòng có chữ. */
 export async function parseTongDatWorkbook(bytes: Buffer): Promise<ParsedImport> {
-  if (unzippedSize(bytes) > MAX_UNZIPPED_BYTES) throw new ImportError('IMPORT_UNZIP_TOO_LARGE');
+  assertSafeXlsx(bytes);
   const wb = new ExcelJS.Workbook();
   try {
     await wb.xlsx.load(bytes as unknown as ArrayBuffer);
