@@ -50,6 +50,9 @@ const nameBody = z.object({ officeId: uuid, fullName: z.string().trim().min(1).m
 const suspendBody = z
   .object({ officeId: uuid, suspended: z.boolean(), reason: z.string().trim().min(1).max(1000) })
   .strict();
+const offboardBody = z
+  .object({ officeId: uuid, offboarded: z.boolean(), reason: z.string().trim().min(1).max(1000) })
+  .strict();
 const branchBody = z.object({ officeId: uuid, name: z.string().trim().min(1).max(100) }).strict();
 
 function parse<S extends z.ZodType>(schema: S, value: unknown): z.infer<S> {
@@ -138,6 +141,21 @@ export class MembersController {
   ) {
     const b = parse(suspendBody, body);
     return this.run(a, 'ad_member_suspend', [b.officeId, id, b.suspended, b.reason]);
+  }
+
+  /**
+   * Xóa tài khoản = cho nghỉ việc (xóa mềm) / khôi phục: chặn đăng nhập và mọi quyền ngay (kể cả phiên đang mở), giữ nguyên hồ sơ,
+   * tệp và nhật ký do người đó tạo. Admin áp dụng ngay, có lý do và nhật ký.
+   */
+  @Post('members/:id/offboarding')
+  @HttpCode(HttpStatus.OK)
+  offboardMember(
+    @CurrentActor() a: AuthenticatedActor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: unknown,
+  ) {
+    const b = parse(offboardBody, body);
+    return this.run(a, 'ad_member_offboard', [b.officeId, id, b.offboarded, b.reason]);
   }
 
   @Post('branches')

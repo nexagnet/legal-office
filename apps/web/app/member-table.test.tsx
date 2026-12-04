@@ -23,6 +23,7 @@ const row = (
   pending: false,
   legacyRole: null,
   suspended: state === 'suspended',
+  offboarded: state === 'offboarded',
 });
 
 describe('MemberTable', () => {
@@ -59,6 +60,30 @@ describe('MemberTable', () => {
     expect(screen.getByText('Không còn quyền hiệu lực')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Chưa có quyền/ }));
     expect(screen.queryByText('Đã Khóa')).toBeNull();
+  });
+
+  it('mặc định ẩn người đã nghỉ việc; nút Đã nghỉ việc và bỏ lọc cột Tài khoản hiện họ', () => {
+    const all = [...members, row('5', 'Đã Nghỉ', 'nghi@x.vn', 'offboarded', ['Kế toán'])];
+    render(<MemberTable members={all} />);
+    expect(screen.queryByText('Đã Nghỉ')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('2/3 thành viên');
+    fireEvent.click(screen.getByRole('button', { name: /Đã nghỉ việc 1/ }));
+    expect(screen.getByText('Đã Nghỉ')).toBeTruthy();
+    expect(screen.queryByText('Nguyễn Đức An')).toBeNull();
+    expect(screen.getByText('Đã nghỉ việc, lịch sử giữ nguyên')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Tất cả/ }));
+    expect(screen.queryByText('Đã Nghỉ')).toBeNull();
+  });
+
+  it('lọc theo cột: Tài khoản bỏ lọc thì hiện cả người nghỉ việc; Nhóm quyền lọc theo nhóm', () => {
+    const all = [...members, row('5', 'Đã Nghỉ', 'nghi@x.vn', 'offboarded', ['Kế toán'])];
+    render(<MemberTable members={all} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Lọc cột Tài khoản' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ lọc cột' }));
+    expect(screen.getByText('Đã Nghỉ')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Lọc cột Nhóm quyền' }));
+    fireEvent.click(screen.getByLabelText(/Thư ký/));
+    expect(screen.queryByText('Đã Nghỉ')).toBeNull();
   });
 
   it('lọc theo trạng thái Chưa có quyền', () => {
