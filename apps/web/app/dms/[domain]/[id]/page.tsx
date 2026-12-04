@@ -4,6 +4,7 @@ import { ErrorRetry } from '../../../../components/ErrorRetry';
 import { notFound } from 'next/navigation';
 import { DmsDocumentsTab } from '../../../../components/DmsDocumentsTab';
 import { DmsAdminEdit } from '../../../../components/DmsAdminEdit';
+import { DmsEditGrantPanel, DmsEditGrantRequest } from '../../../../components/DmsEditGrant';
 import { DmsAttributesForm } from '../../../../components/DmsAttributesForm';
 import { DmsThvPicker } from '../../../../components/DmsThvActions';
 import {
@@ -200,7 +201,18 @@ export default async function DmsCasePage({
   const isVoided = c.voided === true;
   /** Tab "Khai báo eTHV": chỉ hồ sơ vi bằng đã ghi sổ và chưa hủy (mục 12 kế hoạch eTHV). */
   const showEthv = domain.code === 'vibang' && c.status === 'RECORDED' && !isVoided;
-  const canAdminEdit = c.status === 'RECORDED' && isAdmin && !isVoided;
+  /** Quyền sửa tạm thời: yêu cầu đang mở của hồ sơ này (nếu có), và có phải của chính người đang xem không. */
+  const grant = c.status === 'RECORDED' && !isVoided ? (c.edit_grant ?? null) : null;
+  const myGrant = grant !== null && grant.requested_by === session.userId;
+  const tempEdit = myGrant && grant.status === 'APPROVED';
+  const canAdminEdit = c.status === 'RECORDED' && (isAdmin || tempEdit) && !isVoided;
+  const editLabel = isAdmin ? '(Admin)' : '(tạm thời)';
+  const canRequestGrant =
+    c.status === 'RECORDED' &&
+    !isVoided &&
+    !isAdmin &&
+    grant === null &&
+    canAddDocument(permissions, domain.code);
   const canVoid = c.status === 'RECORDED' && isAdmin && !isVoided && !isVanThu(domain.code);
   // Xóa scan (N6) là quyền riêng, không phải quyền của vai trò: chỉ hiện nút với người được cấp.
   const canDeleteScan = c.status !== 'CANCELLED' && permissions.includes('dms.scan.delete');
@@ -335,9 +347,20 @@ export default async function DmsCasePage({
           />
         </div>
       ) : null}
+      {grant ? <DmsEditGrantPanel grant={grant} isAdmin={isAdmin} mine={myGrant} /> : null}
       {c.status === 'RECORDED' && !canAdminEdit && !isVoided ? (
-        <NoticeBar lock action={<Link href={`${base}?tab=lich-su`}>Xem lịch sử</Link>}>
-          Hồ sơ đã ghi sổ: nhân viên chỉ tải thêm scan. Cần sửa hồ sơ hoặc xóa scan: liên hệ Admin.
+        <NoticeBar
+          lock
+          action={
+            canRequestGrant ? (
+              <DmsEditGrantRequest caseId={c.id} />
+            ) : (
+              <Link href={`${base}?tab=lich-su`}>Xem lịch sử</Link>
+            )
+          }
+        >
+          Hồ sơ đã ghi sổ: nhân viên chỉ tải thêm scan. Cần sửa hồ sơ: xin Admin cho sửa tạm thời.
+          Cần xóa scan: liên hệ Admin.
         </NoticeBar>
       ) : null}
       {c.status === 'CANCELLED' ? (
@@ -468,6 +491,7 @@ export default async function DmsCasePage({
                 <DmsAdminEdit
                   target="case"
                   id={c.id}
+                  buttonLabel={`Sửa hồ sơ ${editLabel}`}
                   columns={book && book.source === 'case' ? inputColumns(book) : []}
                   current={c.attributes}
                   currentTitle={c.title}
@@ -531,7 +555,7 @@ export default async function DmsCasePage({
                   id={d.id}
                   columns={inputColumns(book)}
                   current={d.attributes}
-                  buttonLabel="Sửa thông tin (Admin)"
+                  buttonLabel={`Sửa thông tin ${editLabel}`}
                   domain={domain.code}
                   caseNumber={c.case_number}
                 />

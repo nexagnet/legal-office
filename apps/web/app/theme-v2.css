@@ -3871,6 +3871,34 @@ td mark {
   opacity: 0.55;
 }
 
+/* Cột "Đã trả KQ": ô tích + avatar người đang xin / được sửa tạm thời (viền nét đứt: chờ duyệt; viền liền: đang được sửa) */
+.dms-returned-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.dms-grant-badge {
+  display: inline-flex;
+  border-radius: 999px;
+  outline: 2px dashed var(--warn-ink);
+  outline-offset: 1px;
+}
+.dms-grant-badge[data-state='active'] {
+  outline: 2px solid var(--ok);
+}
+.dms-grant-badge:focus-visible {
+  outline-color: var(--focus);
+  outline-style: solid;
+}
+.dms-grant-panel {
+  background: var(--warn-bg);
+  color: var(--ink);
+}
+.dms-grant-panel[data-state='active'] {
+  background: var(--ok-bg);
+}
+
 /* Tên tệp dài (không dấu cách) không làm tràn khung tải tài liệu cũ */
 .form input[type='file'] {
   min-width: 0;

@@ -211,6 +211,11 @@ const MESSAGES: Record<string, string> = {
   THV_CONFIRMATION_STALE:
     'Nội dung đã đổi sau khi thừa hành viên xác nhận. Thừa hành viên cần xác nhận lại.',
   CASE_VOIDED: 'Hồ sơ này đã bị hủy nên không thể thay đổi thêm.',
+  ADMIN_NO_NEED: 'Admin sửa thẳng được hồ sơ, không cần xin quyền sửa tạm thời.',
+  EDIT_GRANT_EXISTS: 'Hồ sơ này đã có một yêu cầu sửa tạm thời đang mở.',
+  EDIT_GRANT_NOT_FOUND: 'Không tìm thấy yêu cầu sửa tạm thời này.',
+  EDIT_GRANT_NOT_PENDING: 'Yêu cầu này đã được xử lý rồi.',
+  EDIT_GRANT_NOT_OPEN: 'Yêu cầu này đã đóng, không còn gì để kết thúc.',
   CONFIRM_PHRASE_MISMATCH: 'Cụm xác nhận chưa đúng. Hãy gõ đúng cụm được yêu cầu.',
   CASE_NOT_RECORDED:
     'Thao tác này chỉ dùng cho hồ sơ đã lưu chính thức. Bản nháp thì sửa trực tiếp.',

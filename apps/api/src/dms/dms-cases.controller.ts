@@ -405,6 +405,54 @@ export class DmsCasesController {
     ]);
   }
 
+  /**
+   * Quyền sửa tạm thời. Nhân viên (có quyền thêm tài liệu) xin sửa một hồ sơ đã ghi sổ, Admin duyệt hoặc từ chối; được duyệt thì
+   * người xin sửa được bằng chính `.../admin-edit` trong thời hạn (cùng luật: bắt buộc lý do, thêm phiên bản mới). Quyền do DB kiểm.
+   */
+  @Post('cases/:id/edit-grants')
+  @HttpCode(HttpStatus.OK)
+  requestEditGrant(
+    @CurrentActor() a: AuthenticatedActor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: unknown,
+  ) {
+    const b = parse(z.object({ reason: z.string().trim().min(1).max(1000) }).strict(), body);
+    return this.run(a, 'dms_edit_grant_request', [id, b.reason]);
+  }
+
+  /** Admin duyệt (kèm số giờ, 1 đến 72) hoặc từ chối một yêu cầu sửa tạm thời. */
+  @Post('edit-grants/:id/decision')
+  @HttpCode(HttpStatus.OK)
+  decideEditGrant(
+    @CurrentActor() a: AuthenticatedActor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: unknown,
+  ) {
+    const b = parse(
+      z
+        .object({
+          approve: z.boolean(),
+          hours: z.number().int().min(1).max(72).optional(),
+          note: z.string().trim().max(1000).optional(),
+        })
+        .strict(),
+      body,
+    );
+    if (b.approve && b.hours === undefined)
+      throw new HttpException(
+        { code: 'INVALID_INPUT', label: null },
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    return this.run(a, 'dms_edit_grant_decide', [id, b.approve, b.hours ?? null, b.note ?? null]);
+  }
+
+  /** Người xin rút yêu cầu đang chờ, hoặc kết thúc quyền đang có; Admin thu hồi quyền đang có. */
+  @Post('edit-grants/:id/end')
+  @HttpCode(HttpStatus.OK)
+  endEditGrant(@CurrentActor() a: AuthenticatedActor, @Param('id', ParseUUIDPipe) id: string) {
+    return this.run(a, 'dms_edit_grant_end', [id]);
+  }
+
   /** Admin sửa thuộc tính của một tài liệu đã ghi sổ. Cùng luật với `cases/:id/admin-edit`. */
   @Post('documents/:id/admin-edit')
   @HttpCode(HttpStatus.OK)

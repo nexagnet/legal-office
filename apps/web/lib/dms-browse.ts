@@ -1,6 +1,6 @@
 import { colsToParam, type ColFilters } from './dms-col-filters';
 import { API_URL } from './server';
-import type { DmsBookRow, DmsBookSpec, DmsCaseRow, DmsFilter } from './dms';
+import type { DmsBookRow, DmsBookSpec, DmsCaseRow, DmsEditGrant, DmsFilter } from './dms';
 import { filterToParams } from './dms-filter-params';
 import { apiFetch } from './api-fetch';
 
@@ -37,6 +37,8 @@ export interface DmsSearchCase extends DmsCaseRow {
   readonly voided?: boolean;
   readonly void_note?: string | null;
   readonly void_reason?: string | null;
+  /** Yêu cầu sửa tạm thời đang mở: hiện avatar người xin trong cột "Đã trả KQ". */
+  readonly edit_grant?: DmsEditGrant | null;
 }
 
 export interface DmsCaseSearchParams {
