@@ -207,6 +207,8 @@ export interface DmsCaseDetail extends DmsCaseRow {
   readonly void_reason?: string | null;
   /** Yêu cầu sửa tạm thời đang mở (null: không có). */
   readonly edit_grant?: DmsEditGrant | null;
+  /** Vị trí dòng sổ khi xem chi tiết: `newest` | `middle` (chưa xóa), `noted` | `removed` | `replaced` (đã xóa). */
+  readonly book_slot?: string | null;
 }
 
 export interface DmsDocumentRow {
