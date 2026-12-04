@@ -23,7 +23,7 @@ export default async function ThvCardsPage() {
       : [
           ...new Map(
             members
-              .filter((m) => m.role === 'THV')
+              .filter((m) => m.role === 'THV' && !m.offboarded)
               .map((m) => [
                 m.userId,
                 {

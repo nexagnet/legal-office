@@ -86,3 +86,10 @@ Văn thư có 3 sổ riêng (không phải nghiệp vụ hồ sơ): **Văn bản
 - **Tài liệu cũ (legacy):** tệp nhập hàng loạt, bất biến, có OCR và tìm kiếm tùy chọn (xem tệp 04).
 - **Tab Tài liệu của chi tiết hồ sơ** được thiết kế lại ngày 13/11 (PR #445, #446): một nút Tải lên, danh sách gọn, menu ⋯, gộp tab "Tệp đính kèm" và "Phiên bản cũ".
 - **Dữ liệu cá nhân thật** (CCCD, SĐT khách...) không được đưa vào repo, báo cáo hay log.
+
+## Nhân viên nghỉ việc (04/12/2026, migration 0147)
+
+- "Xóa tài khoản" trên giao diện = **cho nghỉ việc (xóa mềm)**, không xóa dòng dữ liệu nào: hồ sơ, tài liệu, nhật ký do người đó tạo là bất biến và phải còn đúng tên người thực hiện.
+- Chỉ Admin (quyền duyệt phân quyền), có lý do và nhật ký; không tự xóa mình; không cho người duyệt cuối cùng nghỉ việc. Khôi phục được (cũng có lý do, nhật ký).
+- Chặn có hiệu lực ngay, kể cả phiên đang đăng nhập: `dms_user_suspended()` trả true cho cả tạm khóa lẫn nghỉ việc, nên `au_session`, `au_login_ok`, đăng nhập qua email và mọi hàm quyền đều từ chối.
+- Danh sách thành viên (Quản trị > Tài khoản) có lọc theo từng cột; mặc định ẩn người đã nghỉ việc (nút "Đã nghỉ việc" hoặc bỏ lọc cột "Tài khoản" để xem).
