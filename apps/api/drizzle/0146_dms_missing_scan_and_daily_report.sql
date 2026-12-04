@@ -13,19 +13,19 @@ DECLARE
 BEGIN
   SELECT p.oid INTO r FROM pg_proc p JOIN pg_namespace ns ON ns.oid = p.pronamespace
    WHERE ns.nspname = current_schema() AND p.proname = 'dms_ci_where';
-  IF r.oid IS NULL THEN RAISE EXCEPTION '0145: không tìm thấy dms_ci_where'; END IF;
+  IF r.oid IS NULL THEN RAISE EXCEPTION '0146: không tìm thấy dms_ci_where'; END IF;
   def := pg_get_functiondef(r.oid);
   patched := replace(def, ' AND ci.doc_count > 0 AND ci.scan_count = 0', ' AND ci.scan_count = 0');
-  IF patched = def THEN RAISE EXCEPTION '0145: không vá được dms_ci_where'; END IF;
+  IF patched = def THEN RAISE EXCEPTION '0146: không vá được dms_ci_where'; END IF;
   EXECUTE patched;
 
   SELECT p.oid INTO r FROM pg_proc p JOIN pg_namespace ns ON ns.oid = p.pronamespace
    WHERE ns.nspname = current_schema() AND p.proname = 'dms_case_facet_counts';
-  IF r.oid IS NULL THEN RAISE EXCEPTION '0145: không tìm thấy dms_case_facet_counts'; END IF;
+  IF r.oid IS NULL THEN RAISE EXCEPTION '0146: không tìm thấy dms_case_facet_counts'; END IF;
   def := pg_get_functiondef(r.oid);
   patched := replace(def, 'CASE WHEN ci.doc_count = 0 THEN ''empty'' WHEN ci.scan_count = 0 THEN ''missing'' ELSE ''complete'' END',
                           'CASE WHEN ci.scan_count = 0 THEN ''missing'' ELSE ''complete'' END');
-  IF patched = def THEN RAISE EXCEPTION '0145: không vá được dms_case_facet_counts'; END IF;
+  IF patched = def THEN RAISE EXCEPTION '0146: không vá được dms_case_facet_counts'; END IF;
   EXECUTE patched;
 END $$;
 
