@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-// 0145: Nghỉ việc (xóa tài khoản mềm) / khôi phục. PostgreSQL thật, dữ liệu giả lập.
+// 0147: Nghỉ việc (xóa tài khoản mềm) / khôi phục. PostgreSQL thật, dữ liệu giả lập.
 const ADMIN_URL = process.env.DATABASE_URL;
 const DIR = resolve(__dirname, '../../drizzle');
 const MIGRATION = readdirSync(DIR)
