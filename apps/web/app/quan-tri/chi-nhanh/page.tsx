@@ -25,6 +25,7 @@ export default async function BranchesPage() {
   if (members !== 'error') {
     const seen = new Set<string>();
     for (const m of members) {
+      if (m.offboarded) continue;
       for (const name of m.branches) {
         if (seen.has(`${m.userId}|${name}`)) continue;
         seen.add(`${m.userId}|${name}`);
