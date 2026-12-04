@@ -135,7 +135,12 @@ export function DmsAdminEdit({
                   defaultValue={dateOnly(current[c.key])}
                 />
               ) : (
-                <Input name={c.key} defaultValue={str(current[c.key])} maxLength={2000} />
+                <Input
+                  name={c.key}
+                  defaultValue={str(current[c.key])}
+                  maxLength={2000}
+                  className="font-so"
+                />
               )}
             </label>
           ))}

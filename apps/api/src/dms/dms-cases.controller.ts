@@ -274,7 +274,14 @@ export class DmsCasesController {
     ]);
     if (!rows[0])
       throw new HttpException({ code: 'CASE_NOT_FOUND', label: null }, HttpStatus.NOT_FOUND);
-    return (await mergeCaseExtras(this.repo, a, rows))[0];
+    const [merged] = await mergeCaseExtras(this.repo, a, rows);
+    // Vị trí trong sổ (newest | middle | noted | removed | replaced): giao diện báo trước hậu quả khi xóa và giải thích sau khi xóa.
+    const slot = await this.repo.rows<{ dms_case_book_slot: string | null }>(
+      a.tenantId,
+      'dms_case_book_slot',
+      [a.tenantId, a.userId, id],
+    );
+    return { ...merged!, book_slot: slot[0]?.dms_case_book_slot ?? null };
   }
 
   @Post('cases')
@@ -417,7 +424,8 @@ export class DmsCasesController {
   }
 
   /**
-   * Admin HỦY hồ sơ đã ghi sổ: không xóa, chỉ đánh dấu "đã hủy" và ghi chú vào cột Ghi chú của sổ.
+   * Admin XÓA hồ sơ đã ghi sổ. Dữ liệu vẫn được giữ (đánh dấu "đã xóa", có lý do, nhật ký). Trong sổ: hồ sơ mới nhất thì gỡ dòng
+   * và dùng lại STT; hồ sơ ở giữa thì dòng ghi "hủy" cho đến khi hồ sơ ghi sổ kế tiếp ghi chèn vào (migration 0145).
    * Phải gõ đúng cụm xác nhận (máy chủ kiểm lại, không chỉ ở giao diện).
    */
   @Post('cases/:id/void')

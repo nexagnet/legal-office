@@ -7,7 +7,7 @@ import {
   type BookRowRaw,
   type BookSpec,
 } from './books';
-import { buildBookPdf, officeHeading } from './book-pdf';
+import { buildBookPdf, officeHeading, pageLabel } from './book-pdf';
 import { COVER_TITLES, FORM_LAYOUTS, VANTHU_LAYOUTS } from './book-pdf-layout';
 
 const rowsFor = (spec: BookSpec, n: number): BookRowRaw[] =>
@@ -68,6 +68,14 @@ describe('bố cục in đúng Phụ lục I TT 08/2026/TT-BTP', () => {
     for (const c of VANTHU_CODES) {
       expect(VANTHU_LAYOUTS[c].widths).toHaveLength(VANTHU_BOOKS[c].columns.length);
     }
+  });
+});
+
+describe('số trang', () => {
+  it('chỉ trang ruột được đánh số, bắt đầu từ 1 trên tổng số trang ruột', () => {
+    // PDF 3 trang = 2 bìa + 1 ruột: trang ruột duy nhất là "Trang 1/1", không phải "Trang 3/3".
+    expect(pageLabel(1, 1)).toBe('Trang 1/1');
+    expect(pageLabel(2, 7)).toBe('Trang 2/7');
   });
 });
 

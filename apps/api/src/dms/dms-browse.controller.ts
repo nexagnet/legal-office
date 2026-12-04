@@ -266,6 +266,8 @@ export class DmsBrowseController {
           doc_kind: null,
           doc_attributes: null,
           case_number: (c.case_number as string | null) ?? null,
+          // Hồ sơ đã xóa mà dòng sổ đã gỡ/được hồ sơ khác dùng lại: vẫn xuất một dòng, STT trống, ghi chú nêu rõ đã xóa.
+          void_note: (c.void_note as string | null) ?? null,
         });
     }
     const when = new Intl.DateTimeFormat('vi-VN', {

@@ -58,13 +58,22 @@ export function InfoCard({
 export type InfoItem = readonly [label: string, value: ReactNode];
 
 /** Lưới nhãn / giá trị 2–3 cột trong thẻ; giá trị rỗng hiện "—". */
-export function InfoGrid({ items }: { readonly items: readonly InfoItem[] }) {
+/** `bookFont`: giá trị là chữ ghi vào sổ S-0x nên dùng Times New Roman như bản in. */
+export function InfoGrid({
+  items,
+  bookFont,
+}: {
+  readonly items: readonly InfoItem[];
+  readonly bookFont?: boolean;
+}) {
   return (
     <dl className="m-0 grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
       {items.map(([label, value]) => (
         <div key={label} className="min-w-0">
           <dt className="text-xs font-normal text-muted">{label}</dt>
-          <dd className="m-0 mt-0.5 font-semibold break-words text-ink">
+          <dd
+            className={`m-0 mt-0.5 font-semibold break-words text-ink${bookFont ? ' font-so' : ''}`}
+          >
             {value === '' || value === null || value === undefined ? '—' : value}
           </dd>
         </div>

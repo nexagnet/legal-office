@@ -16,13 +16,17 @@ export function NumberDateInput({
 }) {
   return (
     <span className="flex items-center gap-2">
-      <span className="shrink-0 text-[13px] font-normal text-muted" data-testid="number-prefix">
+      <span
+        className="font-so shrink-0 text-[13px] font-normal text-muted"
+        data-testid="number-prefix"
+      >
         {prefix}
       </span>
       <Input
         name={name}
         defaultValue={defaultValue}
         maxLength={2000}
+        className="font-so"
         placeholder="dd/mm/yyyy"
         aria-label={`${prefix} (nhập ngày tháng năm)`}
       />

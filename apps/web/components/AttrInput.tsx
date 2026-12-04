@@ -30,6 +30,7 @@ export function AttrInput({
         name={name}
         defaultValue={defaultValue}
         maxLength={2000}
+        className="font-so"
         placeholder={tick ? 'Gõ x nếu có' : options ? 'Chọn gợi ý hoặc gõ' : undefined}
         list={listId}
         onBlur={onBlur}

@@ -58,13 +58,18 @@ export function officeHeading(name: string | null): string {
 
 const newPage = (doc: Doc) => doc.addPage({ size: [PAGE_W, PAGE_H], margin: 0 });
 
+/** Nhãn số trang ruột: "Trang n/tổng". Chỉ trang ruột được đánh số (từ 1); hai trang bìa không có số. */
+export function pageLabel(n: number, total: number): string {
+  return `Trang ${n}/${total}`;
+}
+
 /** Chân trang: số trang nằm dưới khung bảng, ngoài vùng mẫu. */
 function drawPageNumber(doc: Doc, n: number, total: number, y: number) {
   doc
     .font(FONT_ITALIC)
     .fontSize(8)
     .fillColor('#000000')
-    .text(`Trang ${n}/${total}`, 0, y, { width: PAGE_W, align: 'center', lineBreak: false });
+    .text(pageLabel(n, total), 0, y, { width: PAGE_W, align: 'center', lineBreak: false });
 }
 
 // ---------------------------------------------------------------- Bìa
@@ -323,7 +328,8 @@ function drawFormBook(doc: Doc, spec: BookSpec, code: CoverCode, input: BookPdfI
   const L = FORM_LAYOUTS[code];
   const rows = measureRows(doc, L, spec, input.rows);
   const pages = paginateRows(L, rows);
-  const total = 2 + pages.length;
+  // Tổng số trang và số trang chỉ tính trang ruột: hai trang bìa không đánh số.
+  const total = pages.length;
   drawCover1(doc, spec, code, input);
   drawCover2(doc, spec, code, input, total);
   pages.forEach((page, p) => {
@@ -340,7 +346,7 @@ function drawFormBook(doc: Doc, spec: BookSpec, code: CoverCode, input: BookPdfI
       drawFormRow(doc, L, blank, y, L.pitch);
       y += L.pitch;
     }
-    drawPageNumber(doc, 3 + p, total, Math.max(L.bottom + 14, 536));
+    drawPageNumber(doc, 1 + p, total, Math.max(L.bottom + 14, 536));
   });
 }
 

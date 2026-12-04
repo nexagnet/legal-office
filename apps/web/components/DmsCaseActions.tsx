@@ -357,16 +357,29 @@ export function DmsDraftActions({
 /** Cụm chủ dự án yêu cầu gõ trước khi hủy hồ sơ đã ghi sổ (máy chủ kiểm lại). */
 export const VOID_CONFIRM_PHRASE = 'dong y xuan ban';
 
-/** Admin hủy hồ sơ đã ghi sổ: không xóa, chỉ đánh dấu "đã hủy" và ghi vào cột Ghi chú của sổ. */
+/**
+ * Lời báo trước hậu quả khi xóa hồ sơ đã ghi sổ, theo vị trí dòng trong sổ (`book_slot` của API):
+ * dòng cuối sổ thì gỡ khỏi sổ và STT dùng lại; dòng ở giữa thì ghi "hủy" cho đến khi hồ sơ mới ghi chèn vào.
+ */
+export function voidConsequence(slot: string | null | undefined, noteText: string): string {
+  if (slot === 'newest')
+    return 'Đây là hồ sơ mới nhất của sổ: dòng sổ được gỡ khỏi sổ và STT dành cho hồ sơ ghi sổ kế tiếp. Dữ liệu hồ sơ vẫn được lưu trong hệ thống.';
+  return `Hồ sơ ở giữa sổ: dòng sổ giữ nguyên STT, cột Ghi chú hiện "${noteText}" cho đến khi hồ sơ ghi sổ kế tiếp được ghi chèn vào đúng dòng này. Dữ liệu hồ sơ vẫn được lưu trong hệ thống.`;
+}
+
+/** Admin xóa hồ sơ đã ghi sổ: dữ liệu vẫn được giữ; trong sổ thì gỡ dòng (mới nhất) hoặc ghi chèn (ở giữa). */
 export function DmsVoidCase({
   caseId,
   label,
   noteText,
+  slot,
 }: {
   readonly caseId: string;
   readonly label: string;
-  /** Chữ sẽ hiện ở cột Ghi chú, ví dụ "Đã hủy vi bằng". */
+  /** Chữ sẽ hiện ở cột Ghi chú khi dòng ở giữa sổ, ví dụ "Đã hủy vi bằng". */
   readonly noteText: string;
+  /** Vị trí dòng trong sổ (`newest` | `middle`), từ API chi tiết hồ sơ. */
+  readonly slot?: string | null;
 }) {
   const { send, error, busy } = useSender();
   const [open, setOpen] = useState(false);
@@ -382,7 +395,7 @@ export function DmsVoidCase({
         open={open}
         onOpenChange={setOpen}
         title={`Hủy ${label}?`}
-        description={`Không xóa dữ liệu. Hồ sơ vẫn nằm trong sổ, giữ nguyên STT, cột Ghi chú hiện "${noteText}". Không hoàn tác được.`}
+        description={`${voidConsequence(slot, noteText)} Không hoàn tác được.`}
       >
         <form
           aria-label={`Hủy ${label}`}
