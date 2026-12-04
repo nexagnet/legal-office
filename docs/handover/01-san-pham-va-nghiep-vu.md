@@ -48,7 +48,7 @@ Văn thư có 3 sổ riêng (không phải nghiệp vụ hồ sơ): **Văn bản
 - Danh sách phẳng, không nhóm theo hồ sơ.
 - Migration 0125. Kế hoạch gốc: [reports/ke-hoach-s01-tong-dat-theo-mau-so-2026-11-13.md](reports/ke-hoach-s01-tong-dat-theo-mau-so-2026-11-13.md).
 
-### Quyền sửa tạm thời (04/12/2026, migration 0146)
+### Quyền sửa tạm thời (04/12/2026, migration 0149)
 
 - Hồ sơ đã ghi sổ của 4 nghiệp vụ: nhân viên có quyền thêm tài liệu bấm "Xin sửa tạm thời" (bắt buộc lý do); Admin duyệt (chọn 2 giờ, 8 giờ, 1 ngày hoặc 3 ngày; API nhận 1 đến 72 giờ) hoặc từ chối. Được duyệt thì CHÍNH người xin sửa được hồ sơ và tài liệu của nó bằng cùng hàm sửa của Admin: mỗi lần sửa là một phiên bản mới có lý do, bản gốc giữ nguyên. Hết hạn, người xin kết thúc hoặc Admin thu hồi thì khóa lại.
 - Mỗi hồ sơ tối đa một yêu cầu đang mở. Bảng `dms_edit_grants` không xóa, thông tin xin không đổi được. Mọi bước có nhật ký (`dms.edit_grant.*`; bản sửa ghi `via_edit_grant`). Admin không cần xin.
