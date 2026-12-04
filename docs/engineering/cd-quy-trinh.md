@@ -1,6 +1,6 @@
 # Quy trình CD (triển khai) của Legal Office
 
-CD = đưa bản mới lên server. Ở repo này CD **luôn do người bấm**, không tự chạy khi merge.
+CD = đưa bản mới lên server. Ở repo này CD **do người bấm**; riêng dev có thể bật tự deploy bằng một biến repo (mặc định **tắt** từ 2026-12-04, xem mục "Bật/tắt tự deploy dev").
 
 > **Production không bao giờ tự deploy.** Không có trigger tự động nào (push, merge, lịch, kết quả `ci`). Chỉ khi chủ dự án vào GitHub (Actions > deploy > Run workflow), chọn `production`, bấm chạy, rồi duyệt Environment `production`. Workflow chỉ có `workflow_dispatch`.
  Lý do: chỉ chạy 1 bản API, migration chạy thẳng vào dữ liệu thật, server nhỏ.
@@ -16,7 +16,7 @@ CD = đưa bản mới lên server. Ở repo này CD **luôn do người bấm**
 | Bản sao tệp ngoài máy | tuỳ chọn (R2 nếu `FILE_STORE=r2`) | **không có** (quyết định của chủ dự án, xem `docs/handover/10-ban-luu-tep-tren-o-dia.md`) |
 | Sao lưu DB | cron `backup.sh` lên R2 `lo-backup` | chỉ khi đặt `BACKUP_R2_*` |
 | Tên miền / Caddy | `SITE_ADDRESS` theo máy (hiện `*.sslip.io`) | `SITE_ADDRESS` = tên miền của khách khi trỏ DNS xong |
-| Kích hoạt | **tự động** khi `ci` xanh trên `main`; hoặc bấm tay | **chỉ bấm tay** |
+| Kích hoạt | bấm tay; tự động sau `ci` xanh chỉ khi bật `DEV_AUTO_DEPLOY` (mặc định tắt) | **chỉ bấm tay** |
 | Duyệt trước khi chạy | không | **có**: Environment `production`, chỉ nhánh `main` |
 | Khoá bất biến tài liệu cũ | `seal-legacy.sh` nếu ổ hỗ trợ `chattr` | `seal-legacy.sh` (cron root), chưa kiểm ổ Mắt Bão |
 
@@ -25,7 +25,7 @@ Phần khác nhau giữa hai máy **không nằm trong workflow**: nó nằm ở
 Dev Northflank (dữ liệu giả, `www.nexagnet.com`) vẫn tự deploy từ `main`, ngoài workflow này.
 
 ## Các bước của workflow `deploy` (`.github/workflows/deploy.yml`)
-Tự động (dev): `ci` xong và xanh trên `main` thì workflow `deploy` tự chạy cho đúng commit đó. Bấm tay (dev hoặc production): Actions > deploy > Run workflow > nhánh `main` > chọn môi trường.
+Tự động (dev, **chỉ khi bật `DEV_AUTO_DEPLOY`**): `ci` xong và xanh trên `main` thì workflow `deploy` tự chạy cho đúng commit đó. Bấm tay (dev hoặc production): Actions > deploy > Run workflow > nhánh `main` > chọn môi trường.
 1. **kiem-tra-ci-xanh**: 5 check bắt buộc của `ci` (`bootstrap-verify`, `bootstrap-safety`, `app-verify`, `audit`, `db-integration`) phải xanh trên **đúng commit** sắp deploy, không thì dừng. `e2e-smoke` không bắt buộc.
 2. **build-push-deploy**: với `production` dừng chờ người duyệt. Sau đó: kiểm Environment có đủ 4 bí mật `DEPLOY_*` (thiếu thì dừng); build 3 image, đẩy GHCR; chép `deploy/` lên server; SSH chạy `deploy.sh <tag>`.
 3. `deploy.sh` kéo image, khởi động, đợi `/health` của API và trang web trên máy (tối đa ~200 giây). Lỗi thì **tự chạy lại bản cũ**.
@@ -34,7 +34,14 @@ Tự động (dev): `ci` xong và xanh trên `main` thì workflow `deploy` tự 
 
 Hai lần deploy cùng môi trường không chạy song song; dev và production có hàng đợi riêng. Nhiều merge liên tiếp: lần đang chạy chạy hết, các lần chờ cũ bị bỏ, chỉ giữ lần mới nhất.
 
-### Bảo vệ cho dev tự động (máy 2GB)
+### Bật/tắt tự deploy dev
+Mặc định **tắt**: sau `ci` xanh, workflow `deploy` vẫn hiện một lần chạy nhưng các job ở trạng thái skipped, không build, không SSH, không đụng server.
+- **Bật lại**: GitHub > Settings > Secrets and variables > Actions > tab **Variables** > New repository variable, tên `DEV_AUTO_DEPLOY`, giá trị `true`. Có hiệu lực từ lần `ci` xanh kế tiếp trên `main`.
+- **Tắt lại**: xoá biến đó hoặc đổi giá trị khác `true`. Không cần sửa mã, không cần merge PR.
+- **Tắt khẩn cấp khi chưa merge PR này**: Actions > deploy > nút `...` > Disable workflow (cũng tắt luôn bấm tay; bật lại bằng Enable workflow). Hoặc dừng dịch vụ trên server dev.
+- Bấm tay dev và production **không bị ảnh hưởng** bởi biến này.
+
+### Bảo vệ cho dev tự động (máy 2GB; áp dụng khi đã bật `DEV_AUTO_DEPLOY`)
 - Chỉ chạy khi `ci` **xanh cả workflow** (kể cả `e2e-smoke`); `ci` đỏ vì lỗi chập chờn thì không tự deploy, bấm tay chạy lại sau.
 - Kiểm ổ còn ≥6GB **trước khi** đụng bản đang chạy; thiếu thì dừng, bản cũ giữ nguyên.
 - Migration chạy lúc API khởi động; nếu lỗi thì `/health` không lên và `deploy.sh` tự chạy lại bản cũ. Migration phải tương thích ngược để bản cũ vẫn chạy trên DB đã migrate một phần.
