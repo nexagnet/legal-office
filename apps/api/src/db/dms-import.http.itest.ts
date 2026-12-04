@@ -34,10 +34,10 @@ async function workbook(rows: (string | null)[][]): Promise<Buffer> {
 }
 const HEAD = [
   'Loại văn bản',
-  'Số, ngày, tháng, năm văn bản cần tống đạt',
-  'Cơ quan giao: Tòa án',
-  'Cơ quan giao: Cơ quan THADS',
-  'Ngày tống đạt',
+  'Số, ngày, tháng, năm văn bản tống đạt',
+  'Cơ quan Tòa án',
+  'Cơ quan THADS',
+  'Ngày, tháng, năm tống đạt',
   'Hình thức tống đạt đã thực hiện',
 ];
 
@@ -154,7 +154,7 @@ describe.skipIf(!ADMIN_URL)('Nhập Tống đạt từ Excel (PostgreSQL)', () =
     expect(r.type).toContain(XLSX_MIME);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(r.bytes as unknown as ArrayBuffer);
-    expect(wb.worksheets[0]!.getRow(1).getCell(3).value).toBe('Cơ quan giao: Tòa án');
+    expect(wb.worksheets[0]!.getRow(2).getCell(4).value).toBe('CƠ QUAN TÒA ÁN');
     const anon = await fetch(`${base}/dms/import/tongdat/template`);
     expect(anon.status).toBe(401);
   });

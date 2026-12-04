@@ -80,6 +80,11 @@ describe('Cột "Đã trả KQ" với quyền sửa tạm thời', () => {
     expect(wait.getAttribute('href')).toBe('/dms/vi-bang/c1');
     const active = screen.getByRole('link', { name: /Nguyễn Văn A được sửa tạm thời đến/ });
     expect(active.getAttribute('data-state')).toBe('active');
+    expect(wait.textContent).toContain('Chờ duyệt sửa');
+    expect(active.textContent).toContain('Đang được sửa');
+    // Nhãn nằm ở cột STT · Mã hồ sơ, không chung ô với ô tích "Đã trả kết quả".
+    expect(wait.closest('th')).toBeTruthy();
+    expect(wait.closest('td')).toBeNull();
     // Ô tích "Đã trả kết quả" vẫn còn ở cả hai dòng.
     expect(screen.getAllByRole('checkbox')).toHaveLength(2);
   });

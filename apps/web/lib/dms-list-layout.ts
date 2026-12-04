@@ -95,42 +95,52 @@ const LAYOUTS: Readonly<Record<string, readonly ListColumn[]>> = {
       width: 130,
       cell: nameThenRest('thua_hanh_vien'),
     },
-    SCAN,
     { id: 'ghi_chu', head: 'Ghi chú', width: 60, cell: text('ghi_chu') },
+    SCAN,
     { ...ACTIONS, head: 'Xem · Tải scan' },
   ],
   xacminh: [
     { ...STT, width: 120 },
     {
-      id: 'nguoi',
-      head: 'Người yêu cầu / người phải THA',
-      width: 190,
-      cell: (g) => ({
-        primary: g('nguoi_yeu_cau_thi_hanh_an') ? `Yêu cầu: ${g('nguoi_yeu_cau_thi_hanh_an')}` : '',
-        secondary: g('nguoi_phai_thi_hanh_an') ? `Phải THA: ${g('nguoi_phai_thi_hanh_an')}` : '',
-      }),
-    },
-    { id: 'noi_dung', head: 'Nội dung xác minh', width: 180, cell: text('noi_dung_xac_minh') },
-    {
       id: 'hd_qd',
       head: 'Hợp đồng · QĐ xác minh',
-      width: 180,
+      width: 150,
       cell: (g) => ({
         primary: withPrefix('HĐ', g('hop_dong_dich_vu')),
         secondary: withPrefix('QĐ', g('quyet_dinh_xac_minh')),
       }),
     },
+    {
+      id: 'nguoi',
+      head: 'Người yêu cầu / người phải THA',
+      width: 170,
+      cell: (g) => ({
+        primary: g('nguoi_yeu_cau_thi_hanh_an') ? `Yêu cầu: ${g('nguoi_yeu_cau_thi_hanh_an')}` : '',
+        secondary: g('nguoi_phai_thi_hanh_an') ? `Phải THA: ${g('nguoi_phai_thi_hanh_an')}` : '',
+      }),
+    },
+    { id: 'noi_dung', head: 'Nội dung xác minh', width: 150, cell: text('noi_dung_xac_minh') },
     { id: 'ket_qua', head: 'Kết quả', width: 110, cell: text('ket_qua_xac_minh') },
     { id: 'thv', head: 'Thừa hành viên', width: 110, cell: nameThenRest('thua_hanh_vien') },
+    { id: 'ghi_chu', head: 'Ghi chú', width: 80, cell: text('ghi_chu') },
     { ...SCAN, head: 'Tài liệu · Scan' },
     ACTIONS,
   ],
   tochuc: [
     { ...STT, width: 120 },
     {
+      id: 'hd_qd',
+      head: 'Hợp đồng · QĐ về THA',
+      width: 170,
+      cell: (g) => ({
+        primary: withPrefix('HĐ', g('hop_dong_dich_vu')),
+        secondary: withPrefix('QĐ', g('quyet_dinh_thi_hanh_an')),
+      }),
+    },
+    {
       id: 'ben',
       head: 'Bên phải THA / bên được THA',
-      width: 200,
+      width: 180,
       cell: (g) => ({
         primary: g('ben_phai_thi_hanh_an') ? `Phải THA: ${g('ben_phai_thi_hanh_an')}` : '',
         secondary: g('ben_duoc_thi_hanh_an') ? `Được THA: ${g('ben_duoc_thi_hanh_an')}` : '',
@@ -139,20 +149,12 @@ const LAYOUTS: Readonly<Record<string, readonly ListColumn[]>> = {
     {
       id: 'khoan',
       head: 'Các khoản phải THA',
-      width: 160,
+      width: 140,
       cell: text('cac_khoan_phai_thi_hanh_an'),
     },
-    {
-      id: 'hd_qd',
-      head: 'Hợp đồng · QĐ về THA',
-      width: 200,
-      cell: (g) => ({
-        primary: withPrefix('HĐ', g('hop_dong_dich_vu')),
-        secondary: withPrefix('QĐ', g('quyet_dinh_thi_hanh_an')),
-      }),
-    },
-    { id: 'ket_qua', head: 'Kết quả', width: 100, cell: text('ket_qua_thi_hanh_an') },
+    { id: 'ket_qua', head: 'Kết quả', width: 90, cell: text('ket_qua_thi_hanh_an') },
     { id: 'thv', head: 'Thừa hành viên', width: 110, cell: nameThenRest('thua_hanh_vien') },
+    { id: 'ghi_chu', head: 'Ghi chú', width: 80, cell: text('ghi_chu') },
     { ...SCAN, head: 'Tài liệu · Scan' },
     ACTIONS,
   ],
@@ -234,8 +236,9 @@ export function returnedLabels(domainCode: string): {
 }
 
 /**
- * Bố cục danh sách một nghiệp vụ: các cột sổ cốt lõi của Figma, thêm SĐT khách hàng ngay sau cột STT · Mã hồ sơ và
- * ô "Đã trả KQ" ngay trước cột Tài liệu · Scan.
+ * Bố cục danh sách một nghiệp vụ: các cột sổ cốt lõi của Figma theo đúng thứ tự cột của sổ S-0x (Ghi chú ngay sau cột Thừa
+ * hành viên), thêm SĐT khách hàng ngay sau cột STT · Mã hồ sơ; các cột không vào sổ (Đã trả KQ, Tài liệu · Scan, Xem · Tải)
+ * nằm sau cùng.
  */
 export function listLayoutFor(domainCode: string): readonly ListColumn[] | undefined {
   const base = LAYOUTS[domainCode];

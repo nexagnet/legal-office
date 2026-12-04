@@ -63,35 +63,35 @@ export const TONGDAT_IMPORT_FIELDS: readonly ImportField[] = [
   },
   {
     key: 'so_ngay_van_ban',
-    header: 'Số, ngày, tháng, năm văn bản cần tống đạt',
+    header: 'Số, ngày, tháng, năm văn bản tống đạt',
     hint: 'Gõ cả số và ngày như trên văn bản, ví dụ: 12A/2026/QĐ-TA ngày 10/10/2026. Không bắt buộc để nhập nháp, nhưng bắt buộc để xác nhận lưu chính thức.',
     inBook: true,
     maxLength: MAX_TEXT,
   },
   {
     key: 'co_quan_toa_an',
-    header: 'Cơ quan giao: Tòa án',
+    header: 'Cơ quan Tòa án',
     hint: 'Gõ TÊN Tòa án giao văn bản (không đánh dấu ✓). Cần ít nhất một trong ba cột cơ quan để xác nhận lưu chính thức.',
     inBook: true,
     maxLength: MAX_TEXT,
   },
   {
     key: 'co_quan_thads',
-    header: 'Cơ quan giao: Cơ quan THADS',
+    header: 'Cơ quan THADS',
     hint: 'Gõ TÊN cơ quan thi hành án dân sự giao văn bản.',
     inBook: true,
     maxLength: MAX_TEXT,
   },
   {
     key: 'co_quan_kiem_sat',
-    header: 'Cơ quan giao: Cơ quan kiểm sát',
+    header: 'Cơ quan kiểm sát',
     hint: 'Gõ TÊN cơ quan kiểm sát giao văn bản.',
     inBook: true,
     maxLength: MAX_TEXT,
   },
   {
     key: 'ngay_tong_dat',
-    header: 'Ngày tống đạt',
+    header: 'Ngày, tháng, năm tống đạt',
     hint: 'Ngày/tháng/năm, ví dụ 15/10/2026. Để trống nếu chưa tống đạt.',
     inBook: true,
     maxLength: MAX_TEXT,
@@ -105,7 +105,7 @@ export const TONGDAT_IMPORT_FIELDS: readonly ImportField[] = [
   },
   {
     key: 'thua_hanh_vien',
-    header: 'Thừa hành viên thực hiện (họ tên, số thẻ)',
+    header: 'Thừa hành viên thực hiện tống đạt (họ tên, số thẻ)',
     hint: 'Họ tên và số thẻ Thừa hành viên.',
     inBook: true,
     maxLength: MAX_TEXT,
@@ -153,6 +153,9 @@ export function normalizeHeader(s: string): string {
     .trim();
 }
 
+/** Cột STT của sổ: nhận ra để bỏ qua (hệ thống tự cấp STT khi xác nhận lưu chính thức, không lấy từ tệp). */
+const STT_KEY = '@stt';
+
 /** Tiêu đề (đã chuẩn hóa) -> khóa. Nhận cả tiêu đề mẫu, tiêu đề cột trong sổ S-01 và chính khóa. */
 const HEADER_LOOKUP: ReadonlyMap<string, string> = (() => {
   const m = new Map<string, string>();
@@ -165,6 +168,35 @@ const HEADER_LOOKUP: ReadonlyMap<string, string> = (() => {
   }
   return m;
 })();
+
+/**
+ * Cách gọi khác của cùng một cột (chữ đã chuẩn hóa). Sổ giấy của văn phòng ghi "TÊN CƠ QUAN GIAO VĂN BẢN" phía trên rồi "CƠ QUAN
+ * TÒA ÁN"... phía dưới, "THỪA HÀNH VIÊN THỰC HIỆN TỐNG ĐẠT" kèm dòng "(Ghi rõ họ tên, số thẻ)": nên khớp theo phần đặc trưng.
+ */
+const HEADER_PATTERNS: readonly (readonly [RegExp, string])[] = [
+  [/^(stt|so thu tu)$/, STT_KEY],
+  [/^loai van ban$/, 'loai_van_ban'],
+  [/^so ngay thang nam van ban\b/, 'so_ngay_van_ban'],
+  [/(^| )toa an$/, 'co_quan_toa_an'],
+  [/(^| )(thads|thi hanh an dan su)$/, 'co_quan_thads'],
+  [/(^| )kiem sat$/, 'co_quan_kiem_sat'],
+  [/^ngay thang nam tong dat$/, 'ngay_tong_dat'],
+  [/^hinh thuc tong dat\b/, 'hinh_thuc_tong_dat'],
+  [/^thua hanh vien\b/, 'thua_hanh_vien'],
+  [/^ghi chu$/, 'ghi_chu'],
+  [/^ten ho so\b/, TITLE_KEY],
+  [/^(sdt|so dien thoai)\b/, PHONE_KEY],
+  [/^ghi chu khac\b/, NOTE_KEY],
+];
+
+function matchHeader(text: string): string | null {
+  const n = normalizeHeader(text);
+  if (n === '') return null;
+  const exact = HEADER_LOOKUP.get(n);
+  if (exact) return exact;
+  for (const [re, key] of HEADER_PATTERNS) if (re.test(n)) return key;
+  return null;
+}
 
 /** Hình thức tống đạt chuẩn (cùng danh sách gợi ý ở form) để bộ lọc gom đúng: "niem yet" -> "Niêm yết". */
 const CANONICAL_FORMS = ['Trực tiếp', 'Niêm yết', 'Qua bưu chính', 'Qua phương tiện điện tử'];
@@ -345,7 +377,87 @@ export function assertSafeXlsx(buf: Buffer): void {
   }
 }
 
-/** Đọc tệp .xlsx: tìm hàng tiêu đề (trong 20 dòng đầu), đọc các dòng dưới nó, kiểm từng dòng. Trần 1000 dòng có chữ. */
+type Labels = ReadonlyMap<number, string>;
+
+/** Chữ từng ô của một dòng (ô gộp trả về chữ của ô gốc nên cả dải cột đều có chữ). */
+function rowLabels(ws: ExcelJS.Worksheet, r: number): Labels {
+  const m = new Map<number, string>();
+  if (r < 1 || r > ws.rowCount) return m;
+  ws.getRow(r).eachCell({ includeEmpty: false }, (cell, col) => {
+    const t = cellText(cell.value);
+    if (t !== '') m.set(col, t);
+  });
+  return m;
+}
+
+interface HeaderGuess {
+  /** Cột -> khóa (không gồm cột STT). */
+  readonly columns: ReadonlyMap<number, string>;
+  readonly unknown: readonly string[];
+  /** Số cột nhận ra, tính cả STT. */
+  readonly matched: number;
+  /** Dòng dưới có tự nhận ra thêm cột nào không (hay chỉ lặp lại ô gộp / là dữ liệu). */
+  readonly lowerUsed: boolean;
+}
+
+/**
+ * Ghép tiêu đề một hoặc hai dòng. Sổ giấy có tiêu đề hai tầng (nhóm "TÊN CƠ QUAN GIAO VĂN BẢN" gộp ba cột, tầng dưới ghi từng
+ * cơ quan): mỗi cột thử chữ tầng trên, rồi tầng dưới, rồi ghép cả hai.
+ */
+function guessHeader(upper: Labels, lower: Labels | null): HeaderGuess {
+  const columns = new Map<number, string>();
+  const used = new Set<string>();
+  const unknown: string[] = [];
+  let matched = 0;
+  let lowerUsed = false;
+  const cols = [...new Set([...upper.keys(), ...(lower?.keys() ?? [])])].sort((x, y) => x - y);
+  for (const col of cols) {
+    const u = upper.get(col) ?? '';
+    const l = lower?.get(col) ?? '';
+    const both = u !== '' && l !== '' && u !== l ? `${u} ${l}` : '';
+    const tries: [string, boolean][] = [
+      [u, false],
+      [l, l !== u],
+      [both, true],
+    ];
+    let key: string | null = null;
+    for (const [text, viaLower] of tries) {
+      const k = text === '' ? null : matchHeader(text);
+      if (k && (k === STT_KEY || !used.has(k))) {
+        key = k;
+        lowerUsed ||= viaLower;
+        break;
+      }
+    }
+    if (!key) {
+      unknown.push(both || u || l);
+      continue;
+    }
+    matched++;
+    if (key === STT_KEY) continue;
+    used.add(key);
+    columns.set(col, key);
+  }
+  return { columns, unknown, matched, lowerUsed };
+}
+
+/** Dòng số thứ tự cột (1, 2, 3... đúng số cột) in ngay dưới tiêu đề của sổ giấy: không phải dữ liệu. */
+function isIndexRow(row: ExcelJS.Row): boolean {
+  let n = 0;
+  let ok = true;
+  row.eachCell({ includeEmpty: false }, (cell, col) => {
+    const t = cellText(cell.value);
+    if (t === '') return;
+    n++;
+    if (t !== String(col)) ok = false;
+  });
+  return ok && n >= 3;
+}
+
+/**
+ * Đọc tệp .xlsx: tìm hàng tiêu đề (trong 20 dòng đầu; một hoặc hai tầng như sổ theo dõi của văn phòng), bỏ dòng số thứ tự cột
+ * nếu có, đọc các dòng dưới, kiểm từng dòng. Trần 1000 dòng có chữ. Cột STT trong tệp bị bỏ qua (STT do hệ thống cấp).
+ */
 export async function parseTongDatWorkbook(bytes: Buffer): Promise<ParsedImport> {
   assertSafeXlsx(bytes);
   const wb = new ExcelJS.Workbook();
@@ -355,31 +467,35 @@ export async function parseTongDatWorkbook(bytes: Buffer): Promise<ParsedImport>
     throw new ImportError('IMPORT_NOT_XLSX');
   }
   for (const ws of wb.worksheets) {
-    let headerRow = 0;
-    let columns = new Map<number, string>();
-    let ignored: string[] = [];
-    for (let r = 1; r <= Math.min(ws.rowCount, HEADER_SCAN_ROWS) && headerRow === 0; r++) {
-      const found = new Map<number, string>();
-      const unknown: string[] = [];
-      ws.getRow(r).eachCell({ includeEmpty: false }, (cell, col) => {
-        const text = cellText(cell.value);
-        if (text === '') return;
-        const key = HEADER_LOOKUP.get(normalizeHeader(text));
-        if (key && ![...found.values()].includes(key)) found.set(col, key);
-        else unknown.push(text);
-      });
-      // Hàng tiêu đề phải khớp ít nhất 2 cột để không nhầm với dòng tiêu đề/lưu ý phía trên.
-      if (found.size >= 2) {
-        headerRow = r;
-        columns = found;
-        ignored = unknown;
-      }
+    let headerEnd = 0;
+    let columns: ReadonlyMap<number, string> = new Map();
+    let ignored: readonly string[] = [];
+    for (let r = 1; r <= Math.min(ws.rowCount, HEADER_SCAN_ROWS) && headerEnd === 0; r++) {
+      const upper = rowLabels(ws, r);
+      const one = guessHeader(upper, null);
+      const two = guessHeader(upper, rowLabels(ws, r + 1));
+      // Hàng tiêu đề phải khớp ít nhất 2 cột (và có một cột thật, không chỉ STT) để không nhầm với dòng tiêu đề/lưu ý phía trên.
+      const pick =
+        two.lowerUsed && two.matched > one.matched && two.matched >= 2 && two.columns.size >= 1
+          ? { guess: two, end: r + 1 }
+          : one.matched >= 2 && one.columns.size >= 1
+            ? { guess: one, end: r }
+            : null;
+      if (!pick) continue;
+      headerEnd = pick.end;
+      columns = pick.guess.columns;
+      ignored = pick.guess.unknown;
     }
-    if (headerRow === 0) continue;
+    if (headerEnd === 0) continue;
     const rows: ImportRow[] = [];
+    let firstSeen = false;
     // eachRow chỉ đi qua các dòng có dữ liệu thật: tệp nhỏ có một ô ở dòng 1.000.000 không làm vòng quét chạy cả triệu lần.
     ws.eachRow({ includeEmpty: false }, (row, r) => {
-      if (r <= headerRow) return;
+      if (r <= headerEnd) return;
+      if (!firstSeen) {
+        firstSeen = true;
+        if (isIndexRow(row)) return;
+      }
       const attributes: Record<string, string> = {};
       let title = '';
       for (const [col, key] of columns) {
@@ -421,34 +537,85 @@ export async function parseTongDatWorkbook(bytes: Buffer): Promise<ParsedImport>
   throw new ImportError('IMPORT_NO_HEADER');
 }
 
-/** Tệp mẫu: trang "Tống đạt" chỉ có hàng tiêu đề (không dòng mẫu, tránh nhập nhầm) và trang "Hướng dẫn". */
+/**
+ * Tệp mẫu: trang "Tống đạt" dựng đúng như "Sổ theo dõi tống đạt" của văn phòng (tiêu đề hai tầng, dòng số cột 1-10), thêm ba cột
+ * không vào sổ ở bên phải; không có dòng dữ liệu mẫu (tránh nhập nhầm), nhập từ hàng 4. Trang "Hướng dẫn" giải thích từng cột.
+ */
 export async function buildTongDatTemplate(): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Legal Office';
   const ws = wb.addWorksheet('Tống đạt');
-  const head = ws.addRow(TONGDAT_IMPORT_FIELDS.map((f) => f.header));
-  head.font = { bold: true };
-  head.alignment = { wrapText: true, vertical: 'middle' };
-  head.height = 48;
-  TONGDAT_IMPORT_FIELDS.forEach((f, i) => {
+  const top = [
+    'STT',
+    'LOẠI VĂN BẢN',
+    'SỐ, NGÀY, THÁNG, NĂM VĂN BẢN TỐNG ĐẠT',
+    'TÊN CƠ QUAN GIAO VĂN BẢN',
+    null,
+    null,
+    'NGÀY, THÁNG, NĂM TỐNG ĐẠT',
+    'HÌNH THỨC TỐNG ĐẠT ĐÃ THỰC HIỆN',
+    'THỪA HÀNH VIÊN THỰC HIỆN TỐNG ĐẠT',
+    'GHI CHÚ',
+    'THÔNG TIN KHÁC (KHÔNG VÀO SỔ)',
+    null,
+    null,
+  ];
+  const sub = [
+    null,
+    null,
+    null,
+    'CƠ QUAN TÒA ÁN',
+    'CƠ QUAN THADS',
+    'CƠ QUAN KIỂM SÁT',
+    null,
+    null,
+    '(Ghi rõ họ tên, số thẻ)',
+    null,
+    'TÊN HỒ SƠ',
+    'SĐT KHÁCH HÀNG',
+    'GHI CHÚ KHÁC',
+  ];
+  const widths = [6, 22, 38, 26, 26, 26, 20, 26, 32, 26, 30, 22, 30];
+  widths.forEach((w, i) => {
     const col = ws.getColumn(i + 1);
-    col.width = f.inBook ? 28 : 24;
+    col.width = w;
     col.numFmt = '@'; // ô văn bản: Excel không tự đổi "10/10/2026" hay "12A/2026" thành ngày/số.
   });
-  ws.views = [{ state: 'frozen', ySplit: 1 }];
+  ws.addRow(top);
+  ws.addRow(sub);
+  ws.addRow(Array.from({ length: 10 }, (_, i) => i + 1));
+  for (const m of ['A1:A2', 'B1:B2', 'C1:C2', 'D1:F1', 'G1:G2', 'H1:H2', 'J1:J2', 'K1:M1'])
+    ws.mergeCells(m);
+  const border = { style: 'thin' as const };
+  for (let r = 1; r <= 3; r++) {
+    const row = ws.getRow(r);
+    row.font = { bold: r < 3, italic: r === 3 };
+    row.alignment = { wrapText: true, vertical: 'middle', horizontal: 'center' };
+    for (let c = 1; c <= widths.length; c++) {
+      if (r === 3 && c > 10) continue;
+      row.getCell(c).border = { top: border, left: border, bottom: border, right: border };
+    }
+  }
+  ws.getRow(1).height = 36;
+  ws.getRow(2).height = 30;
+  ws.views = [{ state: 'frozen', ySplit: 3 }];
   const guide = wb.addWorksheet('Hướng dẫn');
   guide.getColumn(1).width = 44;
   guide.getColumn(2).width = 100;
   guide.addRow(['Nhập hồ sơ Tống đạt từ Excel']).font = { bold: true, size: 14 };
   guide.addRow([
-    'Mỗi dòng ở trang "Tống đạt" là MỘT hồ sơ nháp (một dòng sổ S-01 sau khi xác nhận lưu chính thức). Không điền cột STT: hệ thống tự cấp khi xác nhận lưu chính thức.',
+    'Mỗi dòng ở trang "Tống đạt" là MỘT hồ sơ nháp (một dòng sổ S-01 sau khi xác nhận lưu chính thức). Nhập dữ liệu từ hàng 4, giữ nguyên ba hàng đầu.',
   ]);
   guide.addRow([
-    `Tối đa ${MAX_IMPORT_ROWS} dòng mỗi tệp. Giữ nguyên hàng tiêu đề. Cột nào không cần có thể để trống hoặc xóa cả cột.`,
+    `Tối đa ${MAX_IMPORT_ROWS} dòng mỗi tệp. Cột nào không cần có thể để trống hoặc xóa cả cột. Tệp "Sổ theo dõi tống đạt" của văn phòng (cùng cách chia cột) cũng nhập được.`,
   ]);
   guide.addRow([]);
   const gh = guide.addRow(['Cột', 'Cách điền']);
   gh.font = { bold: true };
+  guide.addRow([
+    'STT',
+    'Không cần điền (nếu có thì bị bỏ qua): hệ thống tự cấp STT và số hồ sơ khi xác nhận lưu chính thức.',
+  ]);
   for (const f of TONGDAT_IMPORT_FIELDS) guide.addRow([f.header, f.hint]);
   guide.eachRow((row) => {
     row.alignment = { wrapText: true, vertical: 'top' };
