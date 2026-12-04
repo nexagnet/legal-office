@@ -124,7 +124,7 @@ export function canDraft(permissions: readonly string[], domainCode: string): bo
 
 async function getJson<T>(path: string, cookie: string | null): Promise<T | 'error'> {
   try {
-    const res = await fetch(`${API_URL}${path}`, {
+    const res = await apiFetch(`${API_URL}${path}`, {
       headers: cookie ? { cookie } : {},
       cache: 'no-store',
     });
@@ -258,7 +258,7 @@ export async function loadDmsCase(
   id: string,
 ): Promise<DmsCaseDetail | 'error' | 'not-found'> {
   try {
-    const res = await fetch(`${API_URL}/dms/cases/${encodeURIComponent(id)}`, {
+    const res = await apiFetch(`${API_URL}/dms/cases/${encodeURIComponent(id)}`, {
       headers: cookie ? { cookie } : {},
       cache: 'no-store',
     });
@@ -302,6 +302,7 @@ export interface DmsBookColumn {
 }
 
 import { withCaseNumber } from './dms-number';
+import { apiFetch } from './api-fetch';
 
 export interface DmsBookSpec {
   readonly code: string;
@@ -438,7 +439,7 @@ export async function loadThvReview(
   id: string,
 ): Promise<DmsThvReview | 'error' | 'not-found'> {
   try {
-    const res = await fetch(`${API_URL}/dms/thv/cases/${encodeURIComponent(id)}`, {
+    const res = await apiFetch(`${API_URL}/dms/thv/cases/${encodeURIComponent(id)}`, {
       headers: cookie ? { cookie } : {},
       cache: 'no-store',
     });

@@ -1,6 +1,7 @@
 import type { ThvCard } from '../components/ThvCardsForm';
 import type { MailSettings } from '../components/MailSettingsForm';
 import { API_URL } from './server';
+import { apiFetch } from './api-fetch';
 
 export interface Member {
   readonly userId: string;
@@ -29,7 +30,7 @@ export interface AccessRow {
 
 async function get<T>(path: string, cookie: string | null): Promise<T | 'error'> {
   try {
-    const res = await fetch(`${API_URL}${path}`, {
+    const res = await apiFetch(`${API_URL}${path}`, {
       headers: cookie ? { cookie } : {},
       cache: 'no-store',
     });

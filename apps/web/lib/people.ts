@@ -1,4 +1,5 @@
 import { API_URL } from './server';
+import { apiFetch } from './api-fetch';
 
 /**
  * Họ tên hiển thị theo mã người, cho mọi vai trong phạm vi cùng văn phòng (không phải danh bạ: chỉ tra được mã đã biết).
@@ -12,7 +13,7 @@ export async function loadPeopleNames(
   const names = new Map<string, string>();
   if (unique.length === 0) return names;
   try {
-    const res = await fetch(`${API_URL}/people/names?ids=${unique.join(',')}`, {
+    const res = await apiFetch(`${API_URL}/people/names?ids=${unique.join(',')}`, {
       headers: cookie ? { cookie } : {},
       cache: 'no-store',
     });
