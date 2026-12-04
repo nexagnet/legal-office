@@ -55,6 +55,7 @@ function controller(fx: Fixture) {
             ...fx.extras,
           },
         ];
+      if (fn === 'dms_edit_grants_for') return [];
       if (fn === 'of_search_thv_cards') return fx.cards ?? [];
       if (fn === 'dms_list_documents') return fx.docs ?? [];
       if (fn === 'dms_list_files') return fx.files?.[args[2] as string] ?? [];

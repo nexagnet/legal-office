@@ -50,6 +50,13 @@ Văn thư có 3 sổ riêng (không phải nghiệp vụ hồ sơ): **Văn bản
 - **Nhập từ Excel** (04/12/2026): nút "Nhập từ Excel" ở danh sách Tống đạt, trang `/dms/tong-dat/nhap-excel`. Tải tệp mẫu `.xlsx` (API `GET /dms/import/tongdat/template`), chọn tệp đã điền, **xem trước từng dòng** (`POST .../preview`, không ghi gì), rồi nhập (`POST .../commit`, từng lô ≤ 100). Mỗi dòng = một hồ sơ **nháp** qua `dms_case_create_draft` (quyền, chi nhánh, nhật ký do DB quyết định); STT và số hồ sơ chỉ cấp khi xác nhận lưu chính thức từng hồ sơ. Dòng lỗi (ngày không có thật, SĐT sai, quá dài) bị bỏ qua; dòng thiếu cột bắt buộc ghi sổ chỉ cảnh báo. Giới hạn: 1.000 dòng và 5 MB mỗi tệp, chỉ `.xlsx`; xem trước cần quyền tạo nháp Tống đạt (kiểm trước khi đọc tệp), chỉ đọc một tệp một lúc, và chặn zip bomb bằng cách giải nén thật từng mục với trần 30 MB (không tin kích thước tệp tự khai). Chưa kiểm trùng với hồ sơ đã có trong hệ thống (chỉ cảnh báo trùng số văn bản trong cùng tệp). Mã: `apps/api/src/dms/tongdat-import.ts`, `dms-import.controller.ts`, `apps/web/components/DmsExcelImport.tsx`. Không có migration.
 - Migration 0125. Kế hoạch gốc: [reports/ke-hoach-s01-tong-dat-theo-mau-so-2026-11-13.md](reports/ke-hoach-s01-tong-dat-theo-mau-so-2026-11-13.md).
 
+### Quyền sửa tạm thời (04/12/2026, migration 0149)
+
+- Hồ sơ đã ghi sổ của 4 nghiệp vụ: nhân viên có quyền thêm tài liệu bấm "Xin sửa tạm thời" (bắt buộc lý do); Admin duyệt (chọn 2 giờ, 8 giờ, 1 ngày hoặc 3 ngày; API nhận 1 đến 72 giờ) hoặc từ chối. Được duyệt thì CHÍNH người xin sửa được hồ sơ và tài liệu của nó bằng cùng hàm sửa của Admin: mỗi lần sửa là một phiên bản mới có lý do, bản gốc giữ nguyên. Hết hạn, người xin kết thúc hoặc Admin thu hồi thì khóa lại.
+- Mỗi hồ sơ tối đa một yêu cầu đang mở. Bảng `dms_edit_grants` không xóa, thông tin xin không đổi được. Mọi bước có nhật ký (`dms.edit_grant.*`; bản sửa ghi `via_edit_grant`). Admin không cần xin.
+- Cột "Đã trả KQ" của danh sách giữ ô tích và thêm avatar người xin: viền nét đứt là chờ duyệt, viền liền là đang được sửa; bấm vào mở hồ sơ, nơi Admin duyệt. Dữ liệu qua hàm riêng `dms_edit_grants_for` (không đổi `dms_case_extras`).
+- Giả định chưa được chủ dự án xác nhận: thời hạn do Admin chọn mỗi lần; chưa có bộ lọc "Chờ duyệt sửa" và chưa có hàng đợi cho Admin (Admin thấy qua avatar ở danh sách); không bắt scan văn bản sửa đổi (như Admin sửa trực tiếp hiện nay).
+
 ### Đánh số (đã chốt 30/10/2026)
 
 - Hệ thống chỉ tự cấp **"Số đến"** (Văn bản đến) và **"STT"** (các sổ), bộ đếm theo (sổ × văn phòng × năm), không tái dùng số đã hủy, hết năm về 001.
