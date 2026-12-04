@@ -80,7 +80,7 @@ const ACTION_LABEL: Readonly<Record<string, string>> = {
   'dms.case.create_draft': 'Tạo nháp hồ sơ',
   'dms.case.update_draft': 'Sửa nháp hồ sơ',
   'dms.case.cancel_draft': 'Hủy nháp hồ sơ',
-  'dms.case.void': 'Admin hủy hồ sơ đã ghi sổ',
+  'dms.case.void': 'Admin xóa hồ sơ đã ghi sổ',
   'dms.edit_grant.request': 'Xin quyền sửa tạm thời',
   'dms.edit_grant.decide': 'Admin duyệt hoặc từ chối quyền sửa tạm thời',
   'dms.edit_grant.end': 'Kết thúc hoặc thu hồi quyền sửa tạm thời',
