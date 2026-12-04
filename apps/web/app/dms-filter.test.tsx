@@ -30,8 +30,8 @@ const rows = [
 ];
 
 describe('bộ lọc danh sách hồ sơ DMS', () => {
-  it('chip thiếu scan chỉ lấy hồ sơ có tài liệu nhưng chưa có scan; đủ scan lấy phần còn lại có scan', () => {
-    expect(filterDmsCases(rows, 'thieu-scan', '').map((r) => r.id)).toEqual(['b']);
+  it('chip thiếu scan lấy mọi hồ sơ chưa có bản scan nào (kể cả chưa có tài liệu); đủ scan lấy hồ sơ có scan', () => {
+    expect(filterDmsCases(rows, 'thieu-scan', '').map((r) => r.id)).toEqual(['b', 'c']);
     expect(filterDmsCases(rows, 'du-scan', '').map((r) => r.id)).toEqual(['a']);
     expect(filterDmsCases(rows, 'chinh-thuc', '').map((r) => r.id)).toEqual(['a', 'b', 'c']);
   });

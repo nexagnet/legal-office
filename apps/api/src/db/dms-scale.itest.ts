@@ -318,12 +318,8 @@ describe.skipIf(!ADMIN_URL)('DMS tìm kiếm và lọc quy mô lớn (PostgreSQL
       true,
     );
     const missing = await search(U.admin, { status: 'RECORDED', scan: 'missing' });
-    expect(
-      missing.every(
-        (r: { document_count: number; scan_count: number }) =>
-          r.document_count > 0 && r.scan_count === 0,
-      ),
-    ).toBe(true);
+    // Thiếu scan = chưa có bản scan nào, kể cả hồ sơ chưa có tài liệu (sửa 04/12/2026).
+    expect(missing.every((r: { scan_count: number }) => r.scan_count === 0)).toBe(true);
     const complete = await search(U.admin, { status: 'RECORDED', scan: 'complete' });
     expect(complete.every((r: { scan_count: number }) => r.scan_count > 0)).toBe(true);
     const y2026 = await search(U.admin, { status: 'RECORDED', year: 2026 });
@@ -391,6 +387,91 @@ describe.skipIf(!ADMIN_URL)('DMS tìm kiếm và lọc quy mô lớn (PostgreSQL
       `SELECT count(*)::int AS n FROM dms_case_files WHERE domain = 'vibang' AND status = 'RECORDED'`,
     );
     expect(Number(rows[0].total_capped)).toBe(real.rows[0].n);
+  });
+
+  it('thiếu scan gồm cả hồ sơ chưa có tài liệu; ô đếm scan chỉ còn missing/complete (sửa 04/12/2026)', async () => {
+    const f = { status: 'RECORDED', domain: 'vibang' };
+    const rows = (await search(U.admin, f)) as { document_count: number; scan_count: number }[];
+    expect(rows.some((r) => r.document_count === 0)).toBe(true); // dữ liệu thử có hồ sơ trống
+    const noScan = rows.filter((r) => r.scan_count === 0).length;
+    expect(noScan).toBeGreaterThan(
+      rows.filter((r) => r.document_count > 0 && r.scan_count === 0).length,
+    );
+    expect(await search(U.admin, { ...f, scan: 'missing' })).toHaveLength(noScan);
+    const sc = (await facets(U.admin, f)).scan!;
+    expect(Object.keys(sc).sort()).toEqual(['complete', 'missing']);
+    expect(sc.missing).toBe(noScan);
+    expect(sc.complete).toBe(rows.length - noScan);
+  });
+
+  it('báo cáo theo ngày/tháng: tổng khớp danh sách theo quyền xem, theo ngày = theo tháng, đầu vào sai thì rỗng', async () => {
+    const report = (
+      u: string,
+      from: string,
+      to: string,
+      unit: string,
+      branch: string | null = null,
+    ) =>
+      call('SELECT * FROM dms_report_by_period($1,$2,$3,$4,$5,$6,$7)', [
+        T,
+        u,
+        OFF,
+        from,
+        to,
+        unit,
+        branch,
+      ]) as Promise<
+        {
+          period: string;
+          domain: string;
+          recorded_cases: number;
+          documents: number;
+          scans: number;
+          missing_scan_cases: number;
+        }[]
+      >;
+    const sum = (rs: { recorded_cases: number }[]) => rs.reduce((a, r) => a + r.recorded_cases, 0);
+    for (const who of [U.admin, U.clerk, U.own, U.none]) {
+      const recorded = (await search(who, { status: 'RECORDED' })) as {
+        scan_count: number;
+        document_count: number;
+      }[];
+      const byMonth = await report(who, '2025-01-01', '2026-12-31', 'month');
+      const byDay = await report(who, '2025-01-01', '2026-12-31', 'day');
+      expect(sum(byMonth), `tháng ${who}`).toBe(recorded.length);
+      expect(sum(byDay), `ngày ${who}`).toBe(recorded.length);
+      expect(byMonth.reduce((a, r) => a + r.missing_scan_cases, 0)).toBe(
+        recorded.filter((r) => r.scan_count === 0).length,
+      );
+      expect(byMonth.reduce((a, r) => a + r.scans, 0)).toBe(
+        recorded.reduce((a, r) => a + r.scan_count, 0),
+      );
+      expect(byMonth.reduce((a, r) => a + r.documents, 0)).toBe(
+        recorded.reduce((a, r) => a + r.document_count, 0),
+      );
+    }
+    const some = await report(U.admin, '2025-01-01', '2026-12-31', 'month');
+    expect(some.length).toBeGreaterThan(1);
+    expect(some.every((r) => /^\d{4}-\d{2}-01$/.test(r.period))).toBe(true);
+    // Khoảng ngày hẹp chỉ lấy hồ sơ ghi sổ trong khoảng đó (giờ Việt Nam, gồm cả hai đầu).
+    const one = await report(U.admin, '2025-01-01', '2025-01-31', 'day');
+    const inRange = await owner.query(
+      `SELECT count(*)::int AS n FROM dms_case_files WHERE status = 'RECORDED'
+         AND recorded_at >= '2024-12-31 17:00+00' AND recorded_at < '2025-01-31 17:00+00'`,
+    );
+    expect(sum(one)).toBeLessThanOrEqual(inRange.rows[0].n);
+    expect(one.every((r) => r.period >= '2025-01-01' && r.period <= '2025-01-31')).toBe(true);
+    // Chi nhánh thu hẹp thêm.
+    const b1 = await report(U.admin, '2025-01-01', '2026-12-31', 'month', B1);
+    expect(sum(b1)).toBe(
+      ((await search(U.admin, { status: 'RECORDED', branch: B1 })) as unknown[]).length,
+    );
+    // Đầu vào sai: đảo ngày, đơn vị lạ, quá dài → rỗng.
+    expect(await report(U.admin, '2026-01-02', '2026-01-01', 'day')).toHaveLength(0);
+    expect(await report(U.admin, '2026-01-01', '2026-01-02', 'week')).toHaveLength(0);
+    expect(await report(U.admin, '2000-01-01', '2026-01-02', 'month')).toHaveLength(0);
+    // Người bị khóa không thấy gì.
+    expect(await report(U.suspended, '2025-01-01', '2026-12-31', 'month')).toHaveLength(0);
   });
 
   it('facet có đếm: mỗi nhóm đếm theo các bộ lọc KHÁC, tổng khớp danh sách', async () => {

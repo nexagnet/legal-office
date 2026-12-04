@@ -218,6 +218,9 @@ export default async function DmsReportPage({
                 </Link>
               </nav>
             ) : null}
+            <Link className="bao-cao-mau" href="/dms/bao-cao/theo-ngay">
+              Số liệu theo ngày
+            </Link>
             <Link
               className="bao-cao-mau"
               href={`/dms/bao-cao/mau?year=${year}${branch ? `&branch=${branch}` : ''}${firstHalf ? '&half=1' : ''}`}
