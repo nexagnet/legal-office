@@ -425,7 +425,7 @@ export class DmsCasesController {
 
   /**
    * Admin XÓA hồ sơ đã ghi sổ. Dữ liệu vẫn được giữ (đánh dấu "đã xóa", có lý do, nhật ký). Trong sổ: hồ sơ mới nhất thì gỡ dòng
-   * và dùng lại STT; hồ sơ ở giữa thì dòng ghi "hủy" cho đến khi hồ sơ ghi sổ kế tiếp ghi chèn vào (migration 0147).
+   * và dùng lại STT; hồ sơ ở giữa thì dòng ghi "hủy" cho đến khi hồ sơ ghi sổ kế tiếp ghi chèn vào (migration 0148).
    * Phải gõ đúng cụm xác nhận (máy chủ kiểm lại, không chỉ ở giao diện).
    */
   @Post('cases/:id/void')

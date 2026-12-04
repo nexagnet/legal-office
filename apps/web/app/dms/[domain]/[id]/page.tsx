@@ -56,7 +56,7 @@ const fmt = new Intl.DateTimeFormat('vi-VN', {
   timeStyle: 'short',
   timeZone: 'Asia/Ho_Chi_Minh',
 });
-/** Dòng sổ của hồ sơ đã xóa hiện ra sao (`book_slot` từ API, migration 0147). */
+/** Dòng sổ của hồ sơ đã xóa hiện ra sao (`book_slot` từ API, migration 0148). */
 const VOID_SLOT_TEXT: Record<string, string> = {
   noted: 'Dòng sổ còn trong sổ với chữ hủy, chờ hồ sơ ghi sổ kế tiếp ghi chèn vào.',
   removed: 'Dòng sổ đã được gỡ khỏi sổ, STT dành cho hồ sơ ghi sổ kế tiếp.',

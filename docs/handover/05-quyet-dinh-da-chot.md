@@ -64,7 +64,7 @@ Xem tệp 04 mục 3. Tóm tắt: ổ cứng của khách, chạy trên PC của
 
 ## 6b. Sổ S-0x: xóa hồ sơ, ghi chèn, trang, phông (04/12/2026)
 
-Áp dụng cả 4 nghiệp vụ (Vi bằng S-02, Tống đạt S-01, Xác minh S-04, Tổ chức THA S-05). Migration 0147, test `dms-void-reuse.itest.ts`.
+Áp dụng cả 4 nghiệp vụ (Vi bằng S-02, Tống đạt S-01, Xác minh S-04, Tổ chức THA S-05). Migration 0148, test `dms-void-reuse.itest.ts`.
 
 - **Xóa hồ sơ mới nhất** (STT lớn nhất còn hiệu lực): dòng bị gỡ khỏi sổ, không ghi "hủy"; STT và số hồ sơ dành cho hồ sơ ghi sổ kế tiếp.
 - **Xóa hồ sơ ở giữa**: dòng ghi "Đã hủy ..." ở cột Ghi chú cho đến khi có hồ sơ mới. Hồ sơ ghi sổ kế tiếp được **ghi chèn** vào đúng dòng đó (nhận lại STT và số hồ sơ của dòng hủy; dòng hủy thấp nhất dùng trước). Chỉ khi chưa có hồ sơ mới thì dòng mới giữ chữ "hủy".
