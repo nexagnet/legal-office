@@ -280,6 +280,23 @@ describe.skipIf(!ADMIN_URL)('DMS xóa hồ sơ và ghi chèn vào dòng sổ (Po
     expect((await rows(off, 'vibang')).map((r) => [r.stt, r.title])).toEqual([[11, 'B']]);
   });
 
+  it('nhập STT cuối từ sổ giấy cao hơn dòng đã gỡ: dòng đó hiện lại như dòng hủy ở giữa và được ghi chèn trước', async () => {
+    const off = await newOffice();
+    const a = await rec(off, 'vibang', 'A');
+    expect(await del(a)).toMatchObject({ ok: true });
+    expect(await rows(off, 'vibang')).toEqual([]);
+    expect(await op('dms_import_last_number', [T, U.admin, off, 'S-02', YEAR, 5])).toMatchObject({
+      ok: true,
+    });
+    // Dòng 1 đã gỡ nay nằm trong phạm vi sổ giấy đã nhập nên hiện lại với chữ hủy (dữ liệu không mất).
+    expect((await rows(off, 'vibang')).map((r) => r.stt)).toEqual([1]);
+    expect(await slot(a)).toBe('noted');
+    await rec(off, 'vibang', 'B');
+    expect((await rows(off, 'vibang')).map((r) => [r.stt, r.title])).toEqual([[1, 'B']]);
+    await rec(off, 'vibang', 'C');
+    expect((await rows(off, 'vibang')).map((r) => r.stt)).toEqual([1, 6]);
+  });
+
   it('chạy song song: nhiều hồ sơ ghi sổ cùng lúc không trùng STT và dùng đủ các dòng hủy', async () => {
     const off = await newOffice();
     const cs = [];
