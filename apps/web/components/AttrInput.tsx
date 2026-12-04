@@ -37,6 +37,7 @@ export function AttrInput({
         name={name}
         defaultValue={defaultValue}
         maxLength={2000}
+        className="font-so"
         placeholder={
           tick
             ? 'Gõ x nếu có'

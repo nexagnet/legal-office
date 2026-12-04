@@ -193,6 +193,8 @@ export interface DmsCaseDetail extends DmsCaseRow {
   readonly voided?: boolean;
   readonly void_note?: string | null;
   readonly void_reason?: string | null;
+  /** Vị trí dòng sổ khi xem chi tiết: `newest` | `middle` (chưa xóa), `noted` | `removed` | `replaced` (đã xóa). */
+  readonly book_slot?: string | null;
 }
 
 export interface DmsDocumentRow {
