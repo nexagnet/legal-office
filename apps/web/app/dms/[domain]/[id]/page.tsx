@@ -321,11 +321,7 @@ export default async function DmsCasePage({
       ) : null}
       {canVoid ? (
         <div className="mb-3 flex justify-end">
-          <DmsVoidCase
-            caseId={c.id}
-            label={domain.label.toLowerCase()}
-            noteText={VOID_NOTE[domain.code] ?? 'Đã hủy'}
-          />
+          <DmsVoidCase caseId={c.id} noteText={VOID_NOTE[domain.code] ?? 'Đã hủy'} />
         </div>
       ) : null}
       {c.status === 'RECORDED' && !canAdminEdit && !isVoided ? (
