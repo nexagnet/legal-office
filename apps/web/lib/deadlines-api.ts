@@ -1,9 +1,10 @@
 import { API_URL } from './server';
 import type { DeadlineItem, OfficeCalendar } from './deadlines';
+import { apiFetch } from './api-fetch';
 
 async function getWithCookie<T>(path: string, cookie: string | null): Promise<T | 'error'> {
   try {
-    const res = await fetch(`${API_URL}${path}`, {
+    const res = await apiFetch(`${API_URL}${path}`, {
       headers: cookie ? { cookie } : {},
       cache: 'no-store',
     });

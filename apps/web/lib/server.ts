@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { cache } from 'react';
 import { loadSession, type Session } from '../app/session';
+import { apiFetch } from './api-fetch';
 
 /** Cookie của yêu cầu hiện tại, để chuyển tiếp sang API. */
 export async function requestCookie(): Promise<string | null> {
@@ -23,7 +24,7 @@ export interface HandlerOption {
 /** Danh sách THV để giao việc. API chỉ trả cho Admin; người khác (hoặc lỗi) nhận danh sách rỗng. */
 export async function loadHandlerOptions(cookie: string | null): Promise<HandlerOption[]> {
   try {
-    const res = await fetch(`${API_URL}/vibang/thv`, {
+    const res = await apiFetch(`${API_URL}/vibang/thv`, {
       headers: cookie ? { cookie } : {},
       cache: 'no-store',
     });
@@ -40,10 +41,13 @@ export async function loadSignerOptions(
   officeId: string,
 ): Promise<HandlerOption[]> {
   try {
-    const res = await fetch(`${API_URL}/office/signers?officeId=${encodeURIComponent(officeId)}`, {
-      headers: cookie ? { cookie } : {},
-      cache: 'no-store',
-    });
+    const res = await apiFetch(
+      `${API_URL}/office/signers?officeId=${encodeURIComponent(officeId)}`,
+      {
+        headers: cookie ? { cookie } : {},
+        cache: 'no-store',
+      },
+    );
     if (!res.ok) return [];
     return ((await res.json()) as { items: HandlerOption[] }).items;
   } catch {

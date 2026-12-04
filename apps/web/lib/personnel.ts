@@ -1,5 +1,6 @@
 import type { PersonnelRow } from './personnel-view';
 import { API_URL } from './server';
+import { apiFetch } from './api-fetch';
 
 export * from './personnel-view';
 
@@ -10,7 +11,7 @@ export async function loadPersonnelByUser(
   userId: string,
 ): Promise<PersonnelRow | null | 'error'> {
   try {
-    const res = await fetch(
+    const res = await apiFetch(
       `${API_URL}/office/personnel/by-user?officeId=${encodeURIComponent(officeId)}&userId=${encodeURIComponent(userId)}`,
       { headers: cookie ? { cookie } : {}, cache: 'no-store' },
     );
@@ -35,7 +36,7 @@ export async function loadUnlinkedPersonnel(
   officeId: string,
 ): Promise<UnlinkedPerson[]> {
   try {
-    const res = await fetch(
+    const res = await apiFetch(
       `${API_URL}/office/personnel/unlinked?officeId=${encodeURIComponent(officeId)}`,
       { headers: cookie ? { cookie } : {}, cache: 'no-store' },
     );
@@ -51,7 +52,7 @@ export async function loadPersonnel(
   officeId: string,
 ): Promise<PersonnelRow[] | 'error'> {
   try {
-    const res = await fetch(
+    const res = await apiFetch(
       `${API_URL}/office/personnel?officeId=${encodeURIComponent(officeId)}`,
       {
         headers: cookie ? { cookie } : {},

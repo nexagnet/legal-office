@@ -2,12 +2,13 @@ import { loadMembers, type Member } from './admin-api';
 import { loadMyDmsPermissions } from './dms';
 import { API_URL, currentSession, requestCookie } from './server';
 import type { DmsGroup, PermissionRequest, UserOverride } from './permission-model';
+import { apiFetch } from './api-fetch';
 
 export type { DmsGroup, PermissionRequest } from './permission-model';
 
 async function getJson<T>(path: string, cookie: string | null): Promise<T | 'error'> {
   try {
-    const res = await fetch(`${API_URL}${path}`, {
+    const res = await apiFetch(`${API_URL}${path}`, {
       headers: cookie ? { cookie } : {},
       cache: 'no-store',
     });
