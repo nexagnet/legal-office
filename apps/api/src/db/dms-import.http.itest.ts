@@ -144,7 +144,7 @@ describe.skipIf(!ADMIN_URL)('Nhập Tống đạt từ Excel (PostgreSQL)', () =
   afterAll(async () => {
     await server?.close();
     await owner?.end();
-    await admin.query(`DROP DATABASE IF EXISTS ${DB} WITH (FORCE)`);
+    await admin.query(`DROP DATABASE IF EXISTS ${DB}`);
     await admin.end();
   });
 
