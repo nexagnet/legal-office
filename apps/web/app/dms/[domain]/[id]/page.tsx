@@ -56,7 +56,7 @@ const fmt = new Intl.DateTimeFormat('vi-VN', {
   timeStyle: 'short',
   timeZone: 'Asia/Ho_Chi_Minh',
 });
-/** Dòng sổ của hồ sơ đã xóa hiện ra sao (`book_slot` từ API, migration 0145). */
+/** Dòng sổ của hồ sơ đã xóa hiện ra sao (`book_slot` từ API, migration 0147). */
 const VOID_SLOT_TEXT: Record<string, string> = {
   noted: 'Dòng sổ còn trong sổ với chữ hủy, chờ hồ sơ ghi sổ kế tiếp ghi chèn vào.',
   removed: 'Dòng sổ đã được gỡ khỏi sổ, STT dành cho hồ sơ ghi sổ kế tiếp.',
@@ -330,7 +330,6 @@ export default async function DmsCasePage({
         <div className="mb-3 flex justify-end">
           <DmsVoidCase
             caseId={c.id}
-            label={domain.label.toLowerCase()}
             noteText={VOID_NOTE[domain.code] ?? 'Đã hủy'}
             slot={c.book_slot}
           />

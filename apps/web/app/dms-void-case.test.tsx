@@ -9,7 +9,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('Admin hủy hồ sơ', () => {
+describe('Admin xóa hồ sơ', () => {
   it('nút OK chỉ bật khi có lý do và gõ đúng cụm xác nhận, rồi gọi API hủy', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
     vi.stubGlobal('fetch', fetchMock);
@@ -17,11 +17,11 @@ describe('Admin hủy hồ sơ', () => {
       value: { ...window.location, reload: vi.fn() },
       writable: true,
     });
-    render(<DmsVoidCase caseId="c1" label="vi bằng" noteText="Đã hủy vi bằng" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Hủy vi bằng' }));
+    render(<DmsVoidCase caseId="c1" noteText="Đã hủy vi bằng" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa hồ sơ' }));
     const ok = screen.getByRole('button', { name: 'OK' });
     expect((ok as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText('Lý do hủy'), { target: { value: 'Nhập nhầm' } });
+    fireEvent.change(screen.getByLabelText('Lý do xóa'), { target: { value: 'Nhập nhầm' } });
     fireEvent.change(screen.getByLabelText(/Gõ đúng/), { target: { value: 'sai cụm' } });
     expect((ok as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText(/Gõ đúng/), { target: { value: 'dong y xuan ban' } });
@@ -43,8 +43,8 @@ describe('Admin hủy hồ sơ', () => {
   });
 
   it('hộp xác nhận nói đúng hậu quả của dòng mới nhất', () => {
-    render(<DmsVoidCase caseId="c1" label="vi bằng" noteText="Đã hủy vi bằng" slot="newest" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Hủy vi bằng' }));
+    render(<DmsVoidCase caseId="c1" noteText="Đã hủy vi bằng" slot="newest" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa hồ sơ' }));
     expect(screen.getByText(/dành cho hồ sơ ghi sổ kế tiếp/)).toBeTruthy();
   });
 });

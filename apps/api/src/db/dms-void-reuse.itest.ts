@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-// DMS (0145): xóa hồ sơ mới nhất thì gỡ dòng sổ; xóa ở giữa thì ghi chèn bằng hồ sơ kế tiếp. PostgreSQL thật, dữ liệu giả lập.
+// DMS (0147): xóa hồ sơ mới nhất thì gỡ dòng sổ; xóa ở giữa thì ghi chèn bằng hồ sơ kế tiếp. PostgreSQL thật, dữ liệu giả lập.
 const ADMIN_URL = process.env.DATABASE_URL;
 const DIR = resolve(__dirname, '../../drizzle');
 const MIGRATION = readdirSync(DIR)

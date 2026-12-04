@@ -17,6 +17,7 @@ import './admin-figma.css';
 import { ROLE_LABEL, visibleNav } from './nav';
 import { loadMyDmsPermissions } from '../lib/dms';
 import { loadPendingSubmissionCount } from '../lib/dms-submissions';
+import { loadOfficeName } from '../lib/office-name';
 import { currentSession, requestCookie } from '../lib/server';
 import { EthvBridge } from '../components/EthvBridge';
 
@@ -29,18 +30,26 @@ export const dynamic = 'force-dynamic';
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const session = await currentSession();
-  const allItems = session.status === 'authenticated' ? visibleNav(session.roles) : [];
+  const baseItems = session.status === 'authenticated' ? visibleNav(session.roles) : [];
   const officeId =
     session.status === 'authenticated'
       ? (session.branches[0]?.officeId ?? session.memberships[0]?.officeId)
       : undefined;
   // "Mọi hồ sơ của văn phòng" chỉ hiện với tài khoản có quyền xem toàn bộ (`*.read.all`); lỗi tải quyền thì ẩn mục này.
   // "Tài liệu cũ" chỉ hiện với tài khoản có quyền xem tài liệu cũ (`dms.legacy.read`; Admin có sẵn).
+  // "Vật tư văn phòng" hiện thêm cho tài khoản được cấp quyền `dms.stock.write` qua Nhóm quyền dù vai không nằm trong danh sách vai.
   const needsPermissions =
-    officeId && allItems.some((i) => i.slug === 'dms-van-phong' || i.slug === 'dms-tai-lieu-cu');
+    officeId &&
+    session.status === 'authenticated' &&
+    (baseItems.some((i) => i.slug === 'dms-van-phong' || i.slug === 'dms-tai-lieu-cu') ||
+      !baseItems.some((i) => i.slug === 'vat-tu'));
   const myPermissions = needsPermissions
     ? await loadMyDmsPermissions(await requestCookie(), officeId)
     : [];
+  const allItems =
+    session.status === 'authenticated'
+      ? visibleNav(session.roles, myPermissions.includes('dms.stock.write') ? ['vat-tu'] : [])
+      : [];
   const showOfficeCases = myPermissions.some((p) => p.endsWith('.read.all'));
   const showLegacy = myPermissions.includes('dms.legacy.read');
   const items = allItems.filter(
@@ -53,6 +62,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     officeId && session.status === 'authenticated' && session.roles.includes('ADMIN')
       ? await loadPendingSubmissionCount(await requestCookie(), officeId)
       : 0;
+  // Tên văn phòng lấy từ Cài đặt văn phòng (không dùng biến môi trường), để đổi tên là thấy ngay.
+  const officeName =
+    officeId && session.status === 'authenticated'
+      ? await loadOfficeName(await requestCookie(), officeId)
+      : null;
   return (
     <html lang="vi">
       <body>
@@ -68,7 +82,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         />
         <AppShell
           items={items}
-          tenantName={session.status === 'authenticated' ? session.tenantName : null}
+          tenantName={
+            session.status === 'authenticated' ? (officeName ?? session.tenantName) : null
+          }
           officeId={officeId ?? null}
           badges={pendingSubmissions ? { 'dms-trinh-duyet': pendingSubmissions } : undefined}
           logo={session.status === 'authenticated' ? (session.logo ?? null) : null}

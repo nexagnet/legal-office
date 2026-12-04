@@ -3784,26 +3784,6 @@ td mark {
 .bao-cao [data-trend='-1'] {
   color: var(--danger);
 }
-.avail {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  white-space: nowrap;
-}
-.avail::before {
-  width: 8px;
-  height: 8px;
-  content: '';
-  background: var(--warn-ink);
-  border-radius: 50%;
-}
-.avail[data-avail='ok']::before {
-  background: var(--ok);
-}
-.avail[data-avail='none']::before {
-  background: #b8c0cc;
-}
 .copy-value {
   display: inline-flex;
   align-items: center;
