@@ -10,22 +10,14 @@ import { currentSession, requestCookie } from '../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
-type Avail = 'ok' | 'partial' | 'none';
 interface Indicator {
   /** Nhóm hiển thị (dòng tiêu đề nhóm trong bảng). */
   readonly group: string;
   readonly label: string;
   /** null = chưa tính được, hiện "—". */
   readonly value: number | null;
-  readonly avail: Avail;
   readonly source: string;
 }
-
-const AVAIL_LABEL: Record<Avail, string> = {
-  ok: 'Tính được',
-  partial: 'Một phần',
-  none: 'Chưa đủ dữ liệu',
-};
 
 const byDomain = (rows: readonly DmsReportRow[], code: string) =>
   rows.find((r) => r.domain === code);
@@ -37,49 +29,42 @@ function n09(rows: readonly DmsReportRow[], thvCount: number): Indicator[] {
       group: 'Tống đạt',
       label: 'Số văn bản tống đạt xong',
       value: byDomain(rows, 'tongdat')?.documents ?? 0,
-      avail: 'partial',
       source: 'Dòng Sổ S-01 đã ghi; chưa chia theo Tòa án / Cơ quan kiểm sát / Cơ quan THADS',
     },
     {
       group: 'Tống đạt',
       label: 'Doanh thu (1.000 đồng)',
       value: null,
-      avail: 'none',
       source: 'Thuộc kế toán (MISA), DMS không giữ tiền',
     },
     {
       group: 'Lập vi bằng',
       label: 'Số vi bằng đã lập',
       value: byDomain(rows, 'vibang')?.recorded_cases ?? 0,
-      avail: 'ok',
       source: 'Dòng Sổ S-02',
     },
     {
       group: 'Lập vi bằng',
       label: 'Doanh thu (1.000 đồng)',
       value: null,
-      avail: 'none',
       source: 'Thuộc MISA',
     },
     {
       group: 'Xác minh điều kiện THA',
       label: 'Số việc đã xác minh',
       value: byDomain(rows, 'xacminh')?.recorded_cases ?? 0,
-      avail: 'partial',
       source: 'Số hồ sơ Xác minh đã ghi sổ (S-04); doanh thu thuộc MISA',
     },
     {
       group: 'Thi hành án',
       label: 'Việc đã tổ chức thi hành xong',
       value: byDomain(rows, 'tochuc')?.recorded_cases ?? 0,
-      avail: 'partial',
       source: 'Số hồ sơ Tổ chức THA đã ghi sổ; cần trường kết quả để biết việc đã xong',
     },
     {
       group: 'Nhân sự',
       label: 'Số lượng Thừa hành viên',
       value: thvCount > 0 ? thvCount : null,
-      avail: 'partial',
       source: 'Người có vai THV hoặc Thẻ THV còn hiệu lực trong Quản trị, tại thời điểm xem',
     },
   ];
@@ -93,35 +78,30 @@ function n10(rows: readonly DmsReportRow[]): Indicator[] {
       group: 'Việc phải thi hành',
       label: 'Tổng số việc phải thi hành theo hợp đồng đã ký',
       value: tochuc,
-      avail: 'ok',
       source: 'Hồ sơ Tổ chức THA đã ghi sổ trong năm',
     },
     {
       group: 'Việc phải thi hành',
       label: 'Việc năm trước chuyển sang; mới ký trong năm',
       value: tochuc,
-      avail: 'partial',
       source: 'Mới ký tính được; chuyển sang cần nhập đầu kỳ',
     },
     {
       group: 'Kết quả',
       label: 'Việc thi hành xong và chấm dứt (điểm a/b/c/d/đ khoản 5 Điều 31 Luật THADS)',
       value: null,
-      avail: 'none',
       source: 'Chưa có trường tình trạng và lý do chấm dứt',
     },
     {
       group: 'Số tiền (1.000 đồng)',
       label: 'Tổng số tiền phải thi hành',
       value: null,
-      avail: 'none',
       source: 'Chưa có trường số tiền theo hợp đồng',
     },
     {
       group: 'Số tiền (1.000 đồng)',
       label: 'Chuyển sang / chấm dứt / chưa xong chuyển năm sau',
       value: null,
-      avail: 'none',
       source: 'Chưa có trường số tiền trong hồ sơ',
     },
   ];
@@ -197,7 +177,6 @@ export default async function DmsReportPage({
     label: i.label,
     value: i.value,
     prev: prevIndicators[idx]?.value ?? null,
-    status: AVAIL_LABEL[i.avail],
     source: i.source,
   }));
   const groups = [...new Set(indicators.map((i) => i.group))];
@@ -293,7 +272,6 @@ export default async function DmsReportPage({
                 <th scope="col" className="num">
                   Chênh lệch
                 </th>
-                <th scope="col">Khả năng tính</th>
                 <th scope="col">Nguồn dữ liệu</th>
                 <th scope="col">Sao chép</th>
               </tr>
@@ -301,7 +279,7 @@ export default async function DmsReportPage({
             {groups.map((g) => (
               <tbody key={g}>
                 <tr className="bao-cao-group">
-                  <th scope="colgroup" colSpan={7}>
+                  <th scope="colgroup" colSpan={6}>
                     {g}
                   </th>
                 </tr>
@@ -320,11 +298,6 @@ export default async function DmsReportPage({
                         </td>
                         <td className="num" data-trend={d === null ? undefined : Math.sign(d)}>
                           {d === null ? '' : d > 0 ? `+${d}` : d}
-                        </td>
-                        <td>
-                          <span className="avail" data-avail={i.avail}>
-                            {AVAIL_LABEL[i.avail]}
-                          </span>
                         </td>
                         <td className="muted">{i.source}</td>
                         <td>
