@@ -98,7 +98,13 @@ export class AuthService {
     });
     // Luôn tốn một lần băm, kể cả khi email lạ hoặc đang khoá.
     const matches = await verifyPassword(password, state?.password_hash ?? (await dummyHash()));
-    if (state?.locked) return { status: 'locked' };
+    if (state?.locked) {
+      // Thử đăng nhập khi đang bị khóa: để lại dấu vết (không tăng bộ đếm sai).
+      await this.pg.withTenant(tenantId, (c) =>
+        c.query('SELECT * FROM au_login_locked_attempt($1,$2)', [tenantId, state.user_id]),
+      );
+      return { status: 'locked' };
+    }
     if (!state || !matches) {
       const op = await this.pg.withTenant(tenantId, async (c) => {
         const { rows } = await c.query<Op>('SELECT * FROM au_login_failed($1,$2)', [

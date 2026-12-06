@@ -62,6 +62,7 @@ export default async function AdminLayout({ children }: { readonly children: Rea
     ...(isAdmin
       ? [
           { href: '/quan-tri/lich-su', label: 'Lịch sử hoạt động' },
+          { href: '/quan-tri/nhat-ky-truy-cap', label: 'Nhật ký truy cập' },
           { href: '/quan-tri/scan-da-xoa', label: 'Scan đã xóa' },
           { href: '/quan-tri/ethv-lo', label: 'Khai báo eTHV theo lô' },
         ]
