@@ -37,13 +37,34 @@ function Target({ row }: { readonly row: ActivityRow }) {
     );
   if (row.target_type === 'export')
     return <span>{row.action === 'dms.book.export' ? 'Sổ' : 'Danh sách hồ sơ'}</span>;
-  if (row.target_type === 'legacy_file') return <Link href="/dms/tai-lieu-cu">Tài liệu cũ</Link>;
-  if (row.target_type === 'branch') return <Link href="/quan-tri/chi-nhanh">Chi nhánh</Link>;
+  const name = row.target_label?.trim() || null;
+  if (row.target_type === 'legacy_file')
+    return <Link href="/dms/tai-lieu-cu">Tài liệu cũ{name ? ` · ${name}` : ''}</Link>;
+  if (row.target_type === 'legacy_batch')
+    return <Link href="/dms/tai-lieu-cu">Đợt tải{name ? ` · ${name}` : ''}</Link>;
+  if (row.target_type === 'branch')
+    return <Link href="/quan-tri/chi-nhanh">Chi nhánh{name ? ` · ${name}` : ''}</Link>;
   if (row.target_type === 'office') return <Link href="/quan-tri/cai-dat">Văn phòng</Link>;
   if (row.target_type === 'user')
-    return <Link href={`/quan-tri/phan-quyen/nguoi-dung/${row.target_id}`}>Tài khoản</Link>;
+    return (
+      <Link href={`/quan-tri/phan-quyen/nguoi-dung/${row.target_id}`}>
+        Tài khoản{name ? ` · ${name}` : ''}
+      </Link>
+    );
+  if (row.target_type === 'group')
+    return (
+      <Link href={`/quan-tri/phan-quyen/nhom/${row.target_id}`}>
+        Nhóm quyền{name ? ` · ${name}` : ''}
+      </Link>
+    );
   if (row.target_type === 'permission_request')
-    return <Link href={`/quan-tri/phan-quyen/yeu-cau/${row.target_id}`}>Thay đổi quyền</Link>;
+    return (
+      <Link href={`/quan-tri/phan-quyen/yeu-cau/${row.target_id}`}>
+        Thay đổi quyền{name ? ` · ${name}` : ''}
+      </Link>
+    );
+  if (row.target_type === 'ethv_batch')
+    return <Link href={`/quan-tri/ethv-lo/${row.target_id}`}>Lô eTHV</Link>;
   return <span>—</span>;
 }
 
@@ -128,7 +149,12 @@ export default async function ActivityPage({
   return (
     <section aria-labelledby="t">
       <h1 id="t">Lịch sử hoạt động</h1>
-      <p className="muted">Mới nhất ở trên, giờ Việt Nam.</p>
+      <p className="muted">
+        Mới nhất ở trên, giờ Việt Nam.
+        {group
+          ? ''
+          : ' Mục "Tất cả" không liệt kê từng tệp tài liệu cũ được tải lên; xem ở nhóm "Tài liệu cũ".'}
+      </p>
       <TabNav
         label="Nhóm hoạt động"
         soft

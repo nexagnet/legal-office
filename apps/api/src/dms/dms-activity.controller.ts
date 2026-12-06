@@ -30,7 +30,19 @@ export class DmsActivityController {
       z
         .object({
           officeId: uuid,
-          group: z.enum(['case', 'document', 'file', 'submission', 'permission']).optional(),
+          group: z
+            .enum([
+              'case',
+              'document',
+              'file',
+              'submission',
+              'permission',
+              'export',
+              'edit',
+              'legacy',
+              'ethv',
+            ])
+            .optional(),
           q: z.string().max(200).optional(),
           limit: z.coerce.number().int().min(1).max(200).default(50),
           offset: z.coerce.number().int().min(0).default(0),

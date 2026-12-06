@@ -191,9 +191,11 @@ describe('ghi chú xuất dữ liệu và tải tài liệu cũ', () => {
     );
     await page();
     expect(screen.getByText('Danh sách hồ sơ')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Tài liệu cũ' }).getAttribute('href')).toBe(
-      '/dms/tai-lieu-cu',
-    );
+    expect(
+      screen
+        .getAllByRole('link', { name: 'Tài liệu cũ' })
+        .some((a) => a.getAttribute('href') === '/dms/tai-lieu-cu'),
+    ).toBe(true);
   });
 });
 
@@ -271,6 +273,162 @@ describe('ghi chú thao tác quản trị: cũ → mới', () => {
   it('dòng cũ không có chi tiết thì ghi chú để trống', () => {
     expect(activityNote({ action: 'ad.member.rename', detail: { code: 'ALLOWED' } })).toBe('');
     expect(activityNote({ action: 'of.settings.set', detail: { code: 'ALLOWED' } })).toBe('');
+  });
+});
+
+describe('nhóm lọc, nhãn và liên kết đối tượng', () => {
+  it('có nhóm xuất, sửa đổi, tài liệu cũ, eTHV và truyền xuống API', async () => {
+    const urls = stubApi(['dms.permission.approve'], []);
+    await page({ group: 'ethv' });
+    expect(urls.find((u) => u.includes('/dms/activity'))).toContain('group=ethv');
+    for (const name of ['Xuất dữ liệu', 'Sửa đổi', 'Tài liệu cũ', 'eTHV'])
+      expect(screen.getByRole('link', { name })).toBeTruthy();
+  });
+
+  it('"Tất cả" nhắc xem tệp tài liệu cũ ở nhóm riêng, các nhóm khác thì không', async () => {
+    stubApi(['dms.permission.approve'], []);
+    await page();
+    expect(screen.getByText(/xem ở nhóm "Tài liệu cũ"/)).toBeTruthy();
+    cleanup();
+    stubApi(['dms.permission.approve'], []);
+    await page({ group: 'legacy' });
+    expect(screen.queryByText(/xem ở nhóm "Tài liệu cũ"/)).toBeNull();
+  });
+
+  it('đề xuất / duyệt đổi quyền không còn gắn "luồng cũ"', () => {
+    expect(actionLabel('dms.permission.propose')).toBe('Đề xuất đổi quyền');
+    expect(actionLabel('dms.permission.review')).toBe('Duyệt đề xuất đổi quyền');
+    expect(actionLabel('dms.amendment.propose')).toContain('luồng cũ');
+  });
+
+  it('mọi hành động ghi vào nhật ký đều có nhãn tiếng Việt', () => {
+    for (const a of [
+      'dms.ethv.ticket_issue',
+      'dms.ethv.begin',
+      'dms.ethv.complete',
+      'dms.ethv.reopen',
+      'dms.ethv.batch_create',
+      'dms.ethv.batch_control',
+      'dms.ethv.batch_switch',
+      'dms.legacy.batch_open',
+      'dms.legacy.batch_close',
+      'dms.legacy.open',
+      'dms.amendment.evidence',
+      'dms.amendment.window',
+      'dms.admin.bootstrap',
+      'ad.branch_access.grant',
+      'ad.branch_access.revoke',
+    ])
+      expect(actionLabel(a), a).not.toBe(a);
+  });
+
+  it('ghi chú cho chi tiết đã lưu: quyền riêng, đề xuất, khóa tài khoản, nhóm quyền, eTHV, tài liệu cũ', () => {
+    expect(
+      activityNote({
+        action: 'dms.permission.override',
+        detail: { added: ['vibang.read.all'], ended: [], reason: 'Trực thay' },
+      }),
+    ).toContain('Lý do: Trực thay');
+    expect(
+      activityNote({
+        action: 'dms.permission.propose',
+        detail: { kind: 'ADD_MEMBER', group_id: 'g' },
+      }),
+    ).toBe('Thêm thành viên vào nhóm');
+    expect(
+      activityNote({ action: 'dms.permission.review', detail: { approved: false, kind: 'GRANT' } }),
+    ).toBe('Từ chối · Cấp quyền cho nhóm');
+    expect(activityNote({ action: 'ad.member.suspend', detail: { reason: 'Nghỉ phép' } })).toBe(
+      'Lý do: Nghỉ phép',
+    );
+    expect(activityNote({ action: 'dms.group.create', detail: { name: 'Thư ký' } })).toBe('Thư ký');
+    expect(
+      activityNote({
+        action: 'dms.group.set_status',
+        detail: { status: 'RETIRED', reason: 'Gộp nhóm' },
+      }),
+    ).toBe('Ngừng dùng · Lý do: Gộp nhóm');
+    expect(
+      activityNote({ action: 'dms.ethv.complete', detail: { ethv_code: 'VB-1', event: 'DONE' } }),
+    ).toBe('Mã eTHV VB-1 · DONE');
+    expect(
+      activityNote({
+        action: 'dms.ethv.batch_control',
+        detail: { action: 'PAUSE', items: 4, reason: 'Lỗi mạng' },
+      }),
+    ).toBe('Tạm dừng · 4 mục · Lỗi mạng');
+    expect(activityNote({ action: 'dms.legacy.batch_close', detail: { files: 12 } })).toBe(
+      '12 tệp',
+    );
+    expect(activityNote({ action: 'dms.amendment.window', detail: { hours: 48 } })).toBe('48 giờ');
+    expect(activityNote({ action: 'ad.login_link.set', detail: { enabled: false } })).toBe('Tắt');
+    // Không in giá trị lạ (không phải chuỗi đã biết) và không vỡ khi thiếu chi tiết.
+    expect(activityNote({ action: 'dms.permission.override', detail: { added: 'x' } })).toBe('');
+  });
+
+  it('đối tượng có tên: tài khoản, nhóm quyền, chi nhánh, đợt tài liệu cũ, lô eTHV', async () => {
+    const base = { case_id: null, domain: null };
+    stubApi(
+      ['dms.permission.approve'],
+      [
+        row({
+          id: 11,
+          action: 'ad.member.suspend',
+          target_type: 'user',
+          target_id: 'u9',
+          target_label: 'An',
+          ...base,
+        }),
+        row({
+          id: 12,
+          action: 'dms.group.create',
+          target_type: 'group',
+          target_id: 'g9',
+          target_label: 'Thư ký',
+          ...base,
+        }),
+        row({
+          id: 13,
+          action: 'ad.branch.rename',
+          target_type: 'branch',
+          target_id: 'b9',
+          target_label: 'CN Hải Phòng',
+          ...base,
+        }),
+        row({
+          id: 14,
+          action: 'dms.legacy.batch_open',
+          target_type: 'legacy_batch',
+          target_id: 'l9',
+          target_label: 'Ổ D',
+          ...base,
+        }),
+        row({
+          id: 15,
+          action: 'dms.ethv.batch_control',
+          target_type: 'ethv_batch',
+          target_id: 'e9',
+          ...base,
+        }),
+        row({
+          id: 16,
+          action: 'ad.member.rename',
+          target_type: 'user',
+          target_id: 'u8',
+          target_label: null,
+          ...base,
+        }),
+      ],
+    );
+    await page();
+    const href = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
+    expect(href('Tài khoản · An')).toBe('/quan-tri/phan-quyen/nguoi-dung/u9');
+    expect(href('Nhóm quyền · Thư ký')).toBe('/quan-tri/phan-quyen/nhom/g9');
+    expect(href('Chi nhánh · CN Hải Phòng')).toBe('/quan-tri/chi-nhanh');
+    expect(href('Đợt tải · Ổ D')).toBe('/dms/tai-lieu-cu');
+    expect(href('Lô eTHV')).toBe('/quan-tri/ethv-lo/e9');
+    // Dòng cũ không có tên (tài khoản đã xóa) vẫn có liên kết, chỉ không có tên.
+    expect(href('Tài khoản')).toBe('/quan-tri/phan-quyen/nguoi-dung/u8');
   });
 });
 
