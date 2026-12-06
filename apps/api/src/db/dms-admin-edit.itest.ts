@@ -233,6 +233,19 @@ describe.skipIf(!ADMIN_URL)('DMS Admin sửa hồ sơ đã ghi sổ và hàm đ�
 
     expect((await op(T, 'dms_case_set_returned', [T, U.thv, c, true])).ok).toBe(true);
     expect((await extras(U.thv, [c]))[0].returned).toBe(true);
+    expect((await op(T, 'dms_case_set_returned', [T, U.thv, c, false])).ok).toBe(true);
+    const flips = (
+      await owner.query(
+        `SELECT detail FROM dms_audit_records WHERE tenant_id = $1 AND action = 'dms.case.set_returned' AND target_id = $2 ORDER BY id`,
+        [T, c],
+      )
+    ).rows;
+    // Mỗi lần đổi ghi giá trị mới và giá trị trước đó.
+    expect(flips.map((r) => [r.detail.returned, r.detail.was])).toEqual([
+      [true, false],
+      [false, true],
+    ]);
+    expect((await op(T, 'dms_case_set_returned', [T, U.thv, c, true])).ok).toBe(true);
   });
 
   it('dms_domain_returned_counts: chỉ đếm hồ sơ đã ghi sổ có ô tích, đúng miền, năm, phạm vi xem và tenant', async () => {

@@ -125,6 +125,16 @@ describe.skipIf(!ADMIN_URL)('DMS THV tự xác nhận (PostgreSQL)', () => {
   it('có ghi tên THV: chưa xác nhận thì không ghi sổ được; THV xác nhận rồi mới ghi sổ', async () => {
     const c = await mkCase();
     expect((await op('dms_case_set_thv', [T, U.creator, c, U.thv])).ok).toBe(true);
+    // Lịch sử ghi THV mới và THV trước đó (chưa có).
+    const first = (
+      await owner.query(
+        `SELECT detail FROM dms_audit_records WHERE tenant_id = $1 AND action = 'dms.case.set_thv' AND target_id = $2 ORDER BY id`,
+        [T, c],
+      )
+    ).rows;
+    expect(first).toHaveLength(1);
+    expect(first[0].detail).toMatchObject({ thv_user_id: U.thv, from_thv_user_id: null });
+    expect(typeof first[0].detail.thv_name).toBe('string');
     expect(await op('dms_case_record', [T, U.creator, c])).toMatchObject({
       ok: false,
       code: 'THV_CONFIRMATION_REQUIRED',
