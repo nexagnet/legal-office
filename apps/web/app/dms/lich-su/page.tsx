@@ -35,6 +35,9 @@ function Target({ row }: { readonly row: ActivityRow }) {
     return (
       <Link href={`/dms/trinh-duyet/${row.submission_id}`}>Bản trình · {row.submission_title}</Link>
     );
+  if (row.target_type === 'export')
+    return <span>{row.action === 'dms.book.export' ? 'Sổ' : 'Danh sách hồ sơ'}</span>;
+  if (row.target_type === 'legacy_file') return <Link href="/dms/tai-lieu-cu">Tài liệu cũ</Link>;
   if (row.target_type === 'branch') return <Link href="/quan-tri/chi-nhanh">Chi nhánh</Link>;
   if (row.target_type === 'office') return <Link href="/quan-tri/cai-dat">Văn phòng</Link>;
   if (row.target_type === 'user')
