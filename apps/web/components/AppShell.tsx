@@ -84,6 +84,10 @@ const SUBPAGE_HEAD: Record<string, { title: string; sub: string }> = {
   },
   '/dms/lich-su': { title: 'Lịch sử hoạt động', sub: 'Ai làm gì, lúc nào. Chỉ Admin xem.' },
   '/quan-tri/lich-su': { title: 'Lịch sử hoạt động', sub: 'Ai làm gì, lúc nào. Chỉ Admin xem.' },
+  '/quan-tri/nhat-ky-truy-cap': {
+    title: 'Nhật ký truy cập',
+    sub: 'Đăng nhập, đăng nhập sai, khóa và mật khẩu. Chỉ Admin xem.',
+  },
   '/dms/scan-da-xoa': {
     title: 'Scan đã xóa',
     sub: 'Scan đã xóa trong 30 ngày qua; chỉ Admin xem và tải.',
