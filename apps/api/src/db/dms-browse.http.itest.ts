@@ -176,6 +176,19 @@ describe.skipIf(!ADMIN_URL)('DMS duyệt/lọc hồ sơ qua HTTP (PostgreSQL)', 
     expect(vtHead).toContain('Số đến');
     expect(vtHead).not.toContain('SĐT khách hàng');
     expect(vtHead).not.toContain('Đã trả kết quả');
+    // Mỗi lần xuất để lại dòng trong Lịch sử hoạt động: ai xuất, sổ nào, bao nhiêu dòng, lọc gì (không lưu từ khóa).
+    const logged = (
+      await owner.query(
+        `SELECT actor_id, detail FROM dms_audit_records WHERE tenant_id = $1 AND action = 'dms.case.export' ORDER BY id`,
+        [T],
+      )
+    ).rows;
+    expect(logged.length).toBeGreaterThanOrEqual(3);
+    expect(logged[0]).toMatchObject({ actor_id: U.reader });
+    expect(logged[0].detail).toMatchObject({ book: 'S-02', format: 'xlsx', rows: 25 });
+    expect(logged[1].detail).toMatchObject({ rows: 2, filters: { year: 2026, keyword: true } });
+    expect(JSON.stringify(logged[1].detail)).not.toContain('nguyen van duc');
+    expect(logged.at(-1)!.detail).toMatchObject({ book: 'VT-DEN' });
   });
 
   it('tìm không dấu, lọc, tổng và phân trang bằng nextCursor đi hết đúng một lần', async () => {

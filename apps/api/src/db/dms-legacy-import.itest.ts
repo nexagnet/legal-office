@@ -372,4 +372,37 @@ describe.skipIf(!ADMIN_URL)('Nhập tài liệu cũ (PostgreSQL)', () => {
       ),
     ).rejects.toThrow();
   });
+  it('mỗi tệp cũ đăng ký mới để lại dòng trong nhật ký nghiệp vụ; đăng ký lại hoặc bị từ chối thì không', async () => {
+    const b = await openBatch();
+    const r = await register(U.imp, b, '2017/Tong dat/HS-9/phieu.pdf', sha('e'), 1234);
+    expect(r.code).toBe('LEGACY_FILE_REGISTERED');
+    // Đăng ký lại đúng tệp đó: không ghi thêm.
+    expect((await register(U.imp, b, '2017/Tong dat/HS-9/phieu.pdf', sha('e'), 1234)).code).toBe(
+      'LEGACY_FILE_ALREADY_REGISTERED',
+    );
+    // Người không có quyền và đường dẫn sai: bị từ chối, không ghi.
+    expect((await register(U.none, b, '2017/x.pdf', sha('f'))).ok).toBe(false);
+    expect((await register(U.imp, b, '../x.pdf', sha('f'))).ok).toBe(false);
+    const rows = await call(
+      T,
+      `SELECT actor_id, target_type, target_id, detail FROM dms_audit_records
+        WHERE tenant_id = $1 AND action = 'dms.legacy.register' AND target_id = $2`,
+      [T, r.label],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ actor_id: U.imp, target_type: 'legacy_file' });
+    expect(rows[0].detail).toMatchObject({
+      batch_id: b,
+      file_name: 'phieu.pdf',
+      path: '2017/Tong dat/HS-9/phieu.pdf',
+      size: 1234,
+      sha256: sha('e'),
+    });
+    const all = await call(
+      T,
+      `SELECT count(*)::int AS n FROM dms_audit_records WHERE tenant_id = $1 AND action = 'dms.legacy.register' AND detail->>'path' IN ('2017/x.pdf', '../x.pdf')`,
+      [T],
+    );
+    expect(all[0].n).toBe(0);
+  });
 });

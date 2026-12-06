@@ -142,6 +142,61 @@ describe('nhãn hoạt động', () => {
   });
 });
 
+describe('ghi chú xuất dữ liệu và tải tài liệu cũ', () => {
+  it('xuất Excel: sổ, số dòng và tên bộ lọc đã dùng, không có từ khóa', () => {
+    const note = activityNote({
+      action: 'dms.case.export',
+      detail: {
+        book: 'S-02',
+        format: 'xlsx',
+        rows: 42,
+        filters: { year: 2026, keyword: true, open: true, from: '2026-01-01', to: '2026-02-01' },
+      },
+    });
+    expect(note).toBe(
+      'S-02 · 42 dòng · lọc: năm 2026, từ khóa, việc còn dở, ngày 2026-01-01 → 2026-02-01',
+    );
+    expect(
+      activityNote({
+        action: 'dms.book.export',
+        detail: { book: 'S-01', year: 2026, format: 'pdf', rows: 300, filters: {} },
+      }),
+    ).toBe('S-01 · năm 2026 · PDF · 300 dòng');
+    expect(actionLabel('dms.case.export')).toBe('Xuất Excel danh sách hồ sơ');
+  });
+
+  it('tải tài liệu cũ lên: tên tệp và dung lượng', () => {
+    expect(
+      activityNote({
+        action: 'dms.legacy.register',
+        detail: { file_name: 'phieu.pdf', size: 2_621_440, path: '2017/x/phieu.pdf' },
+      }),
+    ).toBe('phieu.pdf (2.5 MB)');
+    expect(actionLabel('dms.legacy.register')).toBe('Tải tài liệu cũ lên');
+  });
+
+  it('hiện đối tượng Danh sách hồ sơ / Tài liệu cũ ở trang lịch sử', async () => {
+    stubApi(
+      ['dms.permission.approve'],
+      [
+        row({ id: 5, action: 'dms.case.export', target_type: 'export', case_id: null }),
+        row({
+          id: 6,
+          action: 'dms.legacy.register',
+          target_type: 'legacy_file',
+          case_id: null,
+          detail: { file_name: 'a.pdf', size: 100 },
+        }),
+      ],
+    );
+    await page();
+    expect(screen.getByText('Danh sách hồ sơ')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Tài liệu cũ' }).getAttribute('href')).toBe(
+      '/dms/tai-lieu-cu',
+    );
+  });
+});
+
 describe('lịch sử hồ sơ gọn', () => {
   it('rút gọn tên người làm và dịch mã thao tác', async () => {
     const { shortActor, actionLabel } = await import('../lib/dms-activity');

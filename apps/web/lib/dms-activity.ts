@@ -96,7 +96,9 @@ const ACTION_LABEL: Readonly<Record<string, string>> = {
   'dms.file.attach': 'Tải tệp lên',
   'dms.file.download': 'Tải tệp về',
   'dms.ocr.retry': 'Thử lại OCR tệp',
-  'dms.book.export': 'Xuất sổ',
+  'dms.book.export': 'Xuất sổ (CSV/PDF)',
+  'dms.case.export': 'Xuất Excel danh sách hồ sơ',
+  'dms.legacy.register': 'Tải tài liệu cũ lên',
   'dms.audit.export': 'Xuất nhật ký hoạt động',
   'dms.number.import': 'Nhập số từ sổ cũ',
   'dms.amendment.approve': 'Duyệt yêu cầu sửa đổi',
@@ -147,6 +149,53 @@ const STATUS: Readonly<Record<string, string>> = {
   REJECTED: 'Từ chối',
 };
 
+const FILTER_LABEL: Readonly<Record<string, string>> = {
+  keyword: 'từ khóa',
+  fa: 'lọc nghiệp vụ 1',
+  fb: 'lọc nghiệp vụ 2',
+  cols: 'lọc theo cột',
+  thv: 'thừa hành viên',
+  branch: 'chi nhánh',
+  creator: 'người tạo',
+  scan: 'tình trạng scan',
+  status: 'trạng thái',
+};
+const FLAG_LABEL: Readonly<Record<string, readonly [string, string]>> = {
+  open: ['việc còn dở', 'đã xong'],
+  returned: ['đã trả kết quả', 'chưa trả kết quả'],
+  overdue: ['quá hạn', 'chưa quá hạn'],
+};
+
+/** "S-02 · 42 dòng · lọc: năm 2026, từ khóa". Chỉ ghi tên bộ lọc đã dùng; nhật ký không lưu từ khóa. */
+function exportNote(d: Record<string, unknown>): string {
+  const parts: string[] = [];
+  if (typeof d.book === 'string') parts.push(d.book);
+  if (typeof d.year === 'number') parts.push(`năm ${d.year}`);
+  if (typeof d.format === 'string' && d.format !== 'xlsx') parts.push(d.format.toUpperCase());
+  if (typeof d.rows === 'number') parts.push(`${d.rows} dòng`);
+  const f = d.filters;
+  if (f && typeof f === 'object') {
+    const used: string[] = [];
+    for (const [k, v] of Object.entries(f as Record<string, unknown>)) {
+      if (k === 'year') used.push(`năm ${String(v)}`);
+      else if (k === 'from' || k === 'to') continue;
+      else if (FLAG_LABEL[k] && typeof v === 'boolean') used.push(FLAG_LABEL[k]![v ? 0 : 1]);
+      else if (FILTER_LABEL[k]) used.push(FILTER_LABEL[k]!);
+    }
+    const flt = f as { from?: unknown; to?: unknown };
+    if (typeof flt.from === 'string' || typeof flt.to === 'string')
+      used.push(`ngày ${String(flt.from ?? '…')} → ${String(flt.to ?? '…')}`);
+    if (used.length > 0) parts.push(`lọc: ${used.join(', ')}`);
+  }
+  return parts.join(' · ');
+}
+
+function sizeNote(size: unknown): string {
+  if (typeof size !== 'number') return '';
+  if (size >= 1024 * 1024) return ` (${(size / 1024 / 1024).toFixed(1)} MB)`;
+  return ` (${Math.max(1, Math.round(size / 1024))} KB)`;
+}
+
 /** Chi tiết ngắn của một dòng, chỉ từ các trường đã biết của nhật ký (không in nguyên văn jsonb). */
 export function activityNote(row: Pick<ActivityRow, 'action' | 'detail'>): string {
   const d = row.detail;
@@ -166,6 +215,11 @@ export function activityNote(row: Pick<ActivityRow, 'action' | 'detail'>): strin
         : d.approved === false
           ? 'Từ chối'
           : '';
+    case 'dms.case.export':
+    case 'dms.book.export':
+      return exportNote(d);
+    case 'dms.legacy.register':
+      return str('file_name') ? `${str('file_name')}${sizeNote(d.size)}` : '';
     case 'dms.case.admin_edit':
     case 'dms.document.admin_edit':
       return d.via_edit_grant === true ? 'Sửa bằng quyền sửa tạm thời' : '';

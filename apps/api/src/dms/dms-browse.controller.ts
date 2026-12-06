@@ -20,6 +20,7 @@ import type { AuthenticatedActor } from '../http/actor';
 import { ActorGuard, CurrentActor } from '../http/actor.guard';
 import { VibangRepo } from '../vibang/vibang.repo';
 import { buildXlsx, XLSX_MIME } from '../office/xlsx-export';
+import { exportFilterSummary, logExport } from './dms-export-log';
 import { bookCells, bookOf, type BookRowRaw } from './books';
 import { mergeBookCaseNumbers, mergeCaseExtras } from './dms-extras';
 import { domain, parse, respond, uuid } from './dms-http';
@@ -323,6 +324,14 @@ export class DmsBrowseController {
           c?.created_by_name ?? '',
         ];
       }),
+    });
+    await logExport(this.repo, a, {
+      kind: 'case_list',
+      officeId: q.officeId,
+      book: spec.code,
+      format: 'xlsx',
+      rows: cases.length,
+      filters: exportFilterSummary(q),
     });
     res.set({
       'Content-Type': XLSX_MIME,

@@ -31,6 +31,7 @@ import { BOOK_PDF_MIME, buildBookPdf } from './book-pdf';
 import { mergeBookCaseNumbers, mergeCaseExtras } from './dms-extras';
 import { domain, parse, respond, uuid } from './dms-http';
 import { attributePhoneCheck } from './dms-phone';
+import { logExport } from './dms-export-log';
 
 const attributes = z.record(z.string(), z.unknown());
 /** Thuộc tính của hồ sơ: như `attributes` nhưng `so_dien_thoai` (nếu có) phải đúng dạng số điện thoại. */
@@ -159,6 +160,14 @@ export class DmsCasesController {
         this.officeLegalName(a, q.officeId),
       ]);
       const pdf = await buildBookPdf({ spec, rows, year: q.year, officeName });
+      await logExport(this.repo, a, {
+        kind: 'book',
+        officeId: q.officeId,
+        book: spec.code,
+        year: q.year,
+        format: 'pdf',
+        rows: rows.length,
+      });
       res.set({
         'content-type': BOOK_PDF_MIME,
         'content-disposition': `attachment; filename="${spec.form}-${q.year}.pdf"`,
@@ -180,6 +189,14 @@ export class DmsCasesController {
       ]),
     );
     if (q.format === 'csv') {
+      await logExport(this.repo, a, {
+        kind: 'book',
+        officeId: q.officeId,
+        book: spec.code,
+        year: q.year,
+        format: 'csv',
+        rows: rows.length,
+      });
       res.set({
         'content-type': 'text/csv; charset=utf-8',
         'content-disposition': `attachment; filename="${spec.form}-${q.year}.csv"`,
