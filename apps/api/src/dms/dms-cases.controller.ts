@@ -109,14 +109,37 @@ export class DmsCasesController {
   }
 
   /**
-   * Lịch sử hồ sơ: ai làm gì, lúc nào, trên hồ sơ này (kể cả tài liệu và tệp của nó), mới nhất trước. Ai xem được hồ sơ thì
-   * xem được lịch sử; người khác nhận danh sách rỗng (DB quyết định). Chỉ đọc.
+   * Lịch sử hồ sơ: ai làm gì, lúc nào, trên hồ sơ này (kể cả tài liệu, tệp và các bản trình của nó), mới nhất trước, có phân
+   * trang (`limit` mặc định 100, `offset`; `total` là tổng số dòng). Ai xem được hồ sơ thì xem được lịch sử; người khác nhận
+   * danh sách rỗng (DB quyết định). Chỉ đọc.
    */
   @Get('cases/:id/history')
-  history(@CurrentActor() a: AuthenticatedActor, @Param('id', ParseUUIDPipe) id: string) {
+  history(
+    @CurrentActor() a: AuthenticatedActor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: unknown,
+  ) {
+    const q = parse(
+      z
+        .object({
+          limit: z.coerce.number().int().min(1).max(200).default(100),
+          offset: z.coerce.number().int().min(0).default(0),
+        })
+        .strict(),
+      query,
+    );
     return this.repo
-      .rows(a.tenantId, 'dms_case_history', [a.tenantId, a.userId, id])
-      .then((rows) => ({ rows }));
+      .rows<{ total: string | number }>(a.tenantId, 'dms_case_history', [
+        a.tenantId,
+        a.userId,
+        id,
+        q.limit,
+        q.offset,
+      ])
+      .then((rows) => ({
+        rows: rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'total'))),
+        total: rows[0] ? Number(rows[0].total) : 0,
+      }));
   }
 
   /** Định nghĩa các sổ (tiêu đề + cột đúng mẫu) để giao diện dựng form nhập và bản xem trước. */

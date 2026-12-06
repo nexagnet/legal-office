@@ -394,6 +394,14 @@ describe.skipIf(!ADMIN_URL)('DMS HTTP (PostgreSQL + kho tệp)', () => {
     const actions = mine.json.rows.map((r: { action: string }) => r.action);
     expect(actions).toContain('dms.case.create_draft');
     expect(actions).toContain('dms.document.add');
+    // Có tổng số dòng (không lộ cột total trong từng dòng) và phân trang theo limit/offset.
+    expect(mine.json.total).toBe(mine.json.rows.length);
+    expect(mine.json.rows[0]).not.toHaveProperty('total');
+    const page = await api('GET', `/dms/cases/${caseId}/history?limit=1&offset=1`, U.a);
+    expect(page.json.rows).toHaveLength(1);
+    expect(page.json.total).toBe(mine.json.total);
+    expect((await api('GET', `/dms/cases/${caseId}/history?limit=0`, U.a)).status).toBe(400);
+    expect((await api('GET', `/dms/cases/${caseId}/history?x=1`, U.a)).status).toBe(400);
     expect((await api('GET', `/dms/cases/${caseId}/history`, U.b)).json.rows).toEqual([]);
     expect((await api('GET', `/dms/cases/${id()}/history`, U.a)).json.rows).toEqual([]);
     expect((await api('GET', `/dms/cases/khong-phai-uuid/history`, U.a)).status).toBe(400);
