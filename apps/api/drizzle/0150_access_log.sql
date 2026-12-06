@@ -21,10 +21,16 @@ END $$;
 -- Truy vấn nhật ký truy cập của một văn phòng: chỉ các dòng auth.* (đăng nhập, mật khẩu, CCCD...).
 CREATE INDEX audit_log_auth_idx ON audit_log (tenant_id, at DESC, id DESC) WHERE action LIKE 'auth.%';
 
--- Đăng nhập khi tài khoản đang bị khóa: chỉ ghi một dòng từ chối, KHÔNG tăng bộ đếm sai (tránh bị lợi dụng để khóa dài hơn).
+-- Đăng nhập khi tài khoản đang bị khóa: ghi một dòng từ chối, KHÔNG tăng bộ đếm sai (tránh bị lợi dụng để khóa dài hơn).
+-- Tối đa một dòng cho mỗi tài khoản trong 5 phút để người ngoài gọi lặp lại không làm bảng chỉ-thêm phình ra.
 CREATE FUNCTION au_login_locked_attempt(p_tenant uuid, p_user uuid)
 RETURNS vibang_op LANGUAGE plpgsql AS $$
 BEGIN
+  IF EXISTS (SELECT 1 FROM audit_log l
+              WHERE l.tenant_id = p_tenant AND l.action = 'auth.login' AND l.reason = 'LOCKED_ATTEMPT'
+                AND l.actor_id = p_user::text AND l.at > now() - interval '5 minutes') THEN
+    RETURN ROW(false, 'LOCKED_ATTEMPT', NULL)::vibang_op;
+  END IF;
   RETURN vibang_audit(p_tenant, p_user, 'auth.login', false, 'LOCKED_ATTEMPT', NULL, NULL, NULL);
 END $$;
 

@@ -146,13 +146,16 @@ describe.skipIf(!ADMIN_URL)('Nhật ký truy cập (PostgreSQL)', () => {
     const locked = await fn('au_login_failed', [T, 'an@vp.test']);
     expect(locked.code).toBe('ACCOUNT_LOCKED');
     await fn('au_login_locked_attempt', [T, U.an]);
+    // Thử lặp lại liên tục trong 5 phút chỉ để lại một dòng.
+    await fn('au_login_locked_attempt', [T, U.an]);
+    await fn('au_login_locked_attempt', [T, U.an]);
     await fn('au_login_failed', [T, 'khong-ton-tai@vp.test']);
 
     const rows = await log(U.boss, { kind: 'login' });
     const reasons = rows.map((r) => r.reason);
     expect(reasons).toContain('ALLOWED');
     expect(reasons).toContain('ACCOUNT_LOCKED');
-    expect(reasons).toContain('LOCKED_ATTEMPT');
+    expect(reasons.filter((r) => r === 'LOCKED_ATTEMPT')).toHaveLength(1);
     expect(reasons.filter((r) => r === 'INVALID_CREDENTIALS')).toHaveLength(5);
     // Đoán định danh lạ: không có người làm, không lộ định danh đã gõ.
     const stranger = rows.filter((r) => r.subject_label === null);
