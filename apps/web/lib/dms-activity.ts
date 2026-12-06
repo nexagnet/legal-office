@@ -166,6 +166,33 @@ const FLAG_LABEL: Readonly<Record<string, readonly [string, string]>> = {
   overdue: ['quá hạn', 'chưa quá hạn'],
 };
 
+const WEEKDAY_SHORT = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'CN'] as const;
+
+function weekdaysText(v: unknown): string {
+  if (!Array.isArray(v) || v.length === 0) return 'chưa đặt';
+  return v.map((n) => WEEKDAY_SHORT[Number(n) - 1] ?? String(n)).join(', ');
+}
+
+/** "A → B"; thiếu giá trị cũ thì chỉ "→ B" được viết là "đặt thành B". */
+function fromTo(from: unknown, to: unknown): string {
+  const t = typeof to === 'string' ? to : '';
+  const f = typeof from === 'string' ? from : '';
+  if (!t) return '';
+  return f ? `${f} → ${t}` : `đặt thành ${t}`;
+}
+
+const SETTING_LABEL: Readonly<Record<string, string>> = {
+  legal_name: 'Tên pháp lý',
+  display_name: 'Tên hiển thị',
+};
+
+function settingsNote(changes: unknown): string {
+  if (!changes || typeof changes !== 'object') return '';
+  return Object.entries(changes as Record<string, { from?: unknown; to?: unknown }>)
+    .map(([k, v]) => `${SETTING_LABEL[k] ?? k}: ${fromTo(v?.from, v?.to)}`)
+    .join('; ');
+}
+
 /** "S-02 · 42 dòng · lọc: năm 2026, từ khóa". Chỉ ghi tên bộ lọc đã dùng; nhật ký không lưu từ khóa. */
 function exportNote(d: Record<string, unknown>): string {
   const parts: string[] = [];
@@ -218,6 +245,33 @@ export function activityNote(row: Pick<ActivityRow, 'action' | 'detail'>): strin
     case 'dms.case.export':
     case 'dms.book.export':
       return exportNote(d);
+    case 'ad.member.rename':
+    case 'ad.branch.rename':
+      return fromTo(d.from, d.to);
+    case 'ad.branch.create':
+      return str('to') ? `Tên: ${str('to')}` : '';
+    case 'ad.member.create': {
+      const extra = [
+        typeof d.groups === 'number' ? `${d.groups} nhóm quyền` : '',
+        typeof d.branches === 'number' && d.branches > 0 ? `${d.branches} chi nhánh` : '',
+      ].filter(Boolean);
+      return [str('name'), ...extra].filter(Boolean).join(' · ');
+    }
+    case 'ad.case.assign_branch':
+      return `${typeof d.count === 'number' ? d.count : '?'} hồ sơ → ${str('branch_name') || 'chi nhánh'}`;
+    case 'dms.case.set_branch':
+      return str('branch_name') ? `Chi nhánh: ${str('branch_name')}` : '';
+    case 'dms.case.set_thv':
+      return d.thv_user_id === null
+        ? `Bỏ tên THV${str('from_thv_name') ? ` (trước đó: ${str('from_thv_name')})` : ''}`
+        : fromTo(d.from_thv_name, d.thv_name);
+    case 'of.settings.set':
+      return settingsNote(d.changes);
+    case 'of.calendar.weekdays':
+      return `Ngày làm việc: ${weekdaysText(d.from)} → ${weekdaysText(d.to)}`;
+    case 'of.calendar.holiday.add':
+    case 'of.calendar.holiday.remove':
+      return [str('day'), str('label')].filter(Boolean).join(' · ');
     case 'dms.legacy.register':
       return str('file_name') ? `${str('file_name')}${sizeNote(d.size)}` : '';
     case 'dms.case.admin_edit':

@@ -287,5 +287,16 @@ describe.skipIf(!ADMIN_URL)('DMS vòng đời nhóm quyền (PostgreSQL)', () =>
       'lý do',
     ]);
     expect(ok.code).toBe('ALLOWED');
+    // Lịch sử: đối tượng là tài khoản mới, có họ tên, không có email hay mật khẩu; chỉ một dòng cho việc này.
+    const rec = (
+      await owner.query(
+        `SELECT actor_id, target_type, target_id, detail FROM dms_audit_records WHERE tenant_id = $1 AND action = 'ad.member.create'`,
+        [T],
+      )
+    ).rows;
+    expect(rec).toHaveLength(1);
+    expect(rec[0]).toMatchObject({ actor_id: U.adm, target_type: 'user', target_id: ok.label });
+    expect(rec[0].detail).toMatchObject({ name: 'Mới', groups: 1 });
+    expect(JSON.stringify(rec[0].detail)).not.toMatch(/moi@x\.test|hash/);
   });
 });

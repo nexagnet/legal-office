@@ -338,6 +338,24 @@ describe.skipIf(!ADMIN_URL)('DMS phạm vi theo chi nhánh (PostgreSQL)', () => 
       code: 'BRANCH_ASSIGNED',
     });
     expect(await branchOf(legacy)).toBe(B2);
+    // Lịch sử: một dòng cho cả đợt (đối tượng là chi nhánh, kèm số hồ sơ) và dòng riêng cho hồ sơ kèm tên chi nhánh.
+    const bulk = (
+      await owner.query(
+        `SELECT actor_id, target_type, target_id, detail FROM dms_audit_records WHERE tenant_id = $1 AND action = 'ad.case.assign_branch'`,
+        [T],
+      )
+    ).rows;
+    expect(bulk).toHaveLength(1);
+    expect(bulk[0]).toMatchObject({ actor_id: U.admin, target_type: 'branch', target_id: B2 });
+    expect(bulk[0].detail.count).toBe(1);
+    const perCase = (
+      await owner.query(
+        `SELECT detail FROM dms_audit_records WHERE tenant_id = $1 AND action = 'dms.case.set_branch' AND target_id = $2`,
+        [T, legacy],
+      )
+    ).rows;
+    expect(perCase[0].detail).toMatchObject({ branch: B2, by: 'ADMIN_BACKFILL' });
+    expect(typeof perCase[0].detail.branch_name).toBe('string');
     expect(await list(U.b, 'vtden')).toContain(legacy); // b được cấp B2
     expect(await list(U.a, 'vtden')).not.toContain(legacy); // a chỉ B1
     // Gắn một lần: đã có chi nhánh thì không đổi, kể cả Admin; hồ sơ đã ghi sổ không đổi gì khác.

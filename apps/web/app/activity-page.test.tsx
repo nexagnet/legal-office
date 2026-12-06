@@ -197,6 +197,83 @@ describe('ghi chú xuất dữ liệu và tải tài liệu cũ', () => {
   });
 });
 
+describe('ghi chú thao tác quản trị: cũ → mới', () => {
+  it('đổi tên thành viên và chi nhánh, đặt lần đầu', () => {
+    expect(
+      activityNote({ action: 'ad.member.rename', detail: { from: 'An', to: 'An Nguyễn' } }),
+    ).toBe('An → An Nguyễn');
+    expect(activityNote({ action: 'ad.branch.rename', detail: { from: null, to: 'CN 1' } })).toBe(
+      'đặt thành CN 1',
+    );
+    expect(activityNote({ action: 'ad.branch.create', detail: { to: 'CN 1' } })).toBe('Tên: CN 1');
+    expect(
+      activityNote({
+        action: 'ad.member.create',
+        detail: { name: 'Bình', groups: 2, branches: 1 },
+      }),
+    ).toBe('Bình · 2 nhóm quyền · 1 chi nhánh');
+  });
+
+  it('cài đặt văn phòng và lịch: từng trường, ngày làm việc bằng chữ', () => {
+    expect(
+      activityNote({
+        action: 'of.settings.set',
+        detail: {
+          changes: {
+            legal_name: { from: 'VP cũ', to: 'VP mới' },
+            display_name: { from: null, to: 'VP A' },
+          },
+        },
+      }),
+    ).toBe('Tên pháp lý: VP cũ → VP mới; Tên hiển thị: đặt thành VP A');
+    expect(
+      activityNote({
+        action: 'of.calendar.weekdays',
+        detail: { from: [1, 2, 3, 4, 5], to: [1, 2, 3, 4, 5, 6, 7] },
+      }),
+    ).toBe(
+      'Ngày làm việc: Thứ 2, Thứ 3, Thứ 4, Thứ 5, Thứ 6 → Thứ 2, Thứ 3, Thứ 4, Thứ 5, Thứ 6, Thứ 7, CN',
+    );
+    expect(
+      activityNote({
+        action: 'of.calendar.holiday.add',
+        detail: { day: '2027-02-06', label: 'Tết' },
+      }),
+    ).toBe('2027-02-06 · Tết');
+  });
+
+  it('gán THV có tên cũ, gán chi nhánh có tên', () => {
+    expect(
+      activityNote({
+        action: 'dms.case.set_thv',
+        detail: {
+          thv_user_id: 'u2',
+          thv_name: 'Bình',
+          from_thv_user_id: 'u1',
+          from_thv_name: 'An',
+        },
+      }),
+    ).toBe('An → Bình');
+    expect(
+      activityNote({
+        action: 'dms.case.set_thv',
+        detail: { thv_user_id: null, from_thv_name: 'An' },
+      }),
+    ).toBe('Bỏ tên THV (trước đó: An)');
+    expect(
+      activityNote({ action: 'ad.case.assign_branch', detail: { count: 12, branch_name: 'CN 1' } }),
+    ).toBe('12 hồ sơ → CN 1');
+    expect(
+      activityNote({ action: 'dms.case.set_branch', detail: { branch: 'b', branch_name: 'CN 1' } }),
+    ).toBe('Chi nhánh: CN 1');
+  });
+
+  it('dòng cũ không có chi tiết thì ghi chú để trống', () => {
+    expect(activityNote({ action: 'ad.member.rename', detail: { code: 'ALLOWED' } })).toBe('');
+    expect(activityNote({ action: 'of.settings.set', detail: { code: 'ALLOWED' } })).toBe('');
+  });
+});
+
 describe('lịch sử hồ sơ gọn', () => {
   it('rút gọn tên người làm và dịch mã thao tác', async () => {
     const { shortActor, actionLabel } = await import('../lib/dms-activity');
