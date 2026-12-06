@@ -56,7 +56,7 @@ describe.skipIf(!ADMIN_URL)('Lịch sử thao tác quản trị (PostgreSQL)', (
         `SELECT actor_id, target_type, target_id, detail FROM dms_audit_records WHERE tenant_id = $1 AND action = $2 ORDER BY id`,
         [T, action],
       )
-    ).map((r) => r as { actor_id: string; target_type: string; target_id: string; detail: any });
+    ).map((r) => r as { actor_id: string; target_type: string; target_id: string; detail: Record<string, unknown> });
   const activity = (viewer: string) =>
     call(
       `SELECT action, target_type, target_id, detail FROM dms_activity_list($1,$2,$3,NULL,NULL,200,0)`,
