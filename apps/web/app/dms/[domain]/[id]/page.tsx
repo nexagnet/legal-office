@@ -1,7 +1,7 @@
-import { DataTable } from '../../../../components/ui/data-table';
 import Link from 'next/link';
 import { ErrorRetry } from '../../../../components/ErrorRetry';
 import { notFound } from 'next/navigation';
+import { CaseHistoryTable } from '../../../../components/CaseHistoryTable';
 import { DmsDocumentsTab } from '../../../../components/DmsDocumentsTab';
 import { DmsAdminEdit } from '../../../../components/DmsAdminEdit';
 import { DmsEditGrantPanel, DmsEditGrantRequest } from '../../../../components/DmsEditGrant';
@@ -41,13 +41,7 @@ import {
   loadThvOptions,
 } from '../../../../lib/dms';
 import { withCaseNumber } from '../../../../lib/dms-number';
-import {
-  actionLabel,
-  activityNote,
-  collapseHistory,
-  loadCaseHistory,
-  shortActor,
-} from '../../../../lib/dms-activity';
+import { loadCaseHistory } from '../../../../lib/dms-activity';
 import { currentSession, requestCookie } from '../../../../lib/server';
 
 export const dynamic = 'force-dynamic';
@@ -153,7 +147,7 @@ export default async function DmsCasePage({
   searchParams,
 }: {
   params: Promise<{ domain: string; id: string }>;
-  searchParams: Promise<{ tab?: string; file?: string }>;
+  searchParams: Promise<{ tab?: string; file?: string; hp?: string }>;
 }) {
   const { domain: slug, id } = await params;
   const sp = await searchParams;
@@ -259,9 +253,9 @@ export default async function DmsCasePage({
     tab === 'ethv' && showEthv
       ? summarizeEthvEvents(await loadEthvEvents(cookie, c.id))
       : undefined;
-  const history = tab === 'lich-su' ? await loadCaseHistory(cookie, c.id) : [];
-  const historyGroups = collapseHistory(history);
-  const historyHasNote = historyGroups.some((g) => activityNote(g.first) !== '');
+  const historyPage = Math.max(1, Number.parseInt(sp.hp ?? '1', 10) || 1);
+  const history =
+    tab === 'lich-su' ? await loadCaseHistory(cookie, c.id, historyPage) : { rows: [], total: 0 };
   const revisions = tab === 'lich-su' ? await loadDmsRevisions(cookie, c.id) : [];
   const headingOf = new Map<string, string>(
     (book?.columns ?? []).map((col) => [col.key, col.heading]),
@@ -616,50 +610,13 @@ export default async function DmsCasePage({
             >
               Lịch sử hồ sơ
             </h2>
-            <p className="muted text-sm">Mới nhất trước. Người tạo hồ sơ: {creatorName ?? '—'}.</p>
-            {history.length === 0 ? (
-              <p className="muted">Chưa có hoạt động nào được ghi.</p>
-            ) : (
-              <DataTable tableKey="dms-case-history">
-                <table>
-                  <caption className="sr-only">Lịch sử hồ sơ</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Thời gian</th>
-                      <th scope="col">Người làm</th>
-                      <th scope="col">Việc đã làm</th>
-                      {historyHasNote ? <th scope="col">Ghi chú</th> : null}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {historyGroups.map((g) => (
-                      <tr key={g.first.id}>
-                        <td className="whitespace-nowrap">
-                          {fmt.format(new Date(g.first.at))}
-                          {g.count > 1 ? (
-                            <span className="block text-xs text-muted">
-                              đến {fmt.format(new Date(g.last.at))}
-                            </span>
-                          ) : null}
-                        </td>
-                        <td title={g.first.actor_label ?? undefined}>
-                          {shortActor(g.first.actor_label)}
-                        </td>
-                        <td>
-                          {actionLabel(g.first.action)}
-                          {g.count > 1 ? (
-                            <span className="ml-2 rounded-full bg-head px-2 py-0.5 text-[11px] font-semibold text-muted">
-                              × {g.count} lần
-                            </span>
-                          ) : null}
-                        </td>
-                        {historyHasNote ? <td>{activityNote(g.first) || '—'}</td> : null}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </DataTable>
-            )}
+            <CaseHistoryTable
+              rows={history.rows}
+              total={history.total}
+              page={historyPage}
+              creatorName={creatorName}
+              pageHref={(n) => `${base}?tab=lich-su${n > 1 ? `&hp=${n}` : ''}`}
+            />
           </section>
         </>
       ) : null}

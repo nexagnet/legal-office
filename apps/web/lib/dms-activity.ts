@@ -59,16 +59,25 @@ export type CaseHistoryRow = Pick<
   'id' | 'at' | 'actor_id' | 'actor_label' | 'action' | 'target_type' | 'target_id' | 'detail'
 >;
 
-/** Lịch sử của MỘT hồ sơ: ai xem được hồ sơ thì xem được. Lỗi thì trả rỗng, không chặn trang. */
+/** Số dòng mỗi trang của tab Lịch sử hồ sơ. */
+export const CASE_HISTORY_PAGE_SIZE = 50;
+
+/** Lịch sử của MỘT hồ sơ (kể cả bản trình của nó), một trang: ai xem được hồ sơ thì xem được. Lỗi thì trả rỗng, không chặn trang. */
 export async function loadCaseHistory(
   cookie: string | null,
   caseId: string,
-): Promise<readonly CaseHistoryRow[]> {
-  const body = await getJson<{ rows: CaseHistoryRow[] }>(
-    `/dms/cases/${encodeURIComponent(caseId)}/history`,
+  page = 1,
+): Promise<{ readonly rows: readonly CaseHistoryRow[]; readonly total: number }> {
+  const q = new URLSearchParams({
+    limit: String(CASE_HISTORY_PAGE_SIZE),
+    offset: String((Math.max(1, Math.floor(page)) - 1) * CASE_HISTORY_PAGE_SIZE),
+  });
+  const body = await getJson<{ rows: CaseHistoryRow[]; total?: number }>(
+    `/dms/cases/${encodeURIComponent(caseId)}/history?${q}`,
     cookie,
   );
-  return body === 'error' || body === 404 ? [] : body.rows;
+  if (body === 'error' || body === 404) return { rows: [], total: 0 };
+  return { rows: body.rows, total: body.total ?? body.rows.length };
 }
 
 /** Lịch sử hoạt động của văn phòng. Chỉ Admin có dữ liệu; người khác nhận danh sách rỗng từ máy chủ. */
