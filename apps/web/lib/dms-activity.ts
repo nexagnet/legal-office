@@ -1,7 +1,17 @@
 import { getJson } from './case-api';
+import { permissionLabel } from './permission-model';
 
 /** Nhóm lọc của Lịch sử hoạt động; khớp tham số `group` của `GET /dms/activity`. */
-export type ActivityGroup = 'case' | 'document' | 'file' | 'submission' | 'permission';
+export type ActivityGroup =
+  | 'case'
+  | 'document'
+  | 'file'
+  | 'submission'
+  | 'permission'
+  | 'export'
+  | 'edit'
+  | 'legacy'
+  | 'ethv';
 
 export const ACTIVITY_GROUPS: readonly (readonly [ActivityGroup, string])[] = [
   ['case', 'Hồ sơ'],
@@ -9,6 +19,10 @@ export const ACTIVITY_GROUPS: readonly (readonly [ActivityGroup, string])[] = [
   ['file', 'Tệp & scan'],
   ['submission', 'Trình / Duyệt'],
   ['permission', 'Phân quyền'],
+  ['export', 'Xuất dữ liệu'],
+  ['edit', 'Sửa đổi'],
+  ['legacy', 'Tài liệu cũ'],
+  ['ethv', 'eTHV'],
 ];
 
 export const isActivityGroup = (v: string | undefined): v is ActivityGroup =>
@@ -30,6 +44,8 @@ export interface ActivityRow {
   readonly domain: string | null;
   readonly submission_id: string | null;
   readonly submission_title: string | null;
+  /** Tên đối tượng không phải hồ sơ: tài khoản, nhóm quyền, chi nhánh, yêu cầu đổi quyền, đợt hoặc tệp tài liệu cũ. */
+  readonly target_label?: string | null;
 }
 
 export interface ActivityList {
@@ -109,8 +125,8 @@ const ACTION_LABEL: Readonly<Record<string, string>> = {
   'dms.submission.add_files': 'Thêm scan vào bản trình',
   'dms.submission.decide': 'Duyệt / từ chối bản trình',
   'dms.submission.download': 'Tải scan của bản trình',
-  'dms.permission.propose': 'Đề xuất đổi quyền (luồng cũ)',
-  'dms.permission.review': 'Duyệt đề xuất đổi quyền (luồng cũ)',
+  'dms.permission.propose': 'Đề xuất đổi quyền',
+  'dms.permission.review': 'Duyệt đề xuất đổi quyền',
   'dms.permission.apply': 'Áp dụng đổi quyền',
   'dms.permission.override': 'Đặt quyền riêng cho tài khoản',
   'dms.group.create': 'Tạo nhóm quyền',
@@ -140,6 +156,21 @@ const ACTION_LABEL: Readonly<Record<string, string>> = {
   'dms.amendment.propose': 'Gửi yêu cầu sửa đổi (luồng cũ)',
   'dms.amendment.review': 'Duyệt yêu cầu sửa đổi (luồng cũ)',
   'dms.amendment.apply': 'Áp dụng yêu cầu sửa đổi (luồng cũ)',
+  'dms.amendment.evidence': 'Đính kèm văn bản cho yêu cầu sửa đổi',
+  'dms.amendment.window': 'Đặt thời hạn của quyền sửa tạm thời',
+  'dms.admin.bootstrap': 'Tạo nhóm Admin đầu tiên của văn phòng',
+  'dms.legacy.batch_open': 'Mở đợt tải tài liệu cũ',
+  'dms.legacy.batch_close': 'Đóng đợt tải tài liệu cũ',
+  'dms.legacy.open': 'Mở xem tài liệu cũ',
+  'dms.ethv.ticket_issue': 'Cấp phiếu khai báo eTHV',
+  'dms.ethv.begin': 'Bắt đầu khai báo eTHV',
+  'dms.ethv.complete': 'Hoàn tất khai báo eTHV',
+  'dms.ethv.reopen': 'Mở lại khai báo eTHV',
+  'dms.ethv.batch_create': 'Tạo lô khai báo eTHV',
+  'dms.ethv.batch_control': 'Điều khiển lô khai báo eTHV',
+  'dms.ethv.batch_switch': 'Bật/tắt khai báo eTHV theo lô',
+  'ad.branch_access.grant': 'Cấp quyền theo chi nhánh cho tài khoản',
+  'ad.branch_access.revoke': 'Thu hồi quyền theo chi nhánh của tài khoản',
 };
 
 export const actionLabel = (action: string): string => ACTION_LABEL[action] ?? action;
@@ -191,6 +222,39 @@ function settingsNote(changes: unknown): string {
   return Object.entries(changes as Record<string, { from?: unknown; to?: unknown }>)
     .map(([k, v]) => `${SETTING_LABEL[k] ?? k}: ${fromTo(v?.from, v?.to)}`)
     .join('; ');
+}
+
+const REQUEST_KIND: Readonly<Record<string, string>> = {
+  GRANT: 'Cấp quyền cho nhóm',
+  REVOKE: 'Thu quyền của nhóm',
+  ADD_MEMBER: 'Thêm thành viên vào nhóm',
+  REMOVE_MEMBER: 'Bỏ thành viên khỏi nhóm',
+};
+const STATUS_GROUP: Readonly<Record<string, string>> = {
+  ACTIVE: 'Dùng lại',
+  RETIRED: 'Ngừng dùng',
+};
+const BATCH_ACTION: Readonly<Record<string, string>> = {
+  PAUSE: 'Tạm dừng',
+  RESUME: 'Tiếp tục',
+  STOP: 'Dừng hẳn',
+  REVIEW: 'Chuyển sang rà soát',
+};
+
+function overrideNote(d: Record<string, unknown>): string {
+  const list = (v: unknown) =>
+    Array.isArray(v)
+      ? v.filter((x): x is string => typeof x === 'string').map(permissionLabel)
+      : [];
+  const added = list(d.added);
+  const ended = list(d.ended);
+  return [
+    added.length ? `Thêm: ${added.join(', ')}` : '',
+    ended.length ? `Bỏ: ${ended.join(', ')}` : '',
+    typeof d.reason === 'string' && d.reason ? `Lý do: ${d.reason}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /** "S-02 · 42 dòng · lọc: năm 2026, từ khóa". Chỉ ghi tên bộ lọc đã dùng; nhật ký không lưu từ khóa. */
@@ -274,6 +338,83 @@ export function activityNote(row: Pick<ActivityRow, 'action' | 'detail'>): strin
       return [str('day'), str('label')].filter(Boolean).join(' · ');
     case 'dms.legacy.register':
       return str('file_name') ? `${str('file_name')}${sizeNote(d.size)}` : '';
+    case 'dms.permission.override':
+      return overrideNote(d);
+    case 'dms.permission.propose':
+    case 'dms.permission.apply':
+      return [
+        REQUEST_KIND[str('kind')],
+        str('permission') ? permissionLabel(str('permission')) : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    case 'dms.permission.review':
+      return [
+        d.approved === true ? 'Đã duyệt' : d.approved === false ? 'Từ chối' : '',
+        REQUEST_KIND[str('kind')],
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    case 'ad.member.suspend':
+    case 'ad.member.reactivate':
+    case 'ad.member.offboard':
+    case 'ad.member.restore':
+    case 'ad.branch_access.grant':
+    case 'ad.branch_access.revoke':
+      return str('reason') ? `Lý do: ${str('reason')}` : '';
+    case 'dms.group.set_status':
+      return [
+        STATUS_GROUP[str('status')] ?? str('status'),
+        str('reason') ? `Lý do: ${str('reason')}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    case 'dms.group.create':
+    case 'dms.group.delete':
+      return str('name');
+    case 'dms.ethv.ticket_issue':
+    case 'dms.ethv.begin':
+      return [
+        str('ticket') ? `Phiếu ${str('ticket').slice(0, 8)}` : '',
+        d.overdue === true ? 'quá hạn' : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    case 'dms.ethv.complete':
+      return [str('ethv_code') ? `Mã eTHV ${str('ethv_code')}` : '', str('event')]
+        .filter(Boolean)
+        .join(' · ');
+    case 'dms.ethv.reopen':
+      return str('reason') ? `Lý do: ${str('reason')}` : '';
+    case 'dms.ethv.batch_create':
+      return typeof d.count === 'number' ? `${d.count} hồ sơ` : '';
+    case 'dms.ethv.batch_control':
+      return [
+        BATCH_ACTION[str('action')] ?? str('action'),
+        typeof d.items === 'number' ? `${d.items} mục` : '',
+        str('reason'),
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    case 'dms.ethv.batch_switch':
+      return [d.enabled === true ? 'Bật' : d.enabled === false ? 'Tắt' : '', str('reason')]
+        .filter(Boolean)
+        .join(' · ');
+    case 'dms.legacy.batch_open':
+      return d.ocr === true ? 'Có đọc chữ (OCR)' : d.ocr === false ? 'Không đọc chữ (OCR)' : '';
+    case 'dms.legacy.batch_close':
+      return typeof d.files === 'number' ? `${d.files} tệp` : '';
+    case 'dms.amendment.window':
+      return typeof d.hours === 'number' ? `${d.hours} giờ` : '';
+    case 'ad.login_link.set':
+      return d.enabled === true ? 'Bật' : d.enabled === false ? 'Tắt' : '';
+    case 'ad.thv_card.save':
+      return [
+        str('decision_no') ? `Quyết định ${str('decision_no')}` : '',
+        d.new_scan === true ? 'kèm bản scan mới' : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
     case 'dms.case.admin_edit':
     case 'dms.document.admin_edit':
       return d.via_edit_grant === true ? 'Sửa bằng quyền sửa tạm thời' : '';
