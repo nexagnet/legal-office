@@ -1143,3 +1143,53 @@
     white-space: normal;
   }
 }
+
+/* ===== Tab chuyển mục trong Quản trị: một kiểu chung cho Lịch sử hoạt động, Nhóm quyền, Nhật ký truy cập ... =====
+   Chưa chọn: nền trắng, viền xanh xám đậm, chữ mực 14.5px, đủ tương phản trên nền xám xanh của trang.
+   Đang chọn: nền xanh navy đặc, chữ trắng, có bóng nhẹ, nổi hẳn lên. Rê chuột: nền xanh nhạt, viền xanh. */
+.admin-main .tabs-soft,
+.admin-main .chip-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  overflow: visible;
+}
+.admin-main .tabs-soft-row {
+  margin: 0 0 16px;
+}
+.admin-main .tabs-soft a,
+.admin-main .chip-tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 18px;
+  font: 600 14.5px/1 var(--font);
+  color: var(--fg-ink);
+  white-space: nowrap;
+  text-decoration: none;
+  background: #fff;
+  border: 1.5px solid #9fb0c8;
+  border-radius: 999px;
+}
+.admin-main .tabs-soft a:hover,
+.admin-main .chip-tabs a:hover {
+  color: var(--fg-accent);
+  background: var(--fg-soft);
+  border-color: var(--fg-accent);
+}
+.admin-main .tabs-soft a[aria-current='page'],
+.admin-main .chip-tabs a[aria-current='true'],
+.admin-main .chip-tabs a[aria-current='page'] {
+  color: #fff;
+  background: var(--fg-navy);
+  border-color: var(--fg-navy);
+  box-shadow: 0 2px 8px rgba(15, 45, 85, 0.35);
+}
+.admin-main .tabs-soft a:focus-visible,
+.admin-main .chip-tabs a:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}

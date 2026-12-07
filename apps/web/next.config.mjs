@@ -23,6 +23,10 @@ const nextConfig = {
       },
     ];
   },
+  // Lịch sử hoạt động nằm trong Quản trị (cùng khung và thanh điều hướng Quản trị); đường dẫn cũ chuyển sang đó, giữ nguyên ?group=...&q=...
+  async redirects() {
+    return [{ source: '/dms/lich-su', destination: '/quan-tri/lich-su', permanent: false }];
+  },
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${apiUrl}/:path*` }];
   },

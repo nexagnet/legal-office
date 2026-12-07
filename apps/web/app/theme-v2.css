@@ -3975,3 +3975,67 @@ td mark {
     animation-duration: 3s;
   }
 }
+
+/* Lịch sử hoạt động: 4 cột, chữ xuống dòng trong ô, không cuộn ngang. Cột "Hoạt động" gồm tên việc và chi tiết ngay bên dưới,
+   nên không có dòng nào chỉ còn dấu gạch. Cột cuối không còn dính mép phải (trước đây ô chi tiết dài che mất các cột còn lại). */
+.dt-scroll.activity-table {
+  max-height: none;
+}
+.dt-scroll.activity-table table {
+  min-width: 720px;
+  width: 100%;
+  table-layout: auto;
+}
+.dt-scroll.activity-table thead th,
+.dt-scroll.activity-table tr > :first-child,
+.dt-scroll.activity-table tr > :last-child {
+  position: static;
+  box-shadow: none;
+}
+.dt-scroll.activity-table tbody td,
+.dt-scroll.activity-table tbody th {
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  text-align: left;
+}
+.dt-scroll.activity-table .act-time {
+  white-space: nowrap;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.dt-scroll.activity-table .act-what {
+  min-width: 260px;
+  max-width: 560px;
+  font-weight: 400;
+}
+.dt-scroll.activity-table .act-title {
+  display: block;
+  font-weight: 600;
+  color: var(--ink);
+}
+.dt-scroll.activity-table .act-line,
+.dt-scroll.activity-table .act-more {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.dt-scroll.activity-table .act-more summary {
+  cursor: pointer;
+}
+.dt-scroll.activity-table .act-more-link {
+  color: var(--accent);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dt-scroll.activity-table .act-more ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.dt-scroll.activity-table .act-more li {
+  margin: 1px 0;
+}

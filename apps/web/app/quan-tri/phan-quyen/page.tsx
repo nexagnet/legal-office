@@ -1,3 +1,4 @@
+import { ActivityView } from '../../../components/ActivityView';
 import { AdminBanner } from '../../../components/admin-banner';
 import { GroupsTab } from '../../../components/permissions/GroupsTab';
 import { LegacyRequests } from '../../../components/permissions/LegacyRequests';
@@ -19,10 +20,15 @@ interface Params {
   q?: string;
   page?: string;
   dd?: string;
+  p?: string;
 }
 
 /** Đầu trang riêng của từng tab (Figma P3, Q6, P10); tab đầu dùng đầu trang chung của mục Phân quyền. */
 const TAB_BANNER: Partial<Record<string, { title: string; sub: string }>> = {
+  'nhat-ky': {
+    title: 'Phân quyền',
+    sub: 'Ai đã đổi quyền, nhóm quyền, thành viên nhóm và tài khoản, lúc nào. Chỉ đọc, không sửa được.',
+  },
   nhom: {
     title: 'Phân quyền',
     sub: 'Nhóm mẫu của hệ thống được bảo vệ. Muốn nhóm riêng: sao chép nhóm mẫu hoặc bắt đầu từ nhóm trống, chọn quyền và phạm vi.',
@@ -55,6 +61,22 @@ export default async function PermissionPage({
         title="Không đủ quyền"
         description="Mục Phân quyền cần quyền quản trị phân quyền. Liên hệ Admin của văn phòng nếu bạn cần quyền này."
       />
+    );
+  }
+  // Nhật ký phân quyền mở ngay trong mục Phân quyền (giữ khung và thanh Quản trị); không cần tải danh sách người dùng, nhóm.
+  const early = await searchParams;
+  if (activePermissionTab(early.tab) === 'nhat-ky') {
+    return (
+      <>
+        <AdminBanner title={TAB_BANNER['nhat-ky']!.title} sub={TAB_BANNER['nhat-ky']!.sub} />
+        <PermissionTabs active="nhat-ky" />
+        <ActivityView
+          sp={{ q: early.q, p: early.p }}
+          basePath="/quan-tri/phan-quyen"
+          extraParams={{ tab: 'nhat-ky' }}
+          lockGroup="permission"
+        />
+      </>
     );
   }
   if (ctx.members === 'error' || ctx.groups === 'error' || ctx.requests === 'error') {

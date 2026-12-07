@@ -20,6 +20,8 @@ vi.mock('../lib/server', () => ({
 }));
 
 import ActivityPage from './dms/lich-su/page';
+import { ActivityView } from '../components/ActivityView';
+import { PermissionTabs, activePermissionTab } from '../components/permissions/PermissionTabs';
 import { actionLabel, activityNote } from '../lib/dms-activity';
 
 afterEach(() => {
@@ -429,6 +431,95 @@ describe('nhóm lọc, nhãn và liên kết đối tượng', () => {
     expect(href('Lô eTHV')).toBe('/quan-tri/ethv-lo/e9');
     // Dòng cũ không có tên (tài khoản đã xóa) vẫn có liên kết, chỉ không có tên.
     expect(href('Tài khoản')).toBe('/quan-tri/phan-quyen/nguoi-dung/u8');
+  });
+});
+
+describe('giao diện Lịch sử hoạt động gọn và dễ đọc', () => {
+  const override = (id: number, added: string[]) =>
+    row({
+      id,
+      action: 'dms.permission.override',
+      target_type: 'user',
+      target_id: 'u7',
+      target_label: 'Cao Anh Thúy',
+      case_id: null,
+      domain: null,
+      detail: { added, ended: [], reason: 'Điều chỉnh' },
+    });
+
+  it('4 cột; quyền hiện tên tiếng Việt; danh sách dài gập lại kèm "xem thêm"', async () => {
+    stubApi(
+      ['dms.permission.approve'],
+      [
+        override(1, [
+          'GRANT:vibang.read.all',
+          'GRANT:vibang.draft.own',
+          'GRANT:tongdat.read.all',
+          'GRANT:xacminh.read.all',
+          'REVOKE:dms.audit.export',
+        ]),
+      ],
+    );
+    await page({ group: 'permission' });
+    const heads = screen.getAllByRole('columnheader').map((h) => h.textContent);
+    expect(heads).toEqual(['Thời gian', 'Người làm', 'Hoạt động', 'Đối tượng']);
+    // Không còn mã thô như "GRANT:vibang.read.all"; tên quyền là tiếng Việt.
+    expect(document.body.textContent).not.toMatch(/GRANT:|REVOKE:|vibang\.read/);
+    expect(screen.getByText(/xem thêm 1/)).toBeTruthy();
+    expect(document.querySelectorAll('details.act-more li').length).toBe(4);
+    expect(screen.getByText(/Thu bớt quyền \(1\)/)).toBeTruthy();
+    expect(screen.getByText('Lý do: Điều chỉnh')).toBeTruthy();
+  });
+
+  it('dòng không có chi tiết vẫn đủ nội dung, không có ô chỉ có dấu gạch', async () => {
+    stubApi(
+      ['dms.permission.approve'],
+      [
+        row({
+          id: 2,
+          action: 'auth.set_cccd',
+          target_type: 'user',
+          target_id: 'u8',
+          case_id: null,
+        }),
+      ],
+    );
+    await page();
+    const cells = Array.from(document.querySelectorAll('tbody td, tbody th')).map((c) =>
+      (c.textContent ?? '').trim(),
+    );
+    expect(cells.length).toBe(4);
+    expect(cells).not.toContain('—');
+    expect(cells.every((c) => c.length > 0)).toBe(true);
+  });
+
+  it('nhúng trong Phân quyền: không có hàng tab nhóm, giữ tab=nhat-ky khi tìm và phân trang', async () => {
+    const urls = stubApi(['dms.permission.approve'], [row({ id: 3 })]);
+    const ui = await ActivityView({
+      sp: { q: 'abc' },
+      basePath: '/quan-tri/phan-quyen',
+      extraParams: { tab: 'nhat-ky' },
+      lockGroup: 'permission',
+    });
+    render(ui);
+    expect(urls.find((u) => u.includes('/dms/activity'))).toContain('group=permission');
+    expect(screen.queryByRole('navigation', { name: 'Nhóm hoạt động' })).toBeNull();
+    const form = document.querySelector('form[role="search"]')!;
+    expect(form.getAttribute('action')).toBe('/quan-tri/phan-quyen');
+    expect(form.querySelector('input[name="tab"]')?.getAttribute('value')).toBe('nhat-ky');
+    expect(form.querySelector('input[name="group"]')).toBeNull();
+  });
+
+  it('tab "Nhật ký phân quyền" nằm trong trang Phân quyền, không nhảy sang trang khác', () => {
+    expect(activePermissionTab('nhat-ky')).toBe('nhat-ky');
+    expect(activePermissionTab('la')).toBe('nguoi-dung');
+    render(<PermissionTabs active="nhat-ky" />);
+    const link = screen.getByRole('link', { name: 'Nhật ký phân quyền' });
+    expect(link.getAttribute('href')).toBe('/quan-tri/phan-quyen?tab=nhat-ky');
+    expect(link.getAttribute('aria-current')).toBe('true');
+    expect(
+      screen.getByRole('link', { name: 'Nhóm quyền' }).getAttribute('aria-current'),
+    ).toBeNull();
   });
 });
 
