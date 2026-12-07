@@ -250,20 +250,47 @@ const BATCH_ACTION: Readonly<Record<string, string>> = {
   REVIEW: 'Chuyển sang rà soát',
 };
 
-function overrideNote(d: Record<string, unknown>): string {
-  const list = (v: unknown) =>
-    Array.isArray(v)
-      ? v.filter((x): x is string => typeof x === 'string').map(permissionLabel)
-      : [];
-  const added = list(d.added);
-  const ended = list(d.ended);
-  return [
-    added.length ? `Thêm: ${added.join(', ')}` : '',
-    ended.length ? `Bỏ: ${ended.join(', ')}` : '',
-    typeof d.reason === 'string' && d.reason ? `Lý do: ${d.reason}` : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
+/** Một dòng chi tiết; `items` là danh sách dài (quyền...) để giao diện rút gọn kèm nút "xem thêm". */
+export interface NoteLine {
+  readonly text: string;
+  readonly items?: readonly string[];
+}
+
+/** "GRANT:vibang.read.all" -> { effect: 'GRANT', label: tên tiếng Việt của quyền }; không có tiền tố thì coi là cấp. */
+function effectOf(v: unknown): { effect: 'GRANT' | 'REVOKE'; label: string } | null {
+  if (typeof v !== 'string' || !v) return null;
+  const m = /^(GRANT|REVOKE):(.+)$/.exec(v);
+  return m
+    ? { effect: m[1] as 'GRANT' | 'REVOKE', label: permissionLabel(m[2]!) }
+    : { effect: 'GRANT', label: permissionLabel(v) };
+}
+
+function overrideLines(d: Record<string, unknown>): NoteLine[] {
+  const pick = (v: unknown, effect: 'GRANT' | 'REVOKE') =>
+    (Array.isArray(v) ? v : []).flatMap((x) => {
+      const e = effectOf(x);
+      return e && e.effect === effect ? [e.label] : [];
+    });
+  const lines: NoteLine[] = [];
+  const add = (label: string, items: readonly string[]) => {
+    if (items.length > 0) lines.push({ text: `${label} (${items.length})`, items });
+  };
+  add('Cấp thêm quyền riêng', pick(d.added, 'GRANT'));
+  add('Thu bớt quyền', pick(d.added, 'REVOKE'));
+  add('Bỏ quyền đã cấp riêng', pick(d.ended, 'GRANT'));
+  add('Bỏ quyền đã thu riêng', pick(d.ended, 'REVOKE'));
+  if (typeof d.reason === 'string' && d.reason) lines.push({ text: `Lý do: ${d.reason}` });
+  return lines;
+}
+
+const flatten = (lines: readonly NoteLine[]): string =>
+  lines.map((l) => (l.items ? `${l.text}: ${l.items.join(', ')}` : l.text)).join(' · ');
+
+/** Chi tiết của một dòng dưới dạng các dòng ngắn (danh sách dài tách ra thành `items`). Rỗng nếu không có gì để nói. */
+export function activityDetail(row: Pick<ActivityRow, 'action' | 'detail'>): NoteLine[] {
+  if (row.action === 'dms.permission.override') return overrideLines(row.detail);
+  const note = activityNote(row);
+  return note ? [{ text: note }] : [];
 }
 
 /** "S-02 · 42 dòng · lọc: năm 2026, từ khóa". Chỉ ghi tên bộ lọc đã dùng; nhật ký không lưu từ khóa. */
@@ -348,7 +375,7 @@ export function activityNote(row: Pick<ActivityRow, 'action' | 'detail'>): strin
     case 'dms.legacy.register':
       return str('file_name') ? `${str('file_name')}${sizeNote(d.size)}` : '';
     case 'dms.permission.override':
-      return overrideNote(d);
+      return flatten(overrideLines(d));
     case 'dms.permission.propose':
     case 'dms.permission.apply':
       return [

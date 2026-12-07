@@ -21,7 +21,7 @@ export function FilterChips({
   return (
     <ul
       aria-label={label}
-      className="m-0 flex max-w-full list-none flex-nowrap gap-2.5 overflow-x-auto p-0 pb-0.5 [scrollbar-width:thin]"
+      className="chip-tabs m-0 flex max-w-full list-none flex-nowrap gap-2.5 overflow-x-auto p-0 pb-0.5 [scrollbar-width:thin]"
     >
       {chips.map((c) => {
         const on = c.key === active;

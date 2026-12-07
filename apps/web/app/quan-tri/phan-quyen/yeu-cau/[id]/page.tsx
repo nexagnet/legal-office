@@ -77,7 +77,7 @@ export default async function RequestPage({
         crumb={[
           ['Quản trị', '/quan-tri'],
           ['Phân quyền', '/quan-tri/phan-quyen'],
-          ['Lịch sử phân quyền', '/dms/lich-su?group=permission'],
+          ['Nhật ký phân quyền', '/quan-tri/phan-quyen?tab=nhat-ky'],
           [requestCode(r.id)],
         ]}
       />
