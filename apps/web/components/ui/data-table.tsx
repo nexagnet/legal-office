@@ -3,6 +3,17 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Columns3, Rows3 } from 'lucide-react';
 import { cn } from '../../lib/cn';
+import {
+  cellColumnLabel,
+  cellRowLabel,
+  cellText,
+  isCellCut,
+  isInteractiveTarget,
+} from '../../lib/cell-text';
+import { CopyValueButton } from '../CopyValueButton';
+import { Button } from './button';
+import { Sheet, SheetBody, SheetFooter } from './sheet';
+import * as Dialog from '@radix-ui/react-dialog';
 
 /** Chỉ hiện thanh công cụ khi bảng đủ rộng để người dùng cần ẩn bớt cột. */
 const TOOLBAR_MIN_COLUMNS = 5;
@@ -177,16 +188,39 @@ export function DataTable({
     update({ ...prefs, hidden });
   };
 
-  // Rê chuột vào ô bị cắt thì hiện đủ nội dung qua thuộc tính title.
+  // Ô bị cắt chữ: rê chuột thì đổi con trỏ + gợi ý, bấm vào thì mở ngăn bên phải xem đầy đủ (mọi bảng dùng DataTable).
+  const [viewing, setViewing] = useState<{
+    readonly label: string;
+    readonly row: string;
+    readonly text: string;
+  } | null>(null);
+
+  const bodyCell = (target: EventTarget | null): HTMLTableCellElement | null => {
+    const cell = target instanceof Element ? target.closest('td, th') : null;
+    return cell instanceof HTMLTableCellElement &&
+      cell.parentElement?.parentElement?.tagName === 'TBODY'
+      ? cell
+      : null;
+  };
+
   const onMouseOver = (e: React.MouseEvent<HTMLDivElement>) => {
-    const cell = (e.target as HTMLElement).closest('td, th');
-    if (!cell || cell.hasAttribute('title')) return;
-    const clamped = Array.from(cell.querySelectorAll<HTMLElement>('.dms-clamp')).some(
-      (el) => el.scrollHeight > el.clientHeight + 1,
-    );
-    if (clamped || cell.scrollWidth > cell.clientWidth + 1) {
-      cell.setAttribute('title', (cell.textContent ?? '').trim());
+    const cell = bodyCell(e.target);
+    if (!cell || cell.hasAttribute('data-more')) return;
+    if (isCellCut(cell)) {
+      cell.setAttribute('data-more', 'true');
+      if (!cell.hasAttribute('title')) cell.setAttribute('title', 'Bấm để xem đầy đủ nội dung');
     }
+  };
+
+  const onClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const cell = bodyCell(e.target);
+    if (!cell || isInteractiveTarget(e.target, cell)) return;
+    // Đang bôi đen chữ để chép thì không mở khung.
+    if (window.getSelection()?.toString()) return;
+    if (!isCellCut(cell)) return;
+    const text = cellText(cell);
+    if (!text) return;
+    setViewing({ label: cellColumnLabel(cell) || 'Nội dung ô', row: cellRowLabel(cell), text });
   };
 
   const css = useMemo(
@@ -293,10 +327,31 @@ export function DataTable({
           ref={wrapRef}
           className={cn('table-wrap dt-scroll', className)}
           onMouseOver={onMouseOver}
+          onClick={onClick}
         >
           {children}
         </div>
       </div>
+      {viewing ? (
+        <Sheet
+          open
+          onOpenChange={(o) => {
+            if (!o) setViewing(null);
+          }}
+          title={viewing.label}
+          description={viewing.row || undefined}
+        >
+          <SheetBody>
+            <div className="dt-cell-full">{viewing.text}</div>
+          </SheetBody>
+          <SheetFooter>
+            <CopyValueButton value={viewing.text} label={viewing.label} />
+            <Dialog.Close asChild>
+              <Button variant="secondary">Đóng</Button>
+            </Dialog.Close>
+          </SheetFooter>
+        </Sheet>
+      ) : null}
     </div>
   );
 }
