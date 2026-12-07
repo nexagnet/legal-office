@@ -68,11 +68,7 @@ const shortDate = new Intl.DateTimeFormat('vi-VN', {
 });
 
 const Clamp = ({ children, muted = false }: { children: string; muted?: boolean }) =>
-  children ? (
-    <span className={muted ? 'dms-clamp dms-sub' : 'dms-clamp'} title={children}>
-      {children}
-    </span>
-  ) : null;
+  children ? <span className={muted ? 'dms-clamp dms-sub' : 'dms-clamp'}>{children}</span> : null;
 
 function ScanCell({ row }: { readonly row: DmsSearchCase }) {
   const scan = scanState(row);

@@ -1994,6 +1994,17 @@ fieldset.person-choice .person-choice-name {
   max-width: none;
   overflow: visible;
 }
+/* Ô bị cắt chữ: bấm để xem đầy đủ trong ngăn bên phải */
+.dt-scroll tbody [data-more='true'] {
+  cursor: zoom-in;
+}
+.dt-cell-full {
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 /* Đầu bảng dính khi cuộn dọc */
 .dt-scroll thead th {
   position: sticky;
