@@ -32,6 +32,16 @@ export function highlightParts(text: string, query: string): HighlightPart[] {
   if (!src || terms.length === 0) return src ? [{ text: src, hit: false }] : [];
   const folded = fold(src);
   const marked = new Array<boolean>(src.length).fill(false);
+  // Nhiều từ: nếu đoạn có ĐÚNG CỤM (các từ liền nhau theo thứ tự) thì chỉ tô cụm đó, không tô chữ lẻ ở chỗ khác.
+  const phrase = phraseRegex(query);
+  if (phrase) {
+    let any = false;
+    for (const m of folded.matchAll(phrase)) {
+      any = true;
+      for (let k = m.index; k < m.index + m[0].length; k++) marked[k] = true;
+    }
+    if (any) return toParts(src, marked);
+  }
   for (const t of terms) {
     for (let i = folded.indexOf(t); i >= 0; i = folded.indexOf(t, i + t.length)) {
       for (let k = i; k < i + t.length; k++) marked[k] = true;
@@ -45,6 +55,17 @@ export function highlightParts(text: string, query: string): HighlightPart[] {
       if (j < src.length && marked[j]) for (let k = i; k < j; k++) marked[k] = true;
     }
   }
+  return toParts(src, marked);
+}
+
+/** Regex cho đúng cụm từ khóa trên chuỗi đã bỏ dấu (từ liền nhau theo thứ tự); null nếu chỉ có một từ. */
+function phraseRegex(query: string): RegExp | null {
+  const words = fold(query.normalize('NFC')).match(/[a-z0-9]+/g) ?? [];
+  if (words.length < 2) return null;
+  return new RegExp(`(?<![a-z0-9])${words.join('[^a-z0-9]+')}`, 'g');
+}
+
+function toParts(src: string, marked: readonly boolean[]): HighlightPart[] {
   const parts: HighlightPart[] = [];
   let start = 0;
   for (let i = 1; i <= src.length; i++) {

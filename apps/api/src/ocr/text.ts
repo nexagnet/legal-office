@@ -26,16 +26,31 @@ export function toTsQuery(query: string): string {
   return terms.map((t, i) => (i === terms.length - 1 ? `${t}:*` : t)).join(' & ');
 }
 
-/** Đoạn trích quanh lần xuất hiện đầu tiên của một từ khoá, lấy từ văn bản GỐC (có dấu). */
+/**
+ * Vị trí (trong chuỗi đã bỏ dấu) lần xuất hiện đầu tiên của ĐÚNG CỤM từ khoá: các từ đứng liền nhau theo thứ tự, cách nhau
+ * bằng dấu câu/khoảng trắng, từ cuối khớp tiền tố. -1 nếu không có hoặc chỉ có một từ khoá.
+ */
+function phraseAt(folded: string, terms: readonly string[]): { at: number; len: number } | null {
+  if (terms.length < 2) return null;
+  const body = terms.map((t) => t.replace(/[^a-z0-9]/g, '')).join('[^a-z0-9]+');
+  const m = new RegExp(`(?<![a-z0-9])${body}`).exec(folded);
+  return m ? { at: m.index, len: m[0].length } : null;
+}
+
+/** Đoạn trích quanh lần xuất hiện đúng cụm từ khoá (nếu có), không thì quanh từ khoá xuất hiện sớm nhất, lấy từ văn bản GỐC (có dấu). */
 export function snippetAround(text: string, terms: readonly string[], radius = 70): string {
   const folded = toSearchText(text);
-  let at = -1;
-  for (const t of terms) {
-    const i = folded.indexOf(t);
-    if (i >= 0 && (at < 0 || i < at)) at = i;
+  const phrase = phraseAt(folded, terms);
+  let at = phrase?.at ?? -1;
+  if (!phrase) {
+    for (const t of terms) {
+      const i = folded.indexOf(t);
+      if (i >= 0 && (at < 0 || i < at)) at = i;
+    }
   }
   const from = Math.max(0, (at < 0 ? 0 : at) - radius);
-  const to = Math.min(text.length, (at < 0 ? 0 : at) + radius);
+  // Có cụm thì đoạn trích phải chứa trọn cụm rồi mới tính thêm bán kính phía sau.
+  const to = Math.min(text.length, (at < 0 ? 0 : at) + (phrase?.len ?? 0) + radius);
   const body = text.slice(from, to).replace(/\s+/g, ' ').trim();
   return `${from > 0 ? '…' : ''}${body}${to < text.length ? '…' : ''}`;
 }

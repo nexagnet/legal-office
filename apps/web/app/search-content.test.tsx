@@ -36,6 +36,38 @@ describe('tô sáng từ khóa', () => {
     expect(hits('Đường Lê Lợi', 'duong')).toEqual(['Đường']);
   });
 
+  it('nhiều từ: có đúng cụm thì chỉ tô cụm, không tô chữ lẻ chỗ khác', () => {
+    expect(hits('Nghĩa vụ. Thừa hành viên: Nguyễn Đức Nghĩa, hết', 'nguyễn đức nghĩa')).toEqual([
+      'Nguyễn Đức Nghĩa',
+    ]);
+  });
+  it('nhiều từ nhưng không có đúng cụm thì tô từng chữ khớp như cũ', () => {
+    expect(hits('Đức ở đây. Nghĩa ở kia', 'nguyễn đức nghĩa')).toEqual(['Đức', 'Nghĩa']);
+  });
+
+  it('cụm có dấu câu hoặc xuống dòng xen giữa vẫn tô đủ cụm', () => {
+    expect(hits('ông Nguyễn,  Đức - Nghĩa ở', 'nguyễn đức nghĩa')).toEqual([
+      'Nguyễn,  Đức - Nghĩa',
+    ]);
+  });
+  it('cụm lặp thì tô từng lần, không tô chữ lẻ giữa hai lần', () => {
+    expect(hits('Đức Nghĩa, rồi Nghĩa vụ, rồi Đức Nghĩa', 'đức nghĩa')).toEqual([
+      'Đức Nghĩa',
+      'Đức Nghĩa',
+    ]);
+  });
+  it('từ trước phải khớp trọn từ: "ao đức" chỉ tô chỗ có "ao Đức", không tô "Bảo Đức"', () => {
+    expect(hits('Bảo Đức, ao Đức', 'ao đức')).toEqual(['ao Đức']);
+  });
+  it('gõ không dấu, viết hoa vẫn tô đúng cụm có dấu', () => {
+    expect(hits('Thừa hành viên: Nguyễn Đức Nghĩa.', 'NGUYEN DUC NGHIA')).toEqual([
+      'Nguyễn Đức Nghĩa',
+    ]);
+  });
+  it('một từ khoá vẫn tô mọi lần xuất hiện như cũ', () => {
+    expect(hits('Đức và đức và ĐỨC', 'đức')).toEqual(['Đức', 'đức', 'ĐỨC']);
+  });
+
   it('tô mọi lần xuất hiện và ghép đúng văn bản gốc', () => {
     const parts = highlightParts('nhà A, nhà B', 'nha');
     expect(parts.map((p) => p.text).join('')).toBe('nhà A, nhà B');

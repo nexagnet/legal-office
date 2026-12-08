@@ -42,7 +42,73 @@ const groups: DocGroup[] = [
     files: [file('f2', 'bien-ban.pdf', 1), file('f3', 'bien-ban.pdf', 2)],
   },
 ];
+/** Chặn mọi gọi mạng của trình xem (tệp + khung chữ) để test không chạm máy chủ. */
+function stubViewer() {
+  const urls: string[] = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const url = String(input);
+    urls.push(url);
+    if (url.includes('/highlights'))
+      return { ok: true, json: async () => ({ indexed: true, pages: [] }) } as Response;
+    return {
+      ok: true,
+      headers: new Headers({ 'content-type': 'image/png' }),
+      blob: async () => new Blob(['x'], { type: 'image/png' }),
+    } as Response;
+  });
+  return urls;
+}
+function beforeEachStub() {
+  // jsdom không có URL.createObjectURL
+  URL.createObjectURL = vi.fn(() => 'blob:x');
+  URL.revokeObjectURL = vi.fn();
+}
 const base = { caseId: 'c1', base: '/dms/vi-bang/c1', canUpload: true };
+
+describe('Tab Tài liệu: xem trước có tô sáng khi mở từ ô tìm kiếm', () => {
+  beforeEachStub();
+  it('có từ khoá thì dùng trình xem tô sáng, không dùng khung PDF thường', async () => {
+    const urls = stubViewer();
+    render(
+      <DmsDocumentsTab
+        {...base}
+        groups={groups}
+        canDeleteScan={false}
+        previewId="f1"
+        highlightQuery="nguyễn đức"
+      />,
+    );
+    expect(screen.queryByTitle('Xem trước main.pdf')).toBeNull();
+    await waitFor(() =>
+      expect(urls.some((u) => u.includes('/api/dms/files/f1/highlights'))).toBe(true),
+    );
+    const hl = urls.find((u) => u.includes('/highlights'))!;
+    expect(decodeURIComponent(hl)).toContain('q=nguyễn+đức');
+  });
+  it('chọn tệp khác trong danh sách vẫn giữ từ khoá trên đường dẫn', () => {
+    stubViewer();
+    render(
+      <DmsDocumentsTab
+        {...base}
+        groups={groups}
+        canDeleteScan={false}
+        previewId="f1"
+        highlightQuery="nguyễn đức"
+      />,
+    );
+    const link = screen.getAllByRole('link', { name: 'bien-ban.pdf' })[0]!;
+    expect(link.getAttribute('href')).toBe(
+      '/dms/vi-bang/c1?tab=tai-lieu&file=f2&q=nguy%E1%BB%85n%20%C4%91%E1%BB%A9c',
+    );
+  });
+  it('không có từ khoá thì giữ khung PDF thường và đường dẫn cũ', () => {
+    render(<DmsDocumentsTab {...base} groups={groups} canDeleteScan={false} previewId="f1" />);
+    expect(screen.getByTitle('Xem trước main.pdf')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'main.pdf' }).getAttribute('href')).toBe(
+      '/dms/vi-bang/c1?tab=tai-lieu&file=f1',
+    );
+  });
+});
 
 describe('Tab Tài liệu (thiết kế mới)', () => {
   it('nhãn nhóm không lặp chữ', () => {
