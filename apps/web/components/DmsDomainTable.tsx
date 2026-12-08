@@ -272,7 +272,7 @@ export function DmsDomainTable({
                             className="dms-btn"
                             tabIndex={-1}
                           >
-                            Upload scan
+                            Tải scan lên
                           </Link>
                         )}
                       </span>
@@ -384,7 +384,7 @@ export function DmsDomainTable({
                       </>
                     ) : (
                       <Link href={`${basePath}/${r.id}?tab=scan`} className="dms-btn">
-                        {layout.some((c) => c.special === 'scanlite') ? 'Upload' : 'Upload scan'}
+                        {layout.some((c) => c.special === 'scanlite') ? 'Tải lên' : 'Tải scan lên'}
                       </Link>
                     )}
                   </span>

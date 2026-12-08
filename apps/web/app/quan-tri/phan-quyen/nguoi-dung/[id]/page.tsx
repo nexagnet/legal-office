@@ -274,7 +274,10 @@ export default async function EffectivePage({
           ) : null}
           {person.groups.map((g) => (
             <p key={g.id} className="text-sm">
-              <Link className="font-semibold" href={`/quan-tri/phan-quyen/nhom/${g.id}`}>
+              <Link
+                className="font-semibold text-accent"
+                href={`/quan-tri/phan-quyen/nhom/${g.id}`}
+              >
                 {g.name}
               </Link>{' '}
               · {g.permissions.length} quyền

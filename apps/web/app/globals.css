@@ -298,6 +298,14 @@ button:not([class]):disabled,
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+/* Ô chọn tệp ẩn không bị kiểu ô nhập kéo rộng (làm trang cuộn ngang trên điện thoại) */
+input.sr-only {
+  width: 1px !important;
+  height: 1px !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+}
 .card {
   background: var(--surface);
   border-radius: var(--radius);

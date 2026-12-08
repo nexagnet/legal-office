@@ -395,7 +395,7 @@ export default async function SuppliesPage({
                         <td>{shownSum ? sum.received : ''}</td>
                         <td>{shownSum ? sum.issued : ''}</td>
                         <td className="font-bold">{r.onHand === null ? '' : r.onHand}</td>
-                        <td>
+                        <td className="!max-w-[200px]">
                           {shownSum && sum.last ? (
                             `${MOVEMENT_KIND_LABEL[sum.last.kind] ?? sum.last.kind} ${new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(sum.last.at))}${sum.last.purpose ? ` · ${sum.last.purpose}` : ''}`
                           ) : (

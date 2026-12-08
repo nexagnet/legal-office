@@ -43,7 +43,7 @@ export function ColumnFilter(props: Props) {
   const [open, setOpen] = useState(false);
   const { head, name, active, onClear } = props;
   return (
-    <span className="group/h relative inline-block max-w-full">
+    <span className="group/h relative inline-block max-w-full pr-3">
       {head}
       <Popover.Root open={open} onOpenChange={setOpen}>
         <Popover.Trigger

@@ -40,7 +40,7 @@ function Stat({
     <li>
       <Link
         href={href}
-        className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm no-underline"
+        className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm text-ink no-underline"
         style={{ background: tone === 'danger' ? 'var(--danger-soft, #fdecec)' : '#f6ebcf' }}
       >
         <span>{label}</span>
