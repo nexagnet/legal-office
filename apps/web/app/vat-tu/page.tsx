@@ -81,15 +81,18 @@ async function get<T>(
   }
 }
 
-type Tab =
-  'ton-kho' | 'danh-muc' | 'nhap-kho' | 'xuat-kho' | 'dieu-chinh' | 'lich-su' | 'kiem-ke' | 'lo';
+type Tab = 'ton-kho' | 'nhap-xuat' | 'dieu-chinh' | 'kiem-ke';
+type Kind = 'all' | 'nhap' | 'xuat';
 
-/** Tab xem biến động theo loại (Figma): nhập kho, xuất kho, lịch sử điều chỉnh. */
-const KIND_TAB: Partial<Record<Tab, string>> = {
-  'nhap-kho': 'RECEIPT',
-  'xuat-kho': 'ISSUE',
-  'dieu-chinh': 'ADJUSTMENT',
+/** Liên kết cũ (trước khi gộp 8 thẻ còn 4) vẫn mở đúng chỗ. */
+const OLD_TAB: Record<string, Tab> = {
+  'danh-muc': 'ton-kho',
+  'nhap-kho': 'nhap-xuat',
+  'xuat-kho': 'nhap-xuat',
+  'lich-su': 'nhap-xuat',
+  lo: 'kiem-ke',
 };
+const KIND_CODE: Record<Kind, string | null> = { all: null, nhap: 'RECEIPT', xuat: 'ISSUE' };
 
 async function loadLines(
   cookie: string | null,
@@ -141,6 +144,7 @@ export default async function SuppliesPage({
   searchParams: Promise<{
     tab?: string;
     chip?: string;
+    kind?: string;
     q?: string;
     item?: string;
     branch?: string;
@@ -183,18 +187,20 @@ export default async function SuppliesPage({
   const canAdjust = stockWrite || session.roles.some((r) => r === 'ADMIN' || r === 'TRUONG_VP');
   const batchList = batches === 'error' ? [] : batches;
   const canCount = canManage || session.roles.includes('VAN_THU');
+  const wanted = OLD_TAB[sp.tab ?? ''] ?? sp.tab;
   const tab: Tab =
-    sp.tab === 'lo' && canAdjust
-      ? 'lo'
-      : sp.tab === 'lich-su' && canManage
-        ? 'lich-su'
-        : sp.tab && sp.tab in KIND_TAB && canManage
-          ? (sp.tab as Tab)
-          : sp.tab === 'danh-muc'
-            ? 'danh-muc'
-            : sp.tab === 'kiem-ke' && canCount
-              ? 'kiem-ke'
-              : 'ton-kho';
+    (wanted === 'nhap-xuat' || wanted === 'dieu-chinh') && canManage
+      ? wanted
+      : wanted === 'kiem-ke' && canCount
+        ? 'kiem-ke'
+        : 'ton-kho';
+  const kind: Kind =
+    sp.kind === 'nhap' || sp.tab === 'nhap-kho'
+      ? 'nhap'
+      : sp.kind === 'xuat' || sp.tab === 'xuat-kho'
+        ? 'xuat'
+        : 'all';
+  const isHistory = tab === 'nhap-xuat' || tab === 'dieu-chinh';
   const stocktakes =
     tab === 'kiem-ke' && officeId ? await get<Stocktake>(cookie, 'stocktakes', officeId) : [];
   const sessions = stocktakes === 'error' ? [] : stocktakes;
@@ -215,18 +221,31 @@ export default async function SuppliesPage({
     timeZone: 'Asia/Ho_Chi_Minh',
   }).format(new Date());
   const movementFilters = movementQuery(
-    tab === 'lich-su' ? sp : { ...sp, from: sp.from ?? `${yearVn}-01-01` },
+    isHistory ? sp : { ...sp, from: sp.from ?? `${yearVn}-01-01` },
   );
-  const needMovements = tab === 'ton-kho' || tab === 'lich-su' || tab in KIND_TAB;
+  const needMovements = tab === 'ton-kho' || isHistory;
   const movementsAll =
     needMovements && officeId && canManage
       ? await loadMovements(cookie, officeId, movementFilters)
       : [];
-  const kindFilter = KIND_TAB[tab];
   const movements =
-    movementsAll === 'error' || !kindFilter
+    movementsAll === 'error'
       ? movementsAll
-      : movementsAll.filter((m) => m.kind === kindFilter);
+      : movementsAll.filter((m) =>
+          tab === 'dieu-chinh'
+            ? m.kind === 'ADJUSTMENT'
+            : m.kind !== 'ADJUSTMENT' && (!KIND_CODE[kind] || m.kind === KIND_CODE[kind]),
+        );
+  /** Đổi loại nhập/xuất mà vẫn giữ vật tư, chi nhánh, khoảng ngày đang lọc. */
+  const kindHref = (k: Kind) => {
+    const p = new URLSearchParams({ tab: 'nhap-xuat' });
+    if (k !== 'all') p.set('kind', k);
+    for (const key of ['item', 'branch', 'from', 'to'] as const) {
+      const v = sp[key];
+      if (v) p.set(key, v);
+    }
+    return `/vat-tu?${p.toString()}`;
+  };
   const branchName = new Map(session.branches.map((b) => [b.id, b.name]));
   const rows = stock === 'error' ? [] : stock;
   const items = [
@@ -283,31 +302,18 @@ export default async function SuppliesPage({
         active={tab}
         tabs={[
           { key: 'ton-kho', label: 'Tồn kho', href: href({ tab: 'ton-kho' }), count: items.length },
-          { key: 'danh-muc', label: 'Danh mục', href: href({ tab: 'danh-muc' }) },
           ...(canManage
             ? [
-                { key: 'nhap-kho', label: 'Nhập kho', href: href({ tab: 'nhap-kho' }) },
-                { key: 'xuat-kho', label: 'Xuất kho', href: href({ tab: 'xuat-kho' }) },
+                { key: 'nhap-xuat', label: 'Nhập xuất', href: href({ tab: 'nhap-xuat' }) },
                 {
                   key: 'dieu-chinh',
                   label: 'Lịch sử điều chỉnh',
                   href: href({ tab: 'dieu-chinh' }),
                 },
-                { key: 'lich-su', label: 'Lịch sử nhập/xuất', href: href({ tab: 'lich-su' }) },
               ]
             : []),
           ...(canCount
             ? [{ key: 'kiem-ke', label: 'Kiểm kê', href: href({ tab: 'kiem-ke' }) }]
-            : []),
-          ...(canAdjust
-            ? [
-                {
-                  key: 'lo',
-                  label: 'Lô và kiểm kê',
-                  href: href({ tab: 'lo' }),
-                  count: batchList.length,
-                },
-              ]
             : []),
         ]}
       />
@@ -352,7 +358,11 @@ export default async function SuppliesPage({
           ) : shown.length === 0 ? (
             <div className="state" role="status">
               <h2>Chưa có vật tư</h2>
-              <p>Không có vật tư nào khớp bộ lọc.</p>
+              <p>
+                {rows.length === 0 && canManage
+                  ? 'Thêm vật tư ở menu "…" cạnh nút Nhập / xuất.'
+                  : 'Không có vật tư nào khớp bộ lọc.'}
+              </p>
             </div>
           ) : (
             <DataTable tableKey="vat-tu-page-1">
@@ -432,47 +442,6 @@ export default async function SuppliesPage({
             </DataTable>
           )}
           <p className="muted mt-4">Xuất kho trừ theo lô nhập trước (FIFO).</p>
-        </>
-      ) : tab === 'danh-muc' ? (
-        <>
-          {items.length === 0 ? (
-            <div className="state" role="status">
-              <h2>Chưa có vật tư</h2>
-              <p>Thêm vật tư ở menu "…" cạnh nút Nhập / xuất.</p>
-            </div>
-          ) : (
-            <DataTable tableKey="vat-tu-page-2">
-              <table>
-                <caption className="sr-only">Danh mục vật tư</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Vật tư</th>
-                    <th scope="col">ĐVT</th>
-                    <th scope="col">Ngưỡng sắp hết</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...new Map(rows.map((r) => [r.itemId, r])).values()].map((r) => (
-                    <tr key={r.itemId}>
-                      <th scope="row">{r.name}</th>
-                      <td>{r.unit}</td>
-                      <td>
-                        {canAdjust ? (
-                          <ThresholdDialog
-                            itemId={r.itemId}
-                            itemName={r.name}
-                            current={thresholdOf.get(r.itemId) ?? null}
-                          />
-                        ) : (
-                          (thresholdOf.get(r.itemId) ?? <span className="muted">—</span>)
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </DataTable>
-          )}
         </>
       ) : tab === 'kiem-ke' ? (
         <>
@@ -588,11 +557,67 @@ export default async function SuppliesPage({
               ) : null}
             </div>
           )}
+          {canAdjust ? (
+            <div className="panel mt-4">
+              <h2>Lô vật tư</h2>
+              {batchList.length === 0 ? (
+                <p className="muted">Chưa có lô nhập nào.</p>
+              ) : (
+                <DataTable tableKey="vat-tu-page-5">
+                  <table>
+                    <caption className="sr-only">Lô vật tư</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Vật tư</th>
+                        <th scope="col">Phiếu nhập</th>
+                        <th scope="col">Còn / nhập</th>
+                        <th scope="col">Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {batchList.map((b) => (
+                        <tr key={b.batchId}>
+                          <th scope="row">{b.itemName}</th>
+                          <td>{b.receiptRef}</td>
+                          <td>
+                            {b.qtyRemaining}/{b.qtyReceived}
+                          </td>
+                          <td>
+                            <AdjustBatchDialog
+                              batchId={b.batchId}
+                              itemName={b.itemName}
+                              receiptRef={b.receiptRef}
+                              remaining={b.qtyRemaining}
+                              received={b.qtyReceived}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </DataTable>
+              )}
+            </div>
+          ) : null}
         </>
-      ) : tab === 'lich-su' || tab in KIND_TAB ? (
+      ) : (
         <>
+          {tab === 'nhap-xuat' ? (
+            <div className="mb-4">
+              <FilterChips
+                label="Loại biến động"
+                active={kind}
+                chips={[
+                  { key: 'all', label: 'Tất cả', href: kindHref('all') },
+                  { key: 'nhap', label: 'Nhập kho', href: kindHref('nhap') },
+                  { key: 'xuat', label: 'Xuất kho', href: kindHref('xuat') },
+                ]}
+              />
+            </div>
+          ) : null}
           <form method="get" role="search" className="mb-4 flex flex-wrap items-end gap-3">
             <input type="hidden" name="tab" value={tab} />
+            {kind !== 'all' ? <input type="hidden" name="kind" value={kind} /> : null}
             <label className="grid gap-1 text-[13px] font-semibold">
               Vật tư
               <Select name="item" defaultValue={sp.item ?? ''}>
@@ -669,45 +694,6 @@ export default async function SuppliesPage({
             </DataTable>
           )}
         </>
-      ) : batchList.length === 0 ? (
-        <div className="state" role="status">
-          <h2>Chưa có lô</h2>
-          <p>Chưa có lô nhập nào để kiểm kê.</p>
-        </div>
-      ) : (
-        <DataTable tableKey="vat-tu-page-5">
-          <table>
-            <caption className="sr-only">Lô vật tư</caption>
-            <thead>
-              <tr>
-                <th scope="col">Vật tư</th>
-                <th scope="col">Phiếu nhập</th>
-                <th scope="col">Còn / nhập</th>
-                <th scope="col">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {batchList.map((b) => (
-                <tr key={b.batchId}>
-                  <th scope="row">{b.itemName}</th>
-                  <td>{b.receiptRef}</td>
-                  <td>
-                    {b.qtyRemaining}/{b.qtyReceived}
-                  </td>
-                  <td>
-                    <AdjustBatchDialog
-                      batchId={b.batchId}
-                      itemName={b.itemName}
-                      receiptRef={b.receiptRef}
-                      remaining={b.qtyRemaining}
-                      received={b.qtyReceived}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </DataTable>
       )}
     </section>
   );
