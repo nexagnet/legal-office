@@ -11,6 +11,7 @@ import {
   SCAN_DELETE_WARNING,
   SPECIAL_PERMISSIONS,
   isOverridable,
+  parsePermission,
   permissionLabel,
   permissionSource,
   type PermissionSource,
@@ -27,6 +28,15 @@ const SOURCE_TONE: Record<Exclude<PermissionSource, 'none'>, 'ok' | 'brass' | 'd
 function SourcePill({ source }: { readonly source: PermissionSource }) {
   if (source === 'none') return null;
   return <Pill tone={SOURCE_TONE[source]}>{PERMISSION_SOURCE_LABEL[source]}</Pill>;
+}
+
+/**
+ * Quyền "mọi hồ sơ" (`.all`) đã gồm cả hồ sơ do chính người đó tạo (DB: `dms_authorize` cho qua khi có `.all`), nên quyền
+ * "hồ sơ do tôi tạo" (`.own`) cùng hành động là thừa. Trả mã `.all` tương ứng, hoặc null nếu không áp dụng.
+ */
+function coveringCode(code: string): string | null {
+  const p = parsePermission(code);
+  return p?.scope === 'own' ? `${p.domain}.${p.action}.all` : null;
 }
 
 function Cell({
@@ -46,25 +56,34 @@ function Cell({
   readonly text?: string | undefined;
 }) {
   const source = permissionSource(code, baseline, value);
+  // Đã có "Mọi hồ sơ" cho hành động này: ô "Hồ sơ do tôi tạo" mờ đi, không tích được. Chỉ hiển thị; dữ liệu cũ giữ nguyên.
+  const wider = coveringCode(code);
+  const covered = wider !== null && value.has(wider);
   return (
     <label
       className={cn(
-        'perm-cell flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 py-1',
-        source === 'grant' && 'bg-brass-soft',
-        source === 'revoke' && 'bg-danger-soft',
-        disabled && 'cursor-not-allowed opacity-60',
+        'perm-cell flex min-h-9 items-center gap-2 rounded-lg px-2 py-1',
+        covered ? 'cursor-default opacity-50' : 'cursor-pointer',
+        !covered && source === 'grant' && 'bg-brass-soft',
+        !covered && source === 'revoke' && 'bg-danger-soft',
+        !covered && disabled && 'cursor-not-allowed opacity-60',
       )}
+      data-covered={covered ? 'true' : undefined}
     >
       <input
         type="checkbox"
         className="size-5 shrink-0 accent-[var(--accent)]"
         checked={value.has(code)}
-        disabled={disabled}
+        disabled={disabled || covered}
         onChange={() => onToggle(code)}
         aria-label={permissionLabel(code)}
       />
       {text ? <span className="min-w-0 flex-1 text-sm">{text}</span> : null}
-      <SourcePill source={source} />
+      {covered ? (
+        <span className="text-xs text-muted">Đã gồm trong “{SCOPE_LABEL.all}”</span>
+      ) : (
+        <SourcePill source={source} />
+      )}
     </label>
   );
 }
@@ -92,6 +111,8 @@ export function PermissionTree({
 }) {
   const toggle = (code: string) => {
     if (disabled || !isOverridable(code)) return;
+    const wider = coveringCode(code);
+    if (wider && value.has(wider)) return;
     const next = new Set(value);
     if (next.has(code)) next.delete(code);
     else next.add(code);
@@ -100,14 +121,15 @@ export function PermissionTree({
   const setDomain = (domain: string, on: boolean) => {
     if (disabled) return;
     const next = new Set(value);
-    // Chọn hết chỉ tick các hành động đang hiện. Bỏ hết phải bỏ cả hành động đã ẩn (vd. "Đề nghị sửa đổi") mà nhóm còn cho,
-    // nếu không quyền ẩn đó vẫn còn trong tập quyền dù cột đếm báo 0.
-    for (const [action] of on ? PERMISSION_ACTIONS_SHOWN : PERMISSION_ACTIONS)
-      for (const scope of ['own', 'all'] as const) {
-        const code = `${domain}.${action}.${scope}`;
-        if (on) next.add(code);
-        else next.delete(code);
-      }
+    // Chọn hết chỉ tick "Mọi hồ sơ" của các hành động đang hiện (đã gồm hồ sơ do chính người đó tạo, không tick thừa cột kia;
+    // quyền "do tôi tạo" đã có sẵn thì giữ nguyên). Bỏ hết phải bỏ cả hai cột và cả hành động đã ẩn (vd. "Đề nghị sửa đổi")
+    // mà nhóm còn cho, nếu không quyền ẩn đó vẫn còn trong tập quyền dù cột đếm báo 0.
+    if (on) {
+      for (const [action] of PERMISSION_ACTIONS_SHOWN) next.add(`${domain}.${action}.all`);
+    } else {
+      for (const [action] of PERMISSION_ACTIONS)
+        for (const scope of ['own', 'all'] as const) next.delete(`${domain}.${action}.${scope}`);
+    }
     onChange(next);
   };
   const specials = Object.keys(SPECIAL_PERMISSIONS).filter(isOverridable);
@@ -128,10 +150,10 @@ export function PermissionTree({
       aria-label="Cây quyền chi tiết theo nghiệp vụ"
     >
       {PERMISSION_DOMAINS.map(([domain, title]) => {
-        const codes = PERMISSION_ACTIONS_SHOWN.flatMap(([a]) =>
-          (['own', 'all'] as const).map((s) => `${domain}.${a}.${s}`),
-        );
-        const ticked = codes.filter((c) => value.has(c)).length;
+        // Đếm theo hành động: có "Mọi hồ sơ" hoặc "do tôi tạo" đều tính là đã có.
+        const ticked = PERMISSION_ACTIONS_SHOWN.filter(([a]) =>
+          (['own', 'all'] as const).some((s) => value.has(`${domain}.${a}.${s}`)),
+        ).length;
         return (
           <details
             key={domain}
@@ -145,7 +167,7 @@ export function PermissionTree({
             <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-1 font-serif text-base font-semibold">
               <span>{title}</span>
               <span className="font-sans text-sm font-normal text-muted">
-                Đang có {ticked}/{codes.length} quyền
+                Đang có {ticked}/{PERMISSION_ACTIONS_SHOWN.length} hành động
               </span>
             </summary>
             <div className="flex flex-wrap items-center justify-end gap-2 text-sm text-muted">
@@ -168,6 +190,10 @@ export function PermissionTree({
                 </button>
               </span>
             </div>
+            <p className="m-0 px-1 text-sm text-muted">
+              Chọn “{SCOPE_LABEL.all}” thì đã gồm cả hồ sơ do chính người đó tạo, không cần tích
+              thêm “{SCOPE_LABEL.own}”.
+            </p>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[440px] border-collapse text-sm">
                 <thead>
