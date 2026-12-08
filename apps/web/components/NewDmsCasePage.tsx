@@ -127,9 +127,14 @@ export function NewDmsCasePage({
       if (!json.label) return router.push(cancelHref);
       // Bản nháp đã có: tải tệp đã chọn. Tải lỗi vẫn vào hồ sơ (tab Tài liệu) để tải lại, không mất bản nháp.
       const up = files.length > 0 ? await uploadUnclassified(json.label, files) : null;
-      router.push(
-        up?.error ? `${redirectBase}/${json.label}?tab=tai-lieu` : `${redirectBase}/${json.label}`,
-      );
+      if (up && up.failed.length > 0) {
+        // Tệp lỗi: vào tab Tài liệu kèm tên tệp và lý do để người dùng tải lại (hồ sơ nháp đã được tạo, không tạo lại).
+        const q = new URLSearchParams({ tab: 'tai-lieu' });
+        for (const f of up.failed.slice(0, 10))
+          q.append('loi', `${f.name}: ${f.message}`.slice(0, 200));
+        return router.push(`${redirectBase}/${json.label}?${q}`);
+      }
+      router.push(`${redirectBase}/${json.label}`);
     } catch {
       setError('Không kết nối được máy chủ. Vui lòng thử lại.');
     } finally {

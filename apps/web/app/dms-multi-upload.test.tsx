@@ -27,7 +27,7 @@ describe('Tải lên không phân loại, không giới hạn số tệp', () =>
         : reply(200, { code: 'FILE_ATTACHED', label: 'f' });
     });
     const r = await uploadUnclassified('case-1', [pdf('a.pdf'), pdf('b.pdf'), pdf('c.pdf')]);
-    expect(r).toEqual({ done: 3, error: null });
+    expect(r).toEqual({ done: 3, error: null, failed: [] });
     expect(calls[0]).toBe('/api/dms/cases/case-1/other-document');
     expect(calls.slice(1)).toHaveLength(3);
     for (const [i, n] of ['a.pdf', 'b.pdf', 'c.pdf'].entries()) {
@@ -38,18 +38,53 @@ describe('Tải lên không phân loại, không giới hạn số tệp', () =>
     }
   });
 
-  it('một tệp lỗi: dừng, báo tên tệp và số tệp đã tải', async () => {
+  it('một tệp lỗi: báo rõ tên tệp và lý do, vẫn tải các tệp sau', async () => {
     let n = 0;
-    vi.spyOn(globalThis, 'fetch').mockImplementation((url) =>
-      String(url).includes('/other-document')
+    const urls: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      urls.push(String(url));
+      return String(url).includes('/other-document')
         ? reply(200, { code: 'DOCUMENT_ADDED', label: 'doc-1' })
         : ++n === 2
           ? reply(400, { code: 'FILE_TYPE' })
-          : reply(200, { code: 'FILE_ATTACHED' }),
-    );
+          : reply(200, { code: 'FILE_ATTACHED' });
+    });
     const r = await uploadUnclassified('case-1', [pdf('a.pdf'), pdf('b.pdf'), pdf('c.pdf')]);
-    expect(r.done).toBe(1);
+    expect(r.done).toBe(2);
     expect(r.error).toContain('b.pdf');
+    expect(r.failed.map((f) => [f.index, f.name])).toEqual([[1, 'b.pdf']]);
+    expect(urls.filter((u) => u.includes('/files?'))).toHaveLength(3);
+  });
+
+  it('mất mạng ở một tệp: ghi lỗi tệp đó rồi tải tiếp, không ném lỗi ra ngoài', async () => {
+    let n = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      if (String(url).includes('/other-document')) return reply(200, { label: 'doc-1' });
+      return ++n === 1 ? Promise.reject(new TypeError('fetch failed')) : reply(200, {});
+    });
+    const r = await uploadUnclassified('case-1', [pdf('a.pdf'), pdf('b.pdf')]);
+    expect(r.done).toBe(1);
+    expect(r.failed).toHaveLength(1);
+    expect(r.failed[0]!.name).toBe('a.pdf');
+    expect(r.failed[0]!.message).toContain('Không kết nối');
+  });
+
+  it('tệp rỗng được báo (không bị bỏ qua im lặng), tệp khác vẫn tải, chỉ số theo danh sách gốc', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation((url) =>
+      String(url).includes('/other-document') ? reply(200, { label: 'doc-1' }) : reply(200, {}),
+    );
+    const empty = new File([], 'hong.pdf', { type: 'application/pdf' });
+    const r = await uploadUnclassified('case-1', [pdf('a.pdf'), empty, pdf('c.pdf')]);
+    expect(r.done).toBe(2);
+    expect(r.failed.map((f) => [f.index, f.name])).toEqual([[1, 'hong.pdf']]);
+    expect(r.error).toContain('hong.pdf');
+  });
+
+  it('không tạo được tài liệu chung: mọi tệp được báo lỗi', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => Promise.reject(new TypeError('x')));
+    const r = await uploadUnclassified('case-1', [pdf('a.pdf'), pdf('b.pdf')]);
+    expect(r.done).toBe(0);
+    expect(r.failed).toHaveLength(2);
   });
 
   it('ô tải lên cho chọn nhiều tệp và không có ô loại tài liệu', () => {

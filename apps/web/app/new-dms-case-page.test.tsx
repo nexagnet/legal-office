@@ -136,4 +136,28 @@ describe('NewDmsCasePage (Figma "Tạo hồ sơ")', () => {
     expect(alert.textContent).toContain('số điện thoại');
     expect(push).not.toHaveBeenCalled();
   });
+
+  it('có tệp lỗi: vẫn vào hồ sơ vừa tạo, mở tab Tài liệu kèm tên tệp lỗi, tệp sau vẫn được tải', async () => {
+    let files = 0;
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      const u = String(url);
+      if (u.includes('/me/branches')) return reply(200, { rows: [] });
+      if (u === '/api/dms/cases') return reply(200, { code: 'CASE_DRAFT_CREATED', label: 'c1' });
+      if (u.includes('/other-document')) return reply(200, { label: 'doc-1' });
+      return ++files === 1 ? reply(400, { code: 'FILE_TYPE' }) : reply(200, {});
+    });
+    view();
+    fireEvent.change(screen.getByLabelText('Tên hồ sơ'), { target: { value: 'A' } });
+    const input = screen.getByLabelText('Chọn tệp đính kèm') as HTMLInputElement;
+    const f = (n: string) => new File(['x'], n, { type: 'application/pdf' });
+    fireEvent.change(input, { target: { files: [f('hong.pdf'), f('tot.pdf')] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    const url = new URL(String(push.mock.calls[0]![0]), 'http://x');
+    expect(url.pathname).toBe('/dms/vi-bang/c1');
+    expect(url.searchParams.get('tab')).toBe('tai-lieu');
+    expect(url.searchParams.getAll('loi')).toHaveLength(1);
+    expect(url.searchParams.get('loi')).toContain('hong.pdf');
+    expect(spy.mock.calls.filter((c) => String(c[0]).includes('/files?'))).toHaveLength(2);
+  });
 });

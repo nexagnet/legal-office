@@ -43,54 +43,112 @@ function useSender() {
 
 const ACCEPT = 'application/pdf,image/jpeg,image/png';
 
-/** Tải lần lượt từng tệp lên một tài liệu đã có. Dừng ở tệp lỗi đầu tiên, trả số tệp đã tải và thông báo lỗi. */
+const NETWORK_ERROR = 'Không kết nối được máy chủ. Vui lòng thử lại.';
+
+/** Một tệp không tải lên được: `index` là vị trí trong danh sách người dùng đã chọn. */
+export interface UploadFailure {
+  readonly index: number;
+  readonly name: string;
+  readonly message: string;
+}
+
+export interface UploadResult {
+  readonly done: number;
+  /** Thông báo gộp cho người dùng (nêu rõ tên từng tệp lỗi); `null` khi mọi tệp đều tải được. */
+  readonly error: string | null;
+  readonly failed: readonly UploadFailure[];
+}
+
+function summarize(failed: readonly UploadFailure[]): string | null {
+  if (failed.length === 0) return null;
+  if (failed.length === 1) return `${failed[0]!.name}: ${failed[0]!.message}`;
+  return `${failed.length} tệp không tải lên được: ${failed.map((f) => `${f.name} (${f.message})`).join('; ')}`;
+}
+
+/**
+ * Tải lần lượt từng tệp lên một tài liệu đã có. Tệp nào lỗi (tệp hỏng, sai loại, mất mạng...) thì ghi lại rồi VẪN tải
+ * tiếp các tệp sau; trả số tệp đã tải và danh sách tệp lỗi kèm lý do.
+ */
 export async function uploadFilesTo(
   documentId: string,
   files: readonly File[],
   isScan: boolean,
   /** Tên đặt cho từng tệp (cùng thứ tự với `files`); trống thì dùng tên tệp. */
   names: readonly string[] = [],
-): Promise<{ readonly done: number; readonly error: string | null }> {
+  /** Vị trí gốc của từng tệp trong danh sách người dùng chọn (khi đã lọc bớt tệp); mặc định là thứ tự hiện tại. */
+  origins: readonly number[] = [],
+): Promise<UploadResult> {
   let done = 0;
+  const failed: UploadFailure[] = [];
   for (const [i, file] of files.entries()) {
     const name = names[i]?.trim() || file.name;
     const q = new URLSearchParams({ label: name.slice(0, 200), isScan: String(isScan) });
-    const res = await fetch(`/api/dms/documents/${documentId}/files?${q}`, {
-      method: 'POST',
-      headers: { 'content-type': file.type || 'application/octet-stream' },
-      body: file,
-    });
-    if (!res.ok) {
+    try {
+      const res = await fetch(`/api/dms/documents/${documentId}/files?${q}`, {
+        method: 'POST',
+        headers: { 'content-type': file.type || 'application/octet-stream' },
+        body: file,
+      });
+      if (res.ok) {
+        done += 1;
+        continue;
+      }
       const json = (await res.json().catch(() => ({}))) as { code?: string };
-      return { done, error: `${file.name}: ${messageFor(json.code)}` };
+      failed.push({ index: origins[i] ?? i, name: file.name, message: messageFor(json.code) });
+    } catch {
+      failed.push({ index: origins[i] ?? i, name: file.name, message: NETWORK_ERROR });
     }
-    done += 1;
   }
-  return { done, error: null };
+  return { done, error: summarize(failed), failed };
 }
 
 /**
  * Tải lên nhiều tệp một lượt vào tài liệu chung "Tài liệu khác" của hồ sơ (tạo ở lần tải đầu tiên, mỗi hồ sơ chỉ một).
- * Không hỏi loại, không hỏi tên: nhãn là tên tệp; mặc định tính là bản scan. Trả số tệp đã tải và mã lỗi đầu tiên (nếu có).
+ * Không hỏi loại, không hỏi tên: nhãn là tên tệp; mặc định tính là bản scan. Tệp lỗi (kể cả tệp rỗng) được báo rõ tên
+ * và lý do, các tệp còn lại vẫn được tải.
  */
 export async function uploadUnclassified(
   caseId: string,
   files: readonly File[],
   isScan = true,
   names: readonly string[] = [],
-): Promise<{ readonly done: number; readonly error: string | null }> {
-  const keep = files.map((f, i) => ({ f, name: names[i] ?? '' })).filter((x) => x.f.size > 0);
-  const list = keep.map((x) => x.f);
-  if (list.length === 0) return { done: 0, error: null };
-  const made = await fetch(`/api/dms/cases/${caseId}/other-document`, { method: 'POST' });
-  const madeJson = (await made.json().catch(() => ({}))) as { code?: string; label?: string };
-  if (!made.ok || !madeJson.label) return { done: 0, error: messageFor(madeJson.code) };
-  return uploadFilesTo(
-    madeJson.label,
-    list,
+): Promise<UploadResult> {
+  const all = files.map((f, i) => ({ f, i, name: names[i] ?? '' }));
+  const empty: UploadFailure[] = all
+    .filter((x) => x.f.size === 0)
+    .map((x) => ({
+      index: x.i,
+      name: x.f.name,
+      message: 'Tệp rỗng (0 byte), không tải lên được.',
+    }));
+  const keep = all.filter((x) => x.f.size > 0);
+  if (keep.length === 0) return { done: 0, error: summarize(empty), failed: empty };
+  let label: string | undefined;
+  let madeError: string | null = null;
+  try {
+    const made = await fetch(`/api/dms/cases/${caseId}/other-document`, { method: 'POST' });
+    const madeJson = (await made.json().catch(() => ({}))) as { code?: string; label?: string };
+    if (made.ok && madeJson.label) label = madeJson.label;
+    else madeError = messageFor(madeJson.code);
+  } catch {
+    madeError = NETWORK_ERROR;
+  }
+  if (!label) {
+    const failed = [
+      ...empty,
+      ...keep.map((x) => ({ index: x.i, name: x.f.name, message: madeError ?? NETWORK_ERROR })),
+    ];
+    return { done: 0, error: madeError ?? NETWORK_ERROR, failed };
+  }
+  const r = await uploadFilesTo(
+    label,
+    keep.map((x) => x.f),
     isScan,
     keep.map((x) => x.name),
+    keep.map((x) => x.i),
   );
+  const failed = [...empty, ...r.failed].sort((x, y) => x.index - y.index);
+  return { done: r.done, error: summarize(failed), failed };
 }
 
 /** Ô tải lên không giới hạn số tệp, không phân loại (cả hồ sơ nháp lẫn đã ghi sổ). */
@@ -109,8 +167,18 @@ export function DmsMultiUpload({ caseId }: { readonly caseId: string }) {
     try {
       const r = await uploadUnclassified(caseId, files);
       if (r.done > 0) setNote(`Đã tải lên ${r.done}/${files.length} tệp.`);
-      if (r.error) setError(r.error);
-      else form.reset();
+      if (r.error) {
+        setError(r.error);
+        // Chỉ giữ lại các tệp lỗi trong ô chọn tệp: bấm "Tải lên" lần nữa không tải trùng tệp đã lên.
+        const bad = new Set(r.failed.map((f) => f.index));
+        try {
+          const keep = new DataTransfer();
+          files.forEach((f, i) => bad.has(i) && keep.items.add(f));
+          if (input instanceof HTMLInputElement) input.files = keep.files;
+        } catch {
+          form.reset();
+        }
+      } else form.reset();
       if (r.done > 0) router.refresh();
     } catch {
       setError('Không kết nối được máy chủ. Vui lòng thử lại.');

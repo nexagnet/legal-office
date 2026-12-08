@@ -67,7 +67,8 @@ export function UploadDialog({
       const r = await uploadUnclassified(caseId, list, true, names);
       if (r.done > 0) router.refresh();
       if (r.error) {
-        setFiles((prev) => prev.slice(r.done));
+        const bad = new Set(r.failed.map((f) => f.index));
+        setFiles((prev) => prev.filter((_, i) => bad.has(i)));
         setError(r.error);
         return;
       }
