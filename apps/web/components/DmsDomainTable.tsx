@@ -147,7 +147,8 @@ export function DmsDomainTable({
         <caption className="sr-only">{caption}</caption>
         <colgroup>
           {layout.map((c) => (
-            <col key={c.id} style={{ width: c.width }} />
+            // Phần trăm thay cho px: màn rộng các cột co đều cho vừa khung, không đẩy bảng cuộn ngang.
+            <col key={c.id} style={{ width: `${((c.width / total) * 100).toFixed(3)}%` }} />
           ))}
         </colgroup>
         <thead>

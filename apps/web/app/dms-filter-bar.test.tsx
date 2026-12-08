@@ -281,7 +281,7 @@ describe('hàng lọc mới trên trang danh sách', () => {
     ).toBeTruthy();
   });
 
-  it('thẻ số bấm được: Chưa tống đạt bật đúng bộ lọc việc còn dở', async () => {
+  it('chip Chưa tống đạt bật đúng bộ lọc việc còn dở', async () => {
     stubApi();
     render(
       await DmsDomainPage({
@@ -289,7 +289,7 @@ describe('hàng lọc mới trên trang danh sách', () => {
         searchParams: Promise.resolve({}),
       }),
     );
-    const link = screen.getByRole('link', { name: 'Lọc theo Chưa tống đạt' });
+    const link = screen.getByRole('link', { name: /Chưa tống đạt/ });
     expect(link.getAttribute('href')).toBe('/dms/tong-dat?mo=1');
   });
 

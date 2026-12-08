@@ -90,7 +90,8 @@ describe('trang danh sách hồ sơ DMS dùng lọc và phân trang ở cơ sở
     expect(screen.getByText(/Hiển thị 2 \/ 35 hồ sơ/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Trang trước' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Trang sau' })).toBeTruthy(); // trang 2/4
-    expect(screen.getByText('4.321')).toBeTruthy(); // tài liệu hiện hành từ báo cáo
+    expect(screen.getByText(/4\.321 tài liệu hiện hành/)).toBeTruthy(); // từ báo cáo
+    expect(document.querySelector('.kpi')).toBeNull(); // không còn thẻ số đầu trang
   });
 
   it('tổng vượt trần hiện 10.000+ và không dựng hàng nghìn liên kết trang', async () => {
@@ -114,7 +115,11 @@ describe('trang danh sách hồ sơ DMS dùng lọc và phân trang ở cơ sở
       }),
     );
     expect(screen.getByRole('navigation', { name: 'Ba sổ Văn thư' })).toBeTruthy();
-    expect(screen.getByLabelText(/Tổng hợp Văn bản đến năm/)).toBeTruthy();
+    const work = screen.getByRole('navigation', { name: 'Việc cần làm' });
+    expect(Array.from(work.querySelectorAll('a span')).map((e) => e.textContent)).toEqual([
+      'Tất cả',
+      'Thiếu scan',
+    ]);
     const exp = screen.getByRole('link', { name: 'Xuất Excel (đang lọc)' });
     expect(exp.getAttribute('href')).toContain('/api/dms/case-search/export?');
     expect(exp.getAttribute('href')).toContain('domain=vtden');
