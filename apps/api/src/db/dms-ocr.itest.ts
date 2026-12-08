@@ -5,6 +5,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { OcrEngine } from '../ocr/engine';
 import { toTsQuery } from '../ocr/text';
+import { backfillBoxes } from '../ocr/backfill-boxes';
 import { highlightsFor } from '../ocr/boxes';
 import { processTenant, runOnce } from '../ocr/worker';
 import type { FileStore } from '../storage/file-store';
@@ -376,5 +377,70 @@ describe.skipIf(!ADMIN_URL)('OCR tìm kiếm toàn văn (PostgreSQL)', () => {
         ])
       )[0].n,
     ).toBe(0);
+  });
+  it('bổ sung khung chữ một lần: chỉ kết quả cũ chưa có khung, không đổi chữ OCR, chạy lại không làm gì thêm', async () => {
+    const boxed: OcrEngine = {
+      recognize: async (bytes) => ({
+        engine: 'fake-2',
+        lang: 'vie',
+        pages: 1,
+        confidence: 80,
+        text: 'CHỮ KHÁC HẲN',
+        boxes: [
+          {
+            page: 1,
+            words: [{ t: bytes.toString('utf8').slice(0, 3), x: 0.1, y: 0.2, w: 0.3, h: 0.04 }],
+          },
+        ],
+      }),
+    };
+    const old = await record(U.a, 'Biên bản cũ chưa có khung');
+    await processTenant(app, T, store, engine, log);
+    const get = () =>
+      call(T, 'SELECT * FROM dms_ocr_boxes_get($1,$2,$3,$4)', [T, U.a, 'case', old.f]);
+    expect(await get()).toHaveLength(0);
+    const before = await call(
+      T,
+      `SELECT ocr_text, engine, finished_at FROM dms_ocr_results WHERE status='DONE' ORDER BY id`,
+      [],
+    );
+    const dry = await backfillBoxes(app, T, store, boxed, log, { dryRun: true });
+    expect(dry.scanned).toBeGreaterThanOrEqual(1);
+    expect(dry.written).toBe(0);
+    expect(await get()).toHaveLength(0);
+    const r1 = await backfillBoxes(app, T, store, boxed, log, { kinds: ['case'] });
+    expect(r1.written).toBe(r1.scanned);
+    expect(r1.failed + r1.missing + r1.noBoxes).toBe(0);
+    expect(await get()).toHaveLength(1);
+    // Chữ OCR và trạng thái đã lưu không đổi.
+    const after = await call(
+      T,
+      `SELECT ocr_text, engine, finished_at FROM dms_ocr_results WHERE status='DONE' ORDER BY id`,
+      [],
+    );
+    expect(after).toEqual(before);
+    // Chạy lại: không còn gì để làm. Tenant khác không có gì.
+    expect((await backfillBoxes(app, T, store, boxed, log)).scanned).toBe(0);
+    expect((await backfillBoxes(app, T2, store, boxed, log)).scanned).toBe(0);
+    // Tệp lỗi không dừng cả lượt: kết quả khác vẫn được xử lý và đếm vào failed.
+    const a = await record(U.a, 'Thư thứ nhất');
+    const b = await record(U.a, 'Thư thứ hai');
+    await processTenant(app, T, store, engine, log);
+    let n = 0;
+    const flaky: OcrEngine = {
+      recognize: async (bytes, mime, cb) => {
+        n += 1;
+        if (n === 1) throw new Error('ENGINE_BOOM');
+        return boxed.recognize(bytes, mime, cb);
+      },
+    };
+    const r2 = await backfillBoxes(app, T, store, flaky, log, { kinds: ['case'] });
+    expect(r2).toMatchObject({ scanned: 2, written: 1, failed: 1 });
+    const r3 = await backfillBoxes(app, T, store, boxed, log, { kinds: ['case'] });
+    expect(r3).toMatchObject({ scanned: 1, written: 1, failed: 0 });
+    for (const x of [a, b])
+      expect(
+        await call(T, 'SELECT * FROM dms_ocr_boxes_get($1,$2,$3,$4)', [T, U.a, 'case', x.f]),
+      ).toHaveLength(1);
   });
 });

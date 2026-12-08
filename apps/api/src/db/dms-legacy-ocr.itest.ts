@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { backfillBoxes } from '../ocr/backfill-boxes';
 import { highlightsFor } from '../ocr/boxes';
 import type { OcrEngine } from '../ocr/engine';
 import { toTsQuery } from '../ocr/text';
@@ -252,5 +253,36 @@ describe.skipIf(!ADMIN_URL)('OCR tài liệu cũ (PostgreSQL)', () => {
     expect(await get(T, U.imp, f.id)).toHaveLength(0);
     expect(await get(T, U.none, f.id)).toHaveLength(0);
     expect(await get(T2, U.foreign, f.id)).toHaveLength(0);
+  });
+  it('bổ sung khung chữ một lần cho tài liệu cũ: không đổi chữ OCR, bảng bất biến, chạy lại không làm gì thêm', async () => {
+    const boxed: OcrEngine = {
+      recognize: async () => ({
+        engine: 'fake-2',
+        lang: 'vie',
+        pages: 1,
+        confidence: 80,
+        text: 'KHÁC',
+        boxes: [{ page: 1, words: [{ t: 'Cũ', x: 0.1, y: 0.2, w: 0.1, h: 0.03 }] }],
+      }),
+    };
+    const b = await open(true);
+    const f = await add(b, 'z/cu-chua-khung.pdf', 'Tài liệu cũ chưa có khung chữ');
+    await processTenant(app, T, store, engine, log, 20, true);
+    const get = () =>
+      call(T, 'SELECT * FROM dms_ocr_boxes_get($1,$2,$3,$4)', [T, U.rd, 'legacy', f.id]);
+    expect(await get()).toHaveLength(0);
+    const snap = () =>
+      call(
+        T,
+        `SELECT ocr_text, engine, finished_at FROM dms_legacy_ocr WHERE status='DONE' ORDER BY id`,
+        [],
+      );
+    const before = await snap();
+    const r1 = await backfillBoxes(app, T, store, boxed, log, { kinds: ['legacy'] });
+    expect(r1.scanned).toBeGreaterThanOrEqual(1);
+    expect(r1.written).toBe(r1.scanned);
+    expect(await get()).toHaveLength(1);
+    expect(await snap()).toEqual(before);
+    expect((await backfillBoxes(app, T, store, boxed, log, { kinds: ['legacy'] })).scanned).toBe(0);
   });
 });
