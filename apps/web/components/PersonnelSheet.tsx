@@ -9,7 +9,12 @@ import { Button } from './ui/button';
 import { Field, Input, Select } from './ui/field';
 import { Notice, Sheet, SheetBody, SheetFooter } from './ui/sheet';
 
-const day = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
+const day = new Intl.DateTimeFormat('vi-VN', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  timeZone: 'Asia/Ho_Chi_Minh',
+});
 
 interface Values {
   fullName: string;

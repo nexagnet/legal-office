@@ -47,8 +47,11 @@ import { currentSession, requestCookie } from '../../../../lib/server';
 export const dynamic = 'force-dynamic';
 
 const fmt = new Intl.DateTimeFormat('vi-VN', {
-  dateStyle: 'short',
-  timeStyle: 'short',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
   timeZone: 'Asia/Ho_Chi_Minh',
 });
 /** Dòng sổ của hồ sơ đã xóa hiện ra sao (`book_slot` từ API, migration 0148). */

@@ -16,8 +16,12 @@ export const dynamic = 'force-dynamic';
 
 const PAGE_SIZE = 50;
 const fmt = new Intl.DateTimeFormat('vi-VN', {
-  dateStyle: 'short',
-  timeStyle: 'medium',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
   timeZone: 'Asia/Ho_Chi_Minh',
 });
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
