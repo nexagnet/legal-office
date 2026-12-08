@@ -72,7 +72,7 @@ export default async function RequestPage({
 
   return (
     <>
-      <PermissionTabs active={null} />
+      <PermissionTabs active={null} hideUsers={ctx.roles.includes('ADMIN')} />
       <AdminBanner
         crumb={[
           ['Quản trị', '/quan-tri'],

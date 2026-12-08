@@ -10,17 +10,27 @@ export function activePermissionTab(raw: string | undefined): PermissionTab {
 export const tabHref = (tab: PermissionTab, extra = ''): string =>
   `${BASE}${tab === 'nguoi-dung' ? '' : `?tab=${tab}`}${extra}`;
 
-/** Ba tab của mục Phân quyền (Figma P1/P3/Q4/P10). Chạy ở máy chủ, đổi tab bằng liên kết. */
-export function PermissionTabs({ active }: { readonly active: PermissionTab | null }) {
+/**
+ * Các tab của mục Phân quyền (Figma P1/P3/Q4/P10). Chạy ở máy chủ, đổi tab bằng liên kết.
+ * Admin quản người ở mục Tài khoản nên không có tab người dùng; người chỉ được cấp quyền phân quyền thì vẫn có.
+ */
+export function PermissionTabs({
+  active,
+  hideUsers = false,
+}: {
+  readonly active: PermissionTab | null;
+  readonly hideUsers?: boolean;
+}) {
+  const chips = [
+    { key: 'nguoi-dung', label: 'Người dùng & quyền hiệu lực', href: tabHref('nguoi-dung') },
+    { key: 'nhom', label: 'Nhóm quyền', href: tabHref('nhom') },
+    { key: 'nhat-ky', label: 'Nhật ký phân quyền', href: tabHref('nhat-ky') },
+  ];
   return (
     <FilterChips
       label="Các tab phân quyền"
       active={active ?? ''}
-      chips={[
-        { key: 'nguoi-dung', label: 'Người dùng & quyền hiệu lực', href: tabHref('nguoi-dung') },
-        { key: 'nhom', label: 'Nhóm quyền', href: tabHref('nhom') },
-        { key: 'nhat-ky', label: 'Nhật ký phân quyền', href: tabHref('nhat-ky') },
-      ]}
+      chips={hideUsers ? chips.slice(1) : chips}
     />
   );
 }

@@ -30,7 +30,7 @@ export default async function ProposePage({
   ];
   return (
     <>
-      <PermissionTabs active="nguoi-dung" />
+      <PermissionTabs active="nguoi-dung" hideUsers={ctx.roles.includes('ADMIN')} />
       <AdminBanner
         crumb={[
           ['Quản trị', '/quan-tri'],
