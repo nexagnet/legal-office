@@ -170,54 +170,59 @@ export function DmsEditGrantPanel({
       className="dms-grant-panel mb-4 rounded-xl px-4 py-3 text-[13px]"
       data-state={pending ? 'pending' : 'active'}
     >
-      <div className="flex flex-wrap items-center gap-3">
+      {/* Chữ ở trên, nút ở dưới: lý do dài không còn bị hàng nút ép thành cột hẹp. */}
+      <div className="flex items-start gap-3">
         <Avatar name={grant.requested_by_name ?? ''} id={grant.requested_by} size="md" />
-        <p className="m-0 min-w-0 flex-1">
-          <strong>{editGrantText(grant)}.</strong>{' '}
-          <span className="text-muted">
-            Lý do: {grant.reason} · gửi lúc {when(grant.requested_at)}
-          </span>
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          {pending && isAdmin ? (
-            <>
-              <label className="flex items-center gap-1 text-[13px]">
-                Cho sửa trong
-                <Select
-                  value={hours}
-                  onChange={(e) => setHours(Number(e.target.value))}
-                  aria-label="Thời hạn cho sửa"
+        <div className="grid min-w-0 flex-1 gap-2">
+          <p className="m-0 break-words">
+            <strong>{editGrantText(grant)}.</strong>
+            <br />
+            <span className="text-muted">
+              Lý do: {grant.reason} · gửi lúc {when(grant.requested_at)}
+            </span>
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {pending && isAdmin ? (
+              <>
+                <label className="flex items-center gap-2 text-[13px] whitespace-nowrap">
+                  Cho sửa trong
+                  <Select
+                    className="w-auto"
+                    value={hours}
+                    onChange={(e) => setHours(Number(e.target.value))}
+                    aria-label="Thời hạn cho sửa"
+                  >
+                    {HOURS.map(([h, label]) => (
+                      <option key={h} value={h}>
+                        {label}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+                <Button type="button" loading={busy} onClick={() => void decide(true)}>
+                  Duyệt
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  loading={busy}
+                  onClick={() => void decide(false)}
                 >
-                  {HOURS.map(([h, label]) => (
-                    <option key={h} value={h}>
-                      {label}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-              <Button type="button" loading={busy} onClick={() => void decide(true)}>
-                Duyệt
+                  Từ chối
+                </Button>
+              </>
+            ) : null}
+            {pending && !isAdmin && mine ? (
+              <Button type="button" variant="secondary" loading={busy} onClick={() => void end()}>
+                Rút yêu cầu
               </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                loading={busy}
-                onClick={() => void decide(false)}
-              >
-                Từ chối
+            ) : null}
+            {!pending && (isAdmin || mine) ? (
+              <Button type="button" variant="secondary" loading={busy} onClick={() => void end()}>
+                {isAdmin && !mine ? 'Thu hồi quyền sửa' : 'Kết thúc sửa'}
               </Button>
-            </>
-          ) : null}
-          {pending && !isAdmin && mine ? (
-            <Button type="button" variant="secondary" loading={busy} onClick={() => void end()}>
-              Rút yêu cầu
-            </Button>
-          ) : null}
-          {!pending && (isAdmin || mine) ? (
-            <Button type="button" variant="secondary" loading={busy} onClick={() => void end()}>
-              {isAdmin && !mine ? 'Thu hồi quyền sửa' : 'Kết thúc sửa'}
-            </Button>
-          ) : null}
+            ) : null}
+          </div>
         </div>
       </div>
       {error ? (
