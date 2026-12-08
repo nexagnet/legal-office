@@ -124,7 +124,7 @@ describe('hộp tìm kiếm: nhóm "Trong nội dung tài liệu"', () => {
     expect(searchCalls[0]).toContain('limit=5');
   });
 
-  it('hiện tên hồ sơ, tên tài liệu, đoạn trích có tô sáng; bấm mở hồ sơ', async () => {
+  it('hiện tên hồ sơ, tên tài liệu, đoạn trích có tô sáng; bấm mở đúng tệp kèm từ khoá để tô sáng', async () => {
     stubFetch([hit]);
     await openAndType('hop dong');
     await wait(400);
@@ -134,7 +134,7 @@ describe('hộp tìm kiếm: nhóm "Trong nội dung tài liệu"', () => {
     const marks = document.querySelectorAll('.search-snippet mark');
     expect([...marks].map((m) => m.textContent)).toEqual(['hợp đồng']);
     fireEvent.click(screen.getByRole('button', { name: /Vi bằng 012\/2026/ }));
-    expect(push).toHaveBeenCalledWith('/dms/vi-bang/c1?tab=tai-lieu');
+    expect(push).toHaveBeenCalledWith('/dms/vi-bang/c1?tab=tai-lieu&file=f1&q=hop%20dong');
   });
 
   it('"Xem tất cả kết quả" và Enter khi không có trang khớp đều sang trang kết quả đầy đủ', async () => {

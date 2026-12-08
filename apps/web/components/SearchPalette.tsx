@@ -217,7 +217,11 @@ export function SearchPalette({
               ) : (
                 <ul className="search-results" aria-label="Kết quả trong nội dung">
                   {content.map((r) => {
-                    const href = dmsCaseDocsHref(r.domain, r.case_id);
+                    // Mở thẳng tệp có chữ khớp, ở khung xem tô sáng đúng chữ vừa tìm.
+                    const base = dmsCaseDocsHref(r.domain, r.case_id);
+                    const href = base
+                      ? `${base}&file=${r.file_id}&q=${encodeURIComponent(q)}`
+                      : null;
                     return (
                       <li key={r.file_id}>
                         <button type="button" disabled={!href} onClick={() => href && go(href)}>
