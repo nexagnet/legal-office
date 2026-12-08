@@ -7,7 +7,7 @@ import { dateOnly, numberPrefix } from '../lib/dms-number';
 import { Button } from './ui/button';
 import { AttrInput } from './AttrInput';
 import { NumberDateInput } from './NumberDateInput';
-import { messageFor } from '../lib/messages';
+import { failureText, responseText, timedFetch } from '../lib/client-fetch';
 import { useDraftDirty } from '../lib/draft-dirty';
 
 /**
@@ -48,18 +48,18 @@ export function DmsAttributesForm({
     setError(null);
     setSaved(false);
     try {
-      const res = await fetch(url, {
+      const res = await timedFetch(url, {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ ...fixed, attributes }),
       });
       const json = (await res.json().catch(() => ({}))) as { code?: string };
-      if (!res.ok) return setError(messageFor(json.code));
+      if (!res.ok) return setError(responseText(res.status, json.code));
       setSaved(true);
       dirty.saved();
       router.refresh();
-    } catch {
-      setError('Không kết nối được máy chủ. Vui lòng thử lại.');
+    } catch (err) {
+      setError(failureText(err));
     } finally {
       setBusy(false);
     }
