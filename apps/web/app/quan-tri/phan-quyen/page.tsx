@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import { ActivityView } from '../../../components/ActivityView';
 import { AdminBanner } from '../../../components/admin-banner';
 import { GroupsTab } from '../../../components/permissions/GroupsTab';
@@ -63,13 +64,18 @@ export default async function PermissionPage({
       />
     );
   }
-  // Nhật ký phân quyền mở ngay trong mục Phân quyền (giữ khung và thanh Quản trị); không cần tải danh sách người dùng, nhóm.
+  // Admin quản người ở mục Tài khoản: mục này chỉ còn nhóm và nhật ký.
+  const isAdmin = ctx.roles.includes('ADMIN');
   const early = await searchParams;
+  if (isAdmin && !early.tab && early.dd) {
+    redirect(`/quan-tri/nhan-su?dd=${encodeURIComponent(early.dd)}`);
+  }
+  // Nhật ký phân quyền mở ngay trong mục Phân quyền (giữ khung và thanh Quản trị); không cần tải danh sách người dùng, nhóm.
   if (activePermissionTab(early.tab) === 'nhat-ky') {
     return (
       <>
         <AdminBanner title={TAB_BANNER['nhat-ky']!.title} sub={TAB_BANNER['nhat-ky']!.sub} />
-        <PermissionTabs active="nhat-ky" />
+        <PermissionTabs active="nhat-ky" hideUsers={isAdmin} />
         <ActivityView
           sp={{ q: early.q, p: early.p }}
           basePath="/quan-tri/phan-quyen"
@@ -91,13 +97,14 @@ export default async function PermissionPage({
     );
   }
 
-  const params = await searchParams;
-  const tab = activePermissionTab(params.tab);
+  const params = early;
+  const wanted = activePermissionTab(params.tab);
+  const tab = isAdmin && wanted === 'nguoi-dung' ? 'nhom' : wanted;
   const banner = TAB_BANNER[tab];
   return (
     <>
       {banner ? <AdminBanner title={banner.title} sub={banner.sub} /> : null}
-      <PermissionTabs active={tab} />
+      <PermissionTabs active={tab} hideUsers={isAdmin} />
       {tab === 'nguoi-dung' ? (
         <UsersTab
           members={ctx.members}
