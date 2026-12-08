@@ -35,18 +35,21 @@ function Cell({
   value,
   disabled,
   onToggle,
+  text,
 }: {
   readonly code: string;
   readonly baseline: ReadonlySet<string>;
   readonly value: ReadonlySet<string>;
   readonly disabled: boolean;
   readonly onToggle: (code: string) => void;
+  /** Tên quyền, hiện cùng hàng với ô tích (danh sách quyền không nằm trong bảng). */
+  readonly text?: string | undefined;
 }) {
   const source = permissionSource(code, baseline, value);
   return (
     <label
       className={cn(
-        'flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 py-1',
+        'perm-cell flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 py-1',
         source === 'grant' && 'bg-brass-soft',
         source === 'revoke' && 'bg-danger-soft',
         disabled && 'cursor-not-allowed opacity-60',
@@ -60,6 +63,7 @@ function Cell({
         onChange={() => onToggle(code)}
         aria-label={permissionLabel(code)}
       />
+      {text ? <span className="min-w-0 flex-1 text-sm">{text}</span> : null}
       <SourcePill source={source} />
     </label>
   );
@@ -165,7 +169,7 @@ export function PermissionTree({
               </span>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[520px] border-collapse text-sm">
+              <table className="w-full min-w-[440px] border-collapse text-sm">
                 <thead>
                   <tr>
                     <th scope="col" className="py-1 text-left font-semibold text-muted">
@@ -218,8 +222,8 @@ export function PermissionTree({
                 value={value}
                 disabled={disabled}
                 onToggle={toggle}
+                text={SPECIAL_PERMISSIONS[code]}
               />
-              <span className="pl-9 text-sm text-muted">{SPECIAL_PERMISSIONS[code]}</span>
               {code === 'dms.scan.delete' && value.has(code) && !baseline.has(code) ? (
                 <p
                   role="status"

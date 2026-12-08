@@ -250,7 +250,7 @@ export function AddMemberForm({
               Thêm riêng {added.size} quyền, bỏ riêng {removed.size} quyền so với nhóm.{' '}
               <button
                 type="button"
-                className="btn-link"
+                className="btn-link justify-self-start"
                 onClick={() => {
                   setAdded(new Set());
                   setRemoved(new Set());
