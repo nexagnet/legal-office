@@ -100,7 +100,7 @@ function BranchRow({
           </button>
           <Link
             className="link-btn font-semibold"
-            href={`/quan-tri/phan-quyen?dd=${encodeURIComponent(branch.name)}`}
+            href={`/quan-tri/nhan-su?dd=${encodeURIComponent(branch.name)}`}
           >
             Xem người được cấp ›
           </Link>

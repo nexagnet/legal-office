@@ -123,7 +123,7 @@ export default async function EffectivePage({
     const cards = (await loadThvCards(cookie, ctx.officeId)).filter((c) => c.userId === id);
     return (
       <>
-        <PermissionTabs active="nguoi-dung" />
+        <PermissionTabs active="nguoi-dung" hideUsers={ctx.roles.includes('ADMIN')} />
         <AdminBanner title={`Thẻ thừa hành viên · ${person.name}`} />
         {tabNav}
         <ThvCardsForm
@@ -144,7 +144,7 @@ export default async function EffectivePage({
     const branches = session.status === 'authenticated' ? session.branches : [];
     return (
       <>
-        <PermissionTabs active="nguoi-dung" />
+        <PermissionTabs active="nguoi-dung" hideUsers={ctx.roles.includes('ADMIN')} />
         <AdminBanner title={`Hồ sơ lao động · ${person.name}`} />
         {tabNav}
         {labor === 'error' ? (
@@ -194,7 +194,7 @@ export default async function EffectivePage({
 
   return (
     <>
-      <PermissionTabs active="nguoi-dung" />
+      <PermissionTabs active="nguoi-dung" hideUsers={ctx.roles.includes('ADMIN')} />
       <AdminBanner title={`Quyền hiệu lực · ${person.name}`} />
       {tabNav}
       <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-surface p-6 shadow-sm">

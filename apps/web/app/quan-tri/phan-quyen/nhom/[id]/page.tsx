@@ -65,7 +65,7 @@ export default async function GroupPage({ params }: { readonly params: Promise<{
 
   return (
     <>
-      <PermissionTabs active="nhom" />
+      <PermissionTabs active="nhom" hideUsers={ctx.roles.includes('ADMIN')} />
       <AdminBanner
         crumb={[
           ['Quản trị', '/quan-tri'],

@@ -64,17 +64,20 @@ export function MemberTable({
   members,
   action,
   officeId,
+  initialPlace,
 }: {
   readonly members: readonly MemberRow[];
   readonly action?: ReactNode;
   /** Có mã văn phòng thì Admin sửa được họ tên từng người. */
   readonly officeId?: string;
+  /** Mở sẵn bộ lọc địa điểm (từ "Xem người được cấp" ở mục Chi nhánh); Admin toàn văn phòng vẫn hiện. */
+  readonly initialPlace?: string;
 }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [cols, setCols] = useState<ColFilters>({
     text: '',
-    places: [],
+    places: initialPlace ? [initialPlace, PLACE_ALL] : [],
     states: DEFAULT_STATES,
     groups: [],
   });

@@ -7,7 +7,12 @@ import { currentSession, requestCookie } from '../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
-export default async function MembersPage() {
+export default async function MembersPage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<{ dd?: string }>;
+}) {
+  const { dd } = await searchParams;
   const session = await currentSession();
   if (session.status !== 'authenticated') return null;
   const officeId = session.memberships[0]?.officeId ?? session.branches[0]?.officeId;
@@ -41,7 +46,17 @@ export default async function MembersPage() {
       <MemberTable
         members={rows}
         officeId={isAdmin ? officeId : undefined}
-        action={isAdmin ? <AddMemberLink /> : undefined}
+        initialPlace={dd}
+        action={
+          isAdmin ? (
+            <span className="flex flex-wrap items-center gap-2">
+              <Link className="btn-link" href="/quan-tri/phan-quyen/de-xuat?loai=ADD_MEMBER">
+                Gán nhóm quyền
+              </Link>
+              <AddMemberLink />
+            </span>
+          ) : undefined
+        }
       />
       {isAdmin ? (
         <p className="muted mt-4">
