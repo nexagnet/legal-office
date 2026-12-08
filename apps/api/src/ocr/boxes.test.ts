@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import {
+  decodeWords,
+  encodeWords,
+  highlightsFor,
+  matchBoxes,
+  wordsFromBboxHtml,
+  wordsFromTsv,
+} from './boxes';
+import { searchTerms } from './text';
+
+const HEAD = 'level\tpage\tblock\tpar\tline\tword\tleft\ttop\twidth\theight\tconf\ttext';
+const tsv = (...rows: string[]) => [HEAD, ...rows].join('\n');
+
+describe('wordsFromTsv', () => {
+  it('đổi khung pixel sang tỷ lệ trang, bỏ dòng không phải chữ, chữ rỗng và conf âm', () => {
+    const words = wordsFromTsv(
+      tsv(
+        '1\t1\t0\t0\t0\t0\t0\t0\t2000\t1000\t-1\t',
+        '4\t1\t1\t1\t1\t0\t10\t10\t10\t10\t-1\t',
+        '5\t1\t1\t1\t1\t1\t200\t100\t400\t50\t95\tNguyễn',
+        '5\t1\t1\t1\t1\t2\t700\t100\t100\t50\t-1\tbỏ',
+        '5\t1\t1\t1\t1\t3\t800\t100\t100\t50\t90\t ',
+      ),
+    );
+    expect(words).toEqual([{ t: 'Nguyễn', x: 0.1, y: 0.1, w: 0.2, h: 0.05 }]);
+  });
+  it('không biết kích thước ảnh thì không trả khung (tránh toạ độ sai tỷ lệ)', () => {
+    expect(wordsFromTsv(tsv('5\t1\t1\t1\t1\t1\t200\t100\t400\t50\t95\tabc'))).toEqual([]);
+  });
+});
+
+describe('wordsFromBboxHtml', () => {
+  const html = `<doc><page width="600.000000" height="800.000000">
+<word xMin="60.0" yMin="80.0" xMax="120.0" yMax="96.0">Tống</word>
+<word xMin="130.0" yMin="80.0" xMax="180.0" yMax="96.0">&amp;Đạt</word>
+</page><page width="600" height="800"><word xMin="0" yMin="0" xMax="30" yMax="40">Trang2</word></page></doc>`;
+  it('đọc từng trang, giải mã thực thể, đổi pt sang tỷ lệ', () => {
+    const pages = wordsFromBboxHtml(html);
+    expect(pages.map((p) => p.page)).toEqual([1, 2]);
+    expect(pages[0]?.words[0]).toEqual({ t: 'Tống', x: 0.1, y: 0.1, w: 0.1, h: 0.02 });
+    expect(pages[0]?.words[1]?.t).toBe('&Đạt');
+    expect(pages[1]?.words).toHaveLength(1);
+  });
+  it('giới hạn số trang', () => {
+    expect(wordsFromBboxHtml(html, 1)).toHaveLength(1);
+  });
+});
+
+describe('mã hoá khung', () => {
+  it('khứ hồi với sai số 1/10000, kẹp trong [0,1]', () => {
+    const enc = encodeWords([
+      { t: 'abc', x: 0.12345, y: 0.5, w: 0.2, h: 0.05 },
+      { t: 'tràn', x: 1.5, y: -1, w: 0.1, h: 0.1 },
+    ]);
+    const back = decodeWords(enc);
+    expect(back[0]).toMatchObject({ t: 'abc', x: 0.1235, y: 0.5, w: 0.2, h: 0.05 });
+    expect(back[1]).toMatchObject({ x: 1, y: 0 });
+  });
+  it('bỏ qua dòng hỏng', () => {
+    expect(decodeWords('rác\n1 2 3 4 ok\n1 2 3 x')).toHaveLength(1);
+  });
+});
+
+describe('matchBoxes', () => {
+  const w = (t: string, x = 0) => ({ t, x, y: 0, w: 0.1, h: 0.1 });
+  it('khớp không dấu, không phân biệt hoa thường, bỏ dấu câu dính liền', () => {
+    const words = [w('Nguyễn,', 0.1), w('VĂN', 0.2), w('Đạt.', 0.3), w('khác', 0.4)];
+    expect(matchBoxes(words, searchTerms('nguyen dat')).map((b) => b.x)).toEqual([0.1, 0.3]);
+  });
+  it('chỉ từ khoá cuối khớp tiền tố, các từ trước phải khớp trọn từ', () => {
+    const words = [w('nguyen', 0.1), w('nguyenxxx', 0.2), w('van', 0.3), w('vanthuy', 0.4)];
+    expect(matchBoxes(words, ['van', 'nguy']).map((b) => b.x)).toEqual([0.1, 0.2, 0.3]);
+  });
+  it('không có từ khoá thì không tô gì', () => {
+    expect(matchBoxes([w('abc')], [])).toEqual([]);
+  });
+});
+
+describe('highlightsFor', () => {
+  const rows = [
+    { page: 1, words: '10 10 100 20 xin' },
+    { page: 3, words: '10 10 100 20 Tống\n200 10 100 20 đạt' },
+  ];
+  it('trả các trang có chữ khớp theo thứ tự trang', () => {
+    const h = highlightsFor(rows, 'tong dat');
+    expect(h.indexed).toBe(true);
+    expect(h.pages).toHaveLength(1);
+    expect(h.pages[0]).toMatchObject({ page: 3 });
+    expect(h.pages[0]?.boxes).toHaveLength(2);
+  });
+  it('chưa có khung lưu thì indexed = false', () => {
+    expect(highlightsFor([], 'tong')).toEqual({ indexed: false, pages: [] });
+  });
+});

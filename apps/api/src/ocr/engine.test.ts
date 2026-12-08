@@ -82,6 +82,49 @@ describe('TesseractEngine với exec giả', () => {
     expect(tess.every((c) => c.env?.OMP_THREAD_LIMIT === '1' && c.timeout === 5000)).toBe(true);
   });
 
+  it('trả khung chữ theo trang từ TSV (scan) và từ pdftotext -bbox (PDF có lớp chữ)', async () => {
+    const scan = fake({ pages: 2 });
+    const exec: typeof scan.exec = async (file, args, o) => {
+      if (file === 'tesseract') {
+        const base = args[1] as string;
+        await writeFile(`${base}.txt`, 'chu\n');
+        await writeFile(
+          `${base}.tsv`,
+          `${TSV_HEAD}\n1\t1\t0\t0\t0\t0\t0\t0\t1000\t500\t-1\t\n5\t1\t1\t1\t1\t1\t100\t50\t200\t25\t90\tTống`,
+        );
+        return { stdout: '' };
+      }
+      return scan.exec(file, args, o);
+    };
+    const out = await new TesseractEngine('vie', { exec }).recognize(
+      Buffer.from('%PDF'),
+      'application/pdf',
+    );
+    expect(out.boxes?.map((p) => p.page)).toEqual([1, 2]);
+    expect(out.boxes?.[1]?.words[0]).toEqual({ t: 'Tống', x: 0.1, y: 0.1, w: 0.2, h: 0.05 });
+
+    const layer: typeof scan.exec = async (file, args) => {
+      if (file === 'pdftotext' && args[0] === '-bbox')
+        await writeFile(
+          args[args.length - 1] as string,
+          '<page width="100" height="200"><word xMin="10" yMin="20" xMax="30" yMax="40">Hồ</word></page>',
+        );
+      else if (file === 'pdftotext')
+        await writeFile(
+          args[args.length - 1] as string,
+          'Đây là văn bản có lớp chữ đủ dài để vượt ngưỡng bốn mươi ký tự.',
+        );
+      if (file === 'pdfinfo') return { stdout: 'Pages: 1\n' };
+      return { stdout: '' };
+    };
+    const lo = await new TesseractEngine('vie', { exec: layer }).recognize(
+      Buffer.from('%PDF'),
+      'application/pdf',
+    );
+    expect(lo.engine).toBe('pdftotext');
+    expect(lo.boxes?.[0]?.words[0]).toEqual({ t: 'Hồ', x: 0.1, y: 0.1, w: 0.2, h: 0.1 });
+  });
+
   it('hết giờ thì lỗi OCR_TIMEOUT, bị kill SIGKILL thì OCR_KILLED, thiếu công cụ thì OCR_TOOL_MISSING', async () => {
     const run = (e: unknown) =>
       new TesseractEngine('vie', {

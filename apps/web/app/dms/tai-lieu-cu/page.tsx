@@ -165,6 +165,13 @@ export default async function LegacyDocumentsPage({
               {found.rows.map((h) => (
                 <li key={h.id}>
                   <strong className="legacy-path">{h.rel_path}</strong>{' '}
+                  <Link
+                    href={`/dms/xem/tai-lieu-cu/${h.id}?${new URLSearchParams({ q, name: h.file_name })}`}
+                    className="btn-link"
+                    aria-label={`Mở ${h.file_name} và tô sáng chữ tìm`}
+                  >
+                    Mở và tô sáng
+                  </Link>{' '}
                   <LegacyOpenButton id={h.id} name={h.file_name} />
                   <br />
                   <small>{h.snippet}</small>

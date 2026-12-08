@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { highlightsFor } from '../ocr/boxes';
 import type { OcrEngine } from '../ocr/engine';
 import { toTsQuery } from '../ocr/text';
 import { processTenant } from '../ocr/worker';
@@ -225,5 +226,31 @@ describe.skipIf(!ADMIN_URL)('OCR tài liệu cũ (PostgreSQL)', () => {
     ).rejects.toThrow(/tenant mismatch/);
     const other = await call(T2, 'SELECT count(*)::int AS n FROM dms_legacy_ocr', []);
     expect(other[0].n).toBe(0);
+  });
+  it('khung chữ: lưu theo nội dung, cần dms.legacy.read, tenant khác không thấy', async () => {
+    const boxed: OcrEngine = {
+      recognize: async (bytes) => ({
+        engine: 'fake',
+        lang: 'vie',
+        pages: 1,
+        confidence: 90,
+        text: bytes.toString('utf8'),
+        boxes: [{ page: 1, words: [{ t: 'Đường', x: 0.5, y: 0.25, w: 0.1, h: 0.03 }] }],
+      }),
+    };
+    const b = await open(true);
+    const f = await add(b, 'y/khung.pdf', 'Đường Hai Bà Trưng số 9');
+    const dup = await add(b, 'y/khung-sao.pdf', 'Đường Hai Bà Trưng số 9');
+    await processTenant(app, T, store, boxed, log, 20, true);
+    const get = (tenant: string, actor: string, file: string) =>
+      call(tenant, 'SELECT * FROM dms_ocr_boxes_get($1,$2,$3,$4)', [T, actor, 'legacy', file]);
+    for (const x of [f, dup]) {
+      const rows = await get(T, U.rd, x.id);
+      expect(rows).toHaveLength(1);
+      expect(highlightsFor(rows, 'duong').pages[0]?.boxes).toHaveLength(1);
+    }
+    expect(await get(T, U.imp, f.id)).toHaveLength(0);
+    expect(await get(T, U.none, f.id)).toHaveLength(0);
+    expect(await get(T2, U.foreign, f.id)).toHaveLength(0);
   });
 });

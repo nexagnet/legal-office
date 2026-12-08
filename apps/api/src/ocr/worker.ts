@@ -2,6 +2,7 @@ import type pg from 'pg';
 import type { FileStore } from '../storage/file-store';
 import type { OcrEngine } from './engine';
 import { legacyOcrEnabled } from '../dms/legacy';
+import { encodeWords } from './boxes';
 import { toSearchText } from './text';
 
 export interface WorkerLog {
@@ -50,6 +51,8 @@ interface Source {
   readonly label: string;
   /** Hàm báo tiến độ theo trang; chỉ tài liệu mới có (tài liệu cũ không hiển thị tiến độ). */
   readonly progress?: string;
+  /** Loại khoá của bảng khung chữ dms_ocr_boxes. */
+  readonly kind: 'case' | 'legacy';
 }
 const CASE_SOURCE: Source = {
   claim: 'dms_ocr_claim',
@@ -57,12 +60,14 @@ const CASE_SOURCE: Source = {
   fail: 'dms_ocr_fail',
   progress: 'dms_ocr_progress',
   label: 'ocr',
+  kind: 'case',
 };
 const LEGACY_SOURCE: Source = {
   claim: 'dms_legacy_ocr_claim',
   complete: 'dms_legacy_ocr_complete',
   fail: 'dms_legacy_ocr_fail',
   label: 'ocr tài liệu cũ',
+  kind: 'legacy',
 };
 
 /**
@@ -106,8 +111,8 @@ export async function processTenant(
               ).then(() => undefined)
           : undefined,
       );
-      await inTenant(pool, tenant, (c) =>
-        c.query(`SELECT ${src.complete}($1,$2,$3,$4,$5,$6,$7,$8)`, [
+      const completed = await inTenant(pool, tenant, (c) =>
+        c.query<{ ok: boolean }>(`SELECT ${src.complete}($1,$2,$3,$4,$5,$6,$7,$8) AS ok`, [
           tenant,
           job.id,
           out.engine,
@@ -118,6 +123,22 @@ export async function processTenant(
           toSearchText(out.text),
         ]),
       );
+      // Khung chữ chỉ để tô sáng: lỗi ở đây không được làm hỏng kết quả OCR đã lưu.
+      if (completed.rows[0]?.ok && out.boxes?.some((p) => p.words.length > 0)) {
+        const pages = out.boxes.map((p) => ({ page: p.page, words: encodeWords(p.words) }));
+        try {
+          await inTenant(pool, tenant, (c) =>
+            c.query(`SELECT dms_ocr_boxes_put($1,$2,$3,$4::jsonb)`, [
+              tenant,
+              src.kind,
+              job.id,
+              JSON.stringify(pages),
+            ]),
+          );
+        } catch (e) {
+          log.error(`${src.label}: không lưu được khung chữ ${job.id}: ${errorCode(e)}`);
+        }
+      }
       log.info(`${src.label}: xong ${job.id} (${out.pages} trang, ${out.text.length} ký tự)`);
     } catch (e) {
       const code = errorCode(e);

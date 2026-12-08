@@ -234,6 +234,14 @@ export default async function DmsSearchPage({
                         <span className="muted block text-xs">{r.file_label}</span>
                       </td>
                       <td>
+                        <Button asChild variant="secondary">
+                          <Link
+                            className="no-underline"
+                            href={`/dms/xem/ho-so/${r.file_id}?${new URLSearchParams({ q, name: r.file_label })}`}
+                          >
+                            Mở tệp và tô sáng
+                          </Link>
+                        </Button>{' '}
                         {d ? (
                           <Button asChild variant="secondary">
                             <Link

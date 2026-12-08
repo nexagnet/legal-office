@@ -38,6 +38,7 @@ describe('danh sách hàm DB cho phép của repo.rows', () => {
     expect(ROWS_FN_ALLOWED.test('dms_ocr_status')).toBe(true);
     expect(ROWS_FN_ALLOWED.test('dms_legacy_ocr_status')).toBe(true);
     expect(ROWS_FN_ALLOWED.test('dms_legacy_search')).toBe(true);
+    expect(ROWS_FN_ALLOWED.test('dms_ocr_boxes_get')).toBe(true);
     expect(ROWS_FN_ALLOWED.test('dms_list_thv_options')).toBe(true);
   });
 });

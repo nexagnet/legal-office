@@ -36,6 +36,7 @@ import {
   legacyOcrEnabled,
   legacySearchEnabled,
 } from './legacy';
+import { highlightsFor } from '../ocr/boxes';
 import { searchTerms, snippetAround, toTsQuery } from '../ocr/text';
 
 const MIME = /^[a-z0-9][a-z0-9!#$&^_.+-]{0,60}\/[a-z0-9][a-z0-9!#$&^_.+-]{0,60}$/i;
@@ -390,6 +391,26 @@ export class DmsLegacyController {
       limit: q.limit,
       offset: q.offset,
     };
+  }
+
+  /**
+   * Vị trí các chữ khớp từ khoá trong một tệp đã OCR, để trình xem tô sáng. Cùng công tắc và quyền với tìm kiếm
+   * (dms.legacy.read, DB kiểm). Không có quyền hoặc chưa có khung chữ thì `indexed: false`.
+   */
+  @Get('files/:id/highlights')
+  async highlights(
+    @CurrentActor() a: AuthenticatedActor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: unknown,
+  ) {
+    if (!legacySearchEnabled()) return fail(HttpStatus.NOT_FOUND, 'LEGACY_SEARCH_DISABLED');
+    const q = parse(z.object({ q: z.string().max(200) }).strict(), query);
+    const rows = await this.repo.rows<{ page: number; words: string }>(
+      a.tenantId,
+      'dms_ocr_boxes_get',
+      [a.tenantId, a.userId, 'legacy', id],
+    );
+    return highlightsFor(rows, q.q);
   }
 
   /** Mở/tải một tệp: DB kiểm quyền xem và ghi nhật ký. Kho S3/R2 trả liên kết ngắn hạn; kho đĩa trả thẳng nội dung. */

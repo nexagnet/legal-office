@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { wordsFromBboxHtml, wordsFromTsv, type PageWords } from './boxes';
 
 const run = promisify(execFile);
 
@@ -13,6 +14,8 @@ export interface OcrOutput {
   /** Độ tin cậy trung bình 0..100 (theo engine), null nếu engine không báo. */
   readonly confidence: number | null;
   readonly text: string;
+  /** Chữ và khung từng trang (tỷ lệ 0..1) để tô sáng kết quả tìm. Không có khi engine không báo được. */
+  readonly boxes?: readonly PageWords[];
 }
 
 /** Cổng engine OCR: đổi Tesseract sang PaddleOCR chỉ cần thêm một hiện thực, không đổi worker hay DB. */
@@ -132,6 +135,7 @@ export class TesseractEngine implements OcrEngine {
             pages: layer.pages,
             confidence: null,
             text: layer.text,
+            boxes: layer.boxes,
           };
         total = Math.min(await this.pdfPages(dir), MAX_PAGES);
         image = async (i) => {
@@ -165,6 +169,7 @@ export class TesseractEngine implements OcrEngine {
       if (total === 0) throw new Error('NO_PAGES');
       const texts: string[] = [];
       const confs: number[] = [];
+      const boxes: PageWords[] = [];
       await report(0, total);
       for (let i = 1; i <= total; i += 1) {
         const img = await image(i);
@@ -177,8 +182,10 @@ export class TesseractEngine implements OcrEngine {
           { ...process.env, OMP_THREAD_LIMIT: '1' },
         );
         texts.push((await readFile(`${base}.txt`, 'utf8')).trim());
-        const c = meanConfidence(await readFile(`${base}.tsv`, 'utf8'));
+        const tsv = await readFile(`${base}.tsv`, 'utf8');
+        const c = meanConfidence(tsv);
         if (c !== null) confs.push(c);
+        boxes.push({ page: i, words: wordsFromTsv(tsv) });
         await rm(img, { force: true });
         await report(texts.length, total);
       }
@@ -191,6 +198,7 @@ export class TesseractEngine implements OcrEngine {
         pages: total,
         confidence,
         text: texts.join('\n\n'),
+        boxes,
       };
     } finally {
       await rm(dir, { recursive: true, force: true });
@@ -204,7 +212,23 @@ export class TesseractEngine implements OcrEngine {
     return n;
   }
 
-  private async pdfTextLayer(dir: string): Promise<{ text: string; pages: number } | null> {
+  /** Khung từng chữ của lớp chữ PDF; lỗi thì bỏ qua (vẫn tìm được, chỉ không tô sáng). */
+  private async pdfBoxes(dir: string): Promise<PageWords[]> {
+    try {
+      await this.call(
+        'pdftotext',
+        ['-bbox', join(dir, 'in.pdf'), join(dir, 'bbox.html')],
+        QUICK_TIMEOUT_MS,
+      );
+      return wordsFromBboxHtml(await readFile(join(dir, 'bbox.html'), 'utf8'));
+    } catch {
+      return [];
+    }
+  }
+
+  private async pdfTextLayer(
+    dir: string,
+  ): Promise<{ text: string; pages: number; boxes: PageWords[] } | null> {
     try {
       await this.call(
         'pdftotext',
@@ -213,7 +237,7 @@ export class TesseractEngine implements OcrEngine {
       );
       const text = (await readFile(join(dir, 'layer.txt'), 'utf8')).replace(/\f/g, '\n').trim();
       if (text.replace(/\s/g, '').length < 40) return null;
-      return { text, pages: await this.pdfPages(dir) };
+      return { text, pages: await this.pdfPages(dir), boxes: await this.pdfBoxes(dir) };
     } catch {
       return null;
     }

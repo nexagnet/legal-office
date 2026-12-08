@@ -22,6 +22,7 @@ import {
 import { z } from 'zod';
 import type { AuthenticatedActor } from '../http/actor';
 import { ActorGuard, CurrentActor } from '../http/actor.guard';
+import { highlightsFor } from '../ocr/boxes';
 import { recordWithUpload } from '../storage/evidence';
 import { FILE_STORE, type FileStore } from '../storage/file-store';
 import type { RawBody } from '../storage/upload';
@@ -709,6 +710,25 @@ export class DmsCasesController {
           f.bytes.length,
         ]),
     );
+  }
+
+  /**
+   * Vị trí các chữ khớp từ khoá trong bản scan đã OCR (phiên bản mới nhất), để trình xem tô sáng.
+   * DB kiểm quyền xem hồ sơ và quyền tải như khi tải tệp; không có quyền hoặc chưa có khung chữ thì `indexed: false`.
+   */
+  @Get('files/:id/highlights')
+  async highlights(
+    @CurrentActor() a: AuthenticatedActor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: unknown,
+  ) {
+    const q = parse(z.object({ q: z.string().max(200) }).strict(), query);
+    const rows = await this.repo.rows<{ page: number; words: string }>(
+      a.tenantId,
+      'dms_ocr_boxes_get',
+      [a.tenantId, a.userId, 'case', id],
+    );
+    return highlightsFor(rows, q.q);
   }
 
   /** Tải/xem một tệp: DB kiểm quyền tải theo Nhóm quyền và ghi nhật ký; máy chủ đọc tệp từ kho. */

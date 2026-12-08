@@ -5,6 +5,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { OcrEngine } from '../ocr/engine';
 import { toTsQuery } from '../ocr/text';
+import { highlightsFor } from '../ocr/boxes';
 import { processTenant, runOnce } from '../ocr/worker';
 import type { FileStore } from '../storage/file-store';
 
@@ -330,5 +331,50 @@ describe.skipIf(!ADMIN_URL)('OCR tìm kiếm toàn văn (PostgreSQL)', () => {
       rows[0].id,
     ]);
     expect(res[0].ok).toBe(false);
+  });
+  it('khung chữ: worker lưu, người xem được hồ sơ đọc được, người khác và tenant khác không thấy', async () => {
+    const boxed: OcrEngine = {
+      recognize: async (bytes) => ({
+        engine: 'fake',
+        lang: 'vie',
+        pages: 2,
+        confidence: 90,
+        text: bytes.toString('utf8'),
+        boxes: [
+          { page: 1, words: [{ t: 'Khác', x: 0.1, y: 0.1, w: 0.1, h: 0.02 }] },
+          { page: 2, words: [{ t: 'Nguyễn,', x: 0.2, y: 0.3, w: 0.15, h: 0.02 }] },
+        ],
+      }),
+    };
+    const r = await record(U.a, 'Quyết định giao hộp bưu kiện cho ông Nguyễn');
+    expect(await processTenant(app, T, store, boxed, log)).toBe(1);
+    const get = (tenant: string, actor: string, kind: string, file: string) =>
+      call(tenant, 'SELECT * FROM dms_ocr_boxes_get($1,$2,$3,$4)', [T, actor, kind, file]);
+    const rows = await get(T, U.a, 'case', r.f);
+    expect(rows.map((x) => x.page)).toEqual([1, 2]);
+    const hl = highlightsFor(rows, 'nguyen');
+    expect(hl.indexed).toBe(true);
+    expect(hl.pages.map((p) => p.page)).toEqual([2]);
+    expect(hl.pages[0]?.boxes[0]).toMatchObject({ x: 0.2, y: 0.3 });
+    expect(await get(T, U.b, 'case', r.f)).toHaveLength(0);
+    expect(await get(T2, U.foreign, 'case', r.f)).toHaveLength(0);
+    expect(await get(T, U.a, 'legacy', r.f)).toHaveLength(0);
+    expect(await get(T, U.a, 'bậy', r.f)).toHaveLength(0);
+    // Kết quả cũ không có khung: hàm trả rỗng, giao diện hiểu là "chưa tô sáng được".
+    const old = await record(U.a, 'Thông báo cũ chưa có khung chữ');
+    await processTenant(app, T, store, engine, log);
+    expect(await get(T, U.a, 'case', old.f)).toHaveLength(0);
+    // Ghi khung cho kết quả chưa DONE hoặc khác tenant bị từ chối.
+    const ocrId = (await call(T, 'SELECT id FROM dms_ocr_results LIMIT 1', []))[0].id as string;
+    expect(
+      (
+        await call(T2, 'SELECT dms_ocr_boxes_put($1,$2,$3,$4::jsonb) AS n', [
+          T,
+          'case',
+          ocrId,
+          '[{"page":1,"words":"1 1 1 1 x"}]',
+        ])
+      )[0].n,
+    ).toBe(0);
   });
 });
