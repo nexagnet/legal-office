@@ -67,8 +67,11 @@ export function DmsAllCases({
                   </td>
                   <td>{d?.label ?? r.domain}</td>
                   <td>
-                    <span className="chip" data-tone={TONE[r.status] ?? 'info'}>
-                      {STATUS[r.status] ?? r.status}
+                    <span
+                      className="chip"
+                      data-tone={r.voided ? 'danger' : (TONE[r.status] ?? 'info')}
+                    >
+                      {r.voided ? (r.void_note ?? 'Đã hủy') : (STATUS[r.status] ?? r.status)}
                     </span>
                   </td>
                   <td>{r.creator_name ?? '—'}</td>
