@@ -29,26 +29,45 @@ describe('PermissionTree: Chọn hết / Bỏ hết theo nghiệp vụ', () => {
     fireEvent.click(within(block('Vi bằng')).getByRole('button', { name: 'Bỏ hết' }));
     expect([...latest].filter((c) => c.startsWith('vibang.'))).toEqual([]);
     expect(td.every((c) => latest.has(c))).toBe(true);
-    expect(within(block('Vi bằng')).getByText('Đang có 0/10 quyền')).toBeTruthy();
+    expect(within(block('Vi bằng')).getByText('Đang có 0/5 hành động')).toBeTruthy();
     // Ô bị bỏ của nhóm hiện "Bỏ riêng" ở cả hai cột.
     expect(within(block('Vi bằng')).getAllByText('Bỏ riêng')).toHaveLength(10);
   });
 
-  it('Chọn hết tick đủ 10 quyền ở cả hai cột, quyền chưa thuộc nhóm hiện "Thêm riêng"', () => {
+  it('Chọn hết chỉ tick "Mọi hồ sơ" của 5 hành động (đã gồm hồ sơ do mình tạo), ô "do tôi tạo" mờ và không bị tick thừa', () => {
     render(<Harness baseline={new Set()} initial={new Set()} />);
     fireEvent.click(within(block('Tống đạt')).getByRole('button', { name: 'Chọn hết' }));
-    expect(codes('tongdat', PERMISSION_ACTIONS_SHOWN).every((c) => latest.has(c))).toBe(true);
-    expect([...latest].filter((c) => c.startsWith('tongdat.'))).toHaveLength(10);
-    expect(within(block('Tống đạt')).getAllByText('Thêm riêng')).toHaveLength(10);
+    const mine = [...latest].filter((c) => c.startsWith('tongdat.'));
+    expect(mine).toHaveLength(5);
+    expect(mine.every((c) => c.endsWith('.all'))).toBe(true);
+    expect(within(block('Tống đạt')).getAllByText('Thêm riêng')).toHaveLength(5);
+    expect(within(block('Tống đạt')).getAllByText(/Đã gồm trong/)).toHaveLength(5);
+    expect(within(block('Tống đạt')).getByText('Đang có 5/5 hành động')).toBeTruthy();
   });
 
-  it('Bỏ hết rồi Chọn hết trả về nền của nhóm (đủ quyền hiện)', () => {
+  it('Chọn hết giữ nguyên quyền "do tôi tạo" đã có sẵn, Bỏ hết bỏ cả hai cột', () => {
+    const base = new Set(['vtdi.read.own', 'vtdi.draft.own']);
+    render(<Harness baseline={base} initial={new Set(base)} />);
+    const b = block('Văn thư · Văn bản đi');
+    fireEvent.click(within(b).getByRole('button', { name: 'Chọn hết' }));
+    expect(latest.has('vtdi.read.own')).toBe(true);
+    expect(latest.has('vtdi.read.all')).toBe(true);
+    fireEvent.click(within(b).getByRole('button', { name: 'Bỏ hết' }));
+    expect(latest.size).toBe(0);
+  });
+
+  it('Bỏ hết rồi Chọn hết: đủ 5 hành động có "Mọi hồ sơ"', () => {
     const base = new Set(codes('vtden', PERMISSION_ACTIONS_SHOWN).slice(0, 3));
     render(<Harness baseline={base} initial={new Set(base)} />);
     const b = block('Văn thư · Văn bản đến');
     fireEvent.click(within(b).getByRole('button', { name: 'Bỏ hết' }));
     expect(latest.size).toBe(0);
     fireEvent.click(within(b).getByRole('button', { name: 'Chọn hết' }));
-    expect(latest.size).toBe(10);
+    expect(latest.size).toBe(5);
+    expect(
+      codes('vtden', PERMISSION_ACTIONS_SHOWN)
+        .filter((c) => c.endsWith('.all'))
+        .every((c) => latest.has(c)),
+    ).toBe(true);
   });
 });
