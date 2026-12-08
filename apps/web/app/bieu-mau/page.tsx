@@ -36,9 +36,10 @@ async function load(cookie: string | null, officeId: string): Promise<FormRow[] 
 export default async function FormsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; 'tai-len'?: string }>;
 }) {
-  const q = ((await searchParams).q ?? '').slice(0, 200).trim();
+  const sp = await searchParams;
+  const q = (sp.q ?? '').slice(0, 200).trim();
   const session = await currentSession();
   if (session.status !== 'authenticated') {
     return (
@@ -58,6 +59,7 @@ export default async function FormsPage({
   const shown =
     forms === 'error' || !q ? forms : forms.filter((f) => matchesQuery(`${f.code} ${f.title}`, q));
   const canRegister = session.roles.some((r) => r === 'ADMIN' || r === 'TRUONG_VP');
+  const uploading = canRegister && sp['tai-len'] !== undefined;
   return (
     <section aria-labelledby="t">
       <div className="page-head">
@@ -65,11 +67,18 @@ export default async function FormsPage({
           <h1 id="t">Thư viện biểu mẫu</h1>
         </div>
         {officeId && canRegister ? (
-          <a className="primary btn-link" href="#dang-ky">
-            + Tải tài liệu lên
-          </a>
+          uploading ? (
+            <Link className="btn-link" href="/bieu-mau">
+              Đóng khung tải lên
+            </Link>
+          ) : (
+            <Link className="primary btn-link" href="/bieu-mau?tai-len=1">
+              + Tải tài liệu lên
+            </Link>
+          )
         ) : null}
       </div>
+      {officeId && uploading ? <NewFormUpload officeId={officeId} /> : null}
       <form className="filters filters-single" method="get" role="search">
         <label className="filter-search">
           <span className="sr-only">Tìm biểu mẫu</span>
@@ -81,15 +90,9 @@ export default async function FormsPage({
             placeholder="Tìm theo mã mẫu, tên văn bản, thông tư..."
           />
         </label>
-        <button type="submit" className="primary">
-          Tìm
-        </button>
+        <button type="submit">Tìm</button>
       </form>
-      <p className="tabs-line">
-        <span className="tab-chip" aria-current="true">
-          Thông tư 06
-        </span>
-      </p>
+      <p className="muted">Biểu mẫu theo Thông tư 06.</p>
       {forms === 'error' ? (
         <div className="state" role="alert">
           <h2>Không tải được danh sách</h2>
@@ -147,11 +150,6 @@ export default async function FormsPage({
           <p className="muted mt-3 text-xs">Hiển thị {shown.length} biểu mẫu.</p>
         </>
       )}
-      {officeId && canRegister ? (
-        <div id="dang-ky">
-          <NewFormUpload officeId={officeId} />
-        </div>
-      ) : null}
     </section>
   );
 }
