@@ -27,9 +27,11 @@ export default async function DmsThvPending() {
   }
   const rows = await loadThvPending(await requestCookie());
   return (
-    <section aria-labelledby="t">
-      <h1 id="t">Hồ sơ nháp chờ tôi lưu</h1>
-      <SubmissionViewTabs active="drafts" />
+    <section aria-labelledby="t" className="dms-inbox">
+      <div className="dms-title-row">
+        <h1 id="t">Trình / Duyệt</h1>
+        <SubmissionViewTabs active="drafts" />
+      </div>
       {rows === 'error' ? (
         <ErrorRetry
           title="Lỗi tải dữ liệu"
