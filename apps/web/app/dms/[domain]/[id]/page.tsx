@@ -272,40 +272,56 @@ export default async function DmsCasePage({
       ? `?${listKey}=da-huy`
       : '';
   // Tiêu đề: "Vi bằng số 031/2026/VB-THV" (không in ngày ghi nhận của hệ thống: ít giá trị, chữ rất to).
-  const heading = c.case_number
-    ? `${domain.label} số ${c.case_number}`
-    : `${c.title} · Chi tiết hồ sơ`;
+  const heading = c.case_number ? `${domain.label} số ${c.case_number}` : c.title;
+  const listHref = `/dms/${domain.slug}${backQuery}`;
   return (
-    <section aria-labelledby="t">
+    <section aria-labelledby="t" className="dms-case">
+      {/* Điện thoại dùng dải đầu trang (có nút Menu); máy tính ẩn dải đó và dùng khối tiêu đề bên dưới. */}
       <AdminBanner
         crumb={[
-          [domain.label, `/dms/${domain.slug}${backQuery}`],
-          [c.case_number ? `Hồ sơ ${c.case_number}` : c.title, undefined],
+          [domain.label, listHref],
+          ['Chi tiết hồ sơ', undefined],
         ]}
         title={heading}
       />
-      <h1 id="t" className="sr-only">
-        {heading}
-      </h1>
-      <p className="mb-3 flex flex-wrap items-center gap-2">
-        <span
-          className="chip"
-          data-tone={isDraft ? 'warn' : c.status === 'CANCELLED' || isVoided ? 'danger' : 'ok'}
-        >
-          {isVoided ? (c.void_note ?? 'Đã hủy') : STATUS[c.status]}
-        </span>
-        <span className="chip" data-tone="info">
-          {c.document_count} tài liệu
-        </span>
-        <span className="chip" data-tone={c.scan_count > 0 ? 'ok' : 'danger'}>
-          {c.scan_count} scan
-        </span>
-        {docsWithoutScan > 0 && docs.length > 0 ? (
-          <span className="chip" data-tone="warn">
-            {docsWithoutScan} tài liệu chưa có bản scan
-          </span>
+      <div className="dms-case-head">
+        <div className="min-w-0 flex-1">
+          <Link className="dms-case-back" href={listHref}>
+            ‹ {domain.label}
+          </Link>
+          <h1 id="t">{heading}</h1>
+          <p className="dms-case-meta">
+            <span
+              className="dms-badge"
+              data-tone={isDraft ? 'warn' : c.status === 'CANCELLED' || isVoided ? 'danger' : 'ok'}
+            >
+              {isVoided ? (c.void_note ?? 'Đã hủy') : STATUS[c.status]}
+            </span>
+            {c.case_number ? <span className="dms-case-name">{c.title}</span> : null}
+            <span>{c.document_count} tài liệu</span>
+            <span className="dms-badge" data-tone={c.scan_count > 0 ? undefined : 'danger'}>
+              {c.scan_count} scan
+            </span>
+            {docsWithoutScan > 0 && docs.length > 0 ? (
+              <span className="dms-badge" data-tone="warn">
+                {docsWithoutScan} tài liệu chưa có bản scan
+              </span>
+            ) : null}
+          </p>
+        </div>
+        {canVoid ? (
+          <details className="dms-pop dms-pop-menu dms-case-more">
+            <summary>Thêm</summary>
+            <div className="dms-pop-body dms-menu">
+              <DmsVoidCase
+                caseId={c.id}
+                noteText={VOID_NOTE[domain.code] ?? 'Đã hủy'}
+                slot={c.book_slot}
+              />
+            </div>
+          </details>
         ) : null}
-      </p>
+      </div>
       <TabNav
         underline
         label={`Chi tiết hồ sơ ${c.title}`}
@@ -335,15 +351,6 @@ export default async function DmsCasePage({
           {c.void_note ?? 'Đã hủy'}. Lý do: {c.void_reason ?? '—'}.{' '}
           {VOID_SLOT_TEXT[c.book_slot ?? ''] ?? VOID_SLOT_TEXT.noted} Hồ sơ không sửa thêm được.
         </NoticeBar>
-      ) : null}
-      {canVoid ? (
-        <div className="mb-3 flex justify-end">
-          <DmsVoidCase
-            caseId={c.id}
-            noteText={VOID_NOTE[domain.code] ?? 'Đã hủy'}
-            slot={c.book_slot}
-          />
-        </div>
       ) : null}
       {grant ? <DmsEditGrantPanel grant={grant} isAdmin={isAdmin} mine={myGrant} /> : null}
       {c.status === 'RECORDED' && !canAdminEdit && !isVoided ? (
