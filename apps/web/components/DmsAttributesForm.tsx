@@ -8,6 +8,7 @@ import { Button } from './ui/button';
 import { AttrInput } from './AttrInput';
 import { NumberDateInput } from './NumberDateInput';
 import { messageFor } from '../lib/messages';
+import { useDraftDirty } from '../lib/draft-dirty';
 
 /**
  * Nhập các cột của sổ cho BẢN NHÁP (hồ sơ hoặc giấy tờ). `method`/`url`/`extra` do trang quyết định;
@@ -36,6 +37,7 @@ export function DmsAttributesForm({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const dirty = useDraftDirty(`attrs:${url}:${legend}`, legend);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -54,6 +56,7 @@ export function DmsAttributesForm({
       const json = (await res.json().catch(() => ({}))) as { code?: string };
       if (!res.ok) return setError(messageFor(json.code));
       setSaved(true);
+      dirty.saved();
       router.refresh();
     } catch {
       setError('Không kết nối được máy chủ. Vui lòng thử lại.');
@@ -64,7 +67,15 @@ export function DmsAttributesForm({
 
   const isBook = /^(Nội dung|Giấy tờ) vào sổ/.test(legend);
   return (
-    <form onSubmit={submit} aria-label={legend} className="mb-4">
+    <form
+      onSubmit={submit}
+      onChange={() => {
+        setSaved(false);
+        dirty.onChange();
+      }}
+      aria-label={legend}
+      className="mb-4"
+    >
       <fieldset className="grid gap-x-4 gap-y-3 border-0 p-0 sm:grid-cols-2 lg:grid-cols-4">
         <legend className="mb-2 font-serif text-lg font-bold">{legend}</legend>
         {columns.map((c) => (
