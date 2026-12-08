@@ -4294,8 +4294,9 @@ td mark {
     padding: 12px 14px;
     border-bottom: 1px solid var(--line);
   }
-  .dms-inbox .dt-scroll tbody tr > th,
-  .dms-inbox .dt-scroll tbody tr > td {
+  /* Có .dt-frame để thắng luật cột dính của bảng, không thì thẻ còn bóng đổ và khoảng đệm của bảng. */
+  .dms-inbox .dt-frame .dt-scroll tbody tr > th,
+  .dms-inbox .dt-frame .dt-scroll tbody tr > td {
     position: static;
     max-width: 100%;
     height: auto;
