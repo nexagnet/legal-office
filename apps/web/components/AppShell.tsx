@@ -105,7 +105,7 @@ const SUBPAGE_HEAD: Record<string, { title: string; sub: string }> = {
     sub: 'Tìm chữ trong bản scan đã nhận dạng.',
   },
   '/dms/to-chuc-tha': {
-    title: 'Tổ chức THA',
+    title: 'Tổ chức thi hành án',
     sub: 'Hồ sơ tổ chức thi hành án (Sổ S-05).',
   },
   '/': { title: 'Tổng quan', sub: 'Hồ sơ, tài liệu, bản scan và bản trình chờ duyệt.' },

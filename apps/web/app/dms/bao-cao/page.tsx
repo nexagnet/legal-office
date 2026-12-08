@@ -59,7 +59,7 @@ function n09(rows: readonly DmsReportRow[], thvCount: number): Indicator[] {
       group: 'Thi hành án',
       label: 'Việc đã tổ chức thi hành xong',
       value: byDomain(rows, 'tochuc')?.recorded_cases ?? 0,
-      source: 'Số hồ sơ Tổ chức THA đã ghi sổ; cần trường kết quả để biết việc đã xong',
+      source: 'Số hồ sơ Tổ chức thi hành án đã ghi sổ; cần trường kết quả để biết việc đã xong',
     },
     {
       group: 'Nhân sự',
@@ -78,7 +78,7 @@ function n10(rows: readonly DmsReportRow[]): Indicator[] {
       group: 'Việc phải thi hành',
       label: 'Tổng số việc phải thi hành theo hợp đồng đã ký',
       value: tochuc,
-      source: 'Hồ sơ Tổ chức THA đã ghi sổ trong năm',
+      source: 'Hồ sơ Tổ chức thi hành án đã ghi sổ trong năm',
     },
     {
       group: 'Việc phải thi hành',
