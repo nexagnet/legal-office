@@ -45,12 +45,15 @@ function Cell({
   value,
   disabled,
   onToggle,
+  text,
 }: {
   readonly code: string;
   readonly baseline: ReadonlySet<string>;
   readonly value: ReadonlySet<string>;
   readonly disabled: boolean;
   readonly onToggle: (code: string) => void;
+  /** Tên quyền, hiện cùng hàng với ô tích (danh sách quyền không nằm trong bảng). */
+  readonly text?: string | undefined;
 }) {
   const source = permissionSource(code, baseline, value);
   // Đã có "Mọi hồ sơ" cho hành động này: ô "Hồ sơ do tôi tạo" mờ đi, không tích được. Chỉ hiển thị; dữ liệu cũ giữ nguyên.
@@ -59,7 +62,7 @@ function Cell({
   return (
     <label
       className={cn(
-        'flex min-h-9 items-center gap-2 rounded-lg px-2 py-1',
+        'perm-cell flex min-h-9 items-center gap-2 rounded-lg px-2 py-1',
         covered ? 'cursor-default opacity-50' : 'cursor-pointer',
         !covered && source === 'grant' && 'bg-brass-soft',
         !covered && source === 'revoke' && 'bg-danger-soft',
@@ -75,6 +78,7 @@ function Cell({
         onChange={() => onToggle(code)}
         aria-label={permissionLabel(code)}
       />
+      {text ? <span className="min-w-0 flex-1 text-sm">{text}</span> : null}
       {covered ? (
         <span className="text-xs text-muted">Đã gồm trong “{SCOPE_LABEL.all}”</span>
       ) : (
@@ -191,7 +195,7 @@ export function PermissionTree({
               thêm “{SCOPE_LABEL.own}”.
             </p>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[520px] border-collapse text-sm">
+              <table className="w-full min-w-[440px] border-collapse text-sm">
                 <thead>
                   <tr>
                     <th scope="col" className="py-1 text-left font-semibold text-muted">
@@ -244,8 +248,8 @@ export function PermissionTree({
                 value={value}
                 disabled={disabled}
                 onToggle={toggle}
+                text={SPECIAL_PERMISSIONS[code]}
               />
-              <span className="pl-9 text-sm text-muted">{SPECIAL_PERMISSIONS[code]}</span>
               {code === 'dms.scan.delete' && value.has(code) && !baseline.has(code) ? (
                 <p
                   role="status"
