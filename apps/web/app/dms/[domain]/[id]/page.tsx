@@ -324,8 +324,8 @@ export default async function DmsCasePage({
           Hồ sơ nháp đã được tạo, nhưng {uploadErrors.length} tệp chưa tải lên được. Hãy tải lại ở
           tab Tài liệu:
           <ul className="m-0 mt-1 list-disc pl-5">
-            {uploadErrors.map((m) => (
-              <li key={m}>{m}</li>
+            {uploadErrors.map((m, i) => (
+              <li key={`${i}-${m}`}>{m}</li>
             ))}
           </ul>
         </NoticeBar>
