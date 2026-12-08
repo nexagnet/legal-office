@@ -147,11 +147,15 @@ export default async function DmsCasePage({
   searchParams,
 }: {
   params: Promise<{ domain: string; id: string }>;
-  searchParams: Promise<{ tab?: string; file?: string; hp?: string }>;
+  searchParams: Promise<{ tab?: string; file?: string; hp?: string; loi?: string | string[] }>;
 }) {
   const { domain: slug, id } = await params;
   const sp = await searchParams;
   const tab = activeTab(sp.tab);
+  // Tệp lỗi khi vừa tạo hồ sơ (NewDmsCasePage): chỉ hiện chữ, không tin nội dung.
+  const uploadErrors = (Array.isArray(sp.loi) ? sp.loi : sp.loi ? [sp.loi] : [])
+    .slice(0, 10)
+    .map((m) => m.slice(0, 200));
   const domain = domainBySlug(slug);
   if (!domain) notFound();
   const session = await currentSession();
@@ -320,6 +324,17 @@ export default async function DmsCasePage({
           })),
         ]}
       />
+      {uploadErrors.length > 0 ? (
+        <NoticeBar>
+          Hồ sơ nháp đã được tạo, nhưng {uploadErrors.length} tệp chưa tải lên được. Hãy tải lại ở
+          tab Tài liệu:
+          <ul className="m-0 mt-1 list-disc pl-5">
+            {uploadErrors.map((m) => (
+              <li key={m}>{m}</li>
+            ))}
+          </ul>
+        </NoticeBar>
+      ) : null}
       {isVoided ? (
         <NoticeBar tone="info">
           {c.void_note ?? 'Đã hủy'}. Lý do: {c.void_reason ?? '—'}.{' '}
