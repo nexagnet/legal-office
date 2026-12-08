@@ -7,7 +7,8 @@ import type { DmsBookColumn } from '../lib/dms';
 import { caseNumberExample, numberPrefix } from '../lib/dms-number';
 import { NumberDateInput } from './NumberDateInput';
 import { autoCaseTitle } from '../lib/dms-case-title';
-import { messageFor } from '../lib/messages';
+import { failureText, responseText, timedFetch } from '../lib/client-fetch';
+import { useDraftDirty } from '../lib/draft-dirty';
 import { uploadUnclassified } from './DmsCaseActions';
 import { Button } from './ui/button';
 import { AttrInput } from './AttrInput';
@@ -46,6 +47,7 @@ export function NewDmsCasePage({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [dupWarn, setDupWarn] = useState<string | null>(null);
+  const dirty = useDraftDirty('new-case', `Tạo hồ sơ ${domainLabel}`);
   const [branches, setBranches] = useState<readonly { id: string; name: string }[]>([]);
 
   // Chi nhánh người này được cấp. Một chi nhánh: máy chủ tự gắn. Nhiều chi nhánh: phải chọn. Lỗi tải: để máy chủ quyết định.
@@ -106,7 +108,7 @@ export function NewDmsCasePage({
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch('/api/dms/cases', {
+      const res = await timedFetch('/api/dms/cases', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
@@ -122,8 +124,9 @@ export function NewDmsCasePage({
         return setError(
           res.status === 400 && !json.code
             ? 'Thông tin chưa hợp lệ, kiểm tra lại số điện thoại.'
-            : messageFor(json.code),
+            : responseText(res.status, json.code),
         );
+      dirty.saved();
       if (!json.label) return router.push(cancelHref);
       // Bản nháp đã có: tải tệp đã chọn. Tải lỗi vẫn vào hồ sơ (tab Tài liệu) để tải lại, không mất bản nháp.
       const up = files.length > 0 ? await uploadUnclassified(json.label, files) : null;
@@ -135,15 +138,20 @@ export function NewDmsCasePage({
         return router.push(`${redirectBase}/${json.label}?${q}`);
       }
       router.push(`${redirectBase}/${json.label}`);
-    } catch {
-      setError('Không kết nối được máy chủ. Vui lòng thử lại.');
+    } catch (err) {
+      setError(failureText(err));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <form onSubmit={submit} aria-label={`Tạo hồ sơ ${domainLabel}`} className="grid gap-4">
+    <form
+      onSubmit={submit}
+      onChange={dirty.onChange}
+      aria-label={`Tạo hồ sơ ${domainLabel}`}
+      className="grid gap-4"
+    >
       <p className="rounded-xl bg-[#fdf0d5] px-4 py-2 text-sm text-[#5a3d00]">
         <strong>Bản nháp</strong> · Chưa ghi Sổ {bookCode}; sửa tự do cho đến khi bấm "Xác nhận lưu
         chính thức".

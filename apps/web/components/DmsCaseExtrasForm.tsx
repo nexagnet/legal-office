@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { Button } from './ui/button';
 import { Input } from './ui/field';
-import { messageFor } from '../lib/messages';
+import { failureText, responseText, timedFetch } from '../lib/client-fetch';
 import { useDraftDirty } from '../lib/draft-dirty';
 
 /**
@@ -38,7 +38,7 @@ export function DmsCaseExtrasForm({
     setError(null);
     setSaved(false);
     try {
-      const res = await fetch(`/api/dms/cases/${caseId}/draft`, {
+      const res = await timedFetch(`/api/dms/cases/${caseId}/draft`, {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ title: val('title') || title, attributes }),
@@ -48,13 +48,13 @@ export function DmsCaseExtrasForm({
         return setError(
           res.status === 400 && !json.code
             ? 'Thông tin chưa hợp lệ, kiểm tra lại số điện thoại.'
-            : messageFor(json.code),
+            : responseText(res.status, json.code),
         );
       setSaved(true);
       dirty.saved();
       router.refresh();
-    } catch {
-      setError('Không kết nối được máy chủ. Vui lòng thử lại.');
+    } catch (err) {
+      setError(failureText(err));
     } finally {
       setBusy(false);
     }

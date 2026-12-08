@@ -21,6 +21,7 @@ import { loadOfficeName } from '../lib/office-name';
 import { currentSession, requestCookie } from '../lib/server';
 import { EthvBridge } from '../components/EthvBridge';
 import { NavWatchdog } from '../components/NavWatchdog';
+import { LeaveGuard } from '../components/LeaveGuard';
 
 export const metadata: Metadata = {
   title: 'Quản lý văn phòng',
@@ -86,6 +87,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <Suspense fallback={null}>
           <NavWatchdog />
         </Suspense>
+        <LeaveGuard />
         <AppShell
           items={items}
           tenantName={
