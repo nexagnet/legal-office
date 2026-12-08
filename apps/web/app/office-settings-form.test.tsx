@@ -14,7 +14,6 @@ const props = {
   legalName: 'A',
   displayName: 'B',
   logoVersion: null,
-  branches: [],
 };
 
 describe('Cài đặt văn phòng', () => {
