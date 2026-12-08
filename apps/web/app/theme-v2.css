@@ -2620,6 +2620,34 @@ fieldset.person-choice .person-choice-name {
     text-align: left;
     color: var(--muted);
   }
+  /* Nhãn ở cột trái, mọi dòng giá trị xếp chồng ở cột phải (dòng chính và dòng phụ không chen nhau) */
+  .dms-table[data-labels] tbody tr > td[data-label] {
+    display: grid;
+    grid-template-columns: 42% minmax(0, 1fr);
+    row-gap: 2px;
+  }
+  .dms-table[data-labels] tbody tr > td[data-label]::before {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+  }
+  .dms-table[data-labels] tbody tr > td[data-label] > * {
+    grid-column: 2;
+    justify-self: end;
+    max-width: 100%;
+  }
+  /* Ô đầu là tiêu đề thẻ: canh trái, không nhãn, không đổ bóng của cột cố định */
+  .dms-table[data-labels] tbody tr > th.dms-stt {
+    display: block;
+    text-align: left;
+    box-shadow: none !important;
+  }
+  .dms-table[data-labels] tbody tr > th.dms-stt::before {
+    content: none;
+  }
+  /* Thẻ đã có nút thao tác ở cuối, không lặp ở ô đầu */
+  .dms-table[data-labels] .dms-stt-actions {
+    display: none;
+  }
   /* Ô trống không chiếm chỗ trong thẻ */
   .dms-table[data-labels] tbody tr > td:empty {
     display: none;
@@ -2869,11 +2897,11 @@ fieldset.person-choice .person-choice-name {
 .dt-frame[data-edge-right='true']::after {
   opacity: 1;
 }
-/* Nút Xem · Tải ở cột đầu khi màn hẹp; desktop rộng dùng cột thao tác riêng */
+/* Nút Xem · Tải ở cột đầu khi màn hẹp (cột thao tác hết cố định); rộng hơn dùng cột thao tác riêng */
 .dms-stt-actions {
   display: none;
 }
-@media (max-width: 1279px) {
+@media (max-width: 1024px) {
   .dms-stt-actions {
     display: flex;
     flex-direction: column;
@@ -4013,6 +4041,11 @@ td mark {
   vertical-align: top;
   text-align: left;
 }
+/* Tên hoặc email người làm không bị bẻ giữa chữ khi cột đủ chỗ */
+.dt-scroll.activity-table tbody td.act-actor {
+  min-width: 200px;
+  overflow-wrap: break-word;
+}
 .dt-scroll.activity-table .act-time {
   white-space: nowrap;
   color: var(--muted);
@@ -4049,4 +4082,25 @@ td mark {
 }
 .dt-scroll.activity-table .act-more li {
   margin: 1px 0;
+}
+
+/* Tiêu đề dài: tối đa hai dòng, chừa chỗ cho hình trang trí; điện thoại không lặp tên ở đường dẫn */
+.topbar-h:not([hidden]) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+@media (min-width: 1200px) {
+  .topbar-title:has(.topbar-crumb) {
+    padding-right: 200px;
+  }
+}
+@media (max-width: 899px) {
+  .topbar .topbar-crumb > span:not(:only-child):last-child {
+    display: none;
+  }
+  .topbar .topbar-crumb a {
+    color: #ffffff;
+  }
 }

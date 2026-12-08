@@ -57,7 +57,7 @@ export default async function DmsBookPage({
           ['Xuất sổ nghiệp vụ', '/dms/so'],
           [`Sổ ${code}`, undefined],
         ]}
-        title={`Xuất sổ ${code} · Preview`}
+        title={`Xuất sổ ${code} · Xem trước`}
         sub="Xem trước sổ theo đúng mẫu để xuất in."
       />
       <h1 id="t" className="sr-only">

@@ -250,7 +250,7 @@ export async function ActivityView({
                 return (
                   <tr key={String(r.id)}>
                     <td className="act-time">{fmt.format(new Date(r.at))}</td>
-                    <td>{r.actor_label ?? 'Hệ thống'}</td>
+                    <td className="act-actor">{r.actor_label ?? 'Hệ thống'}</td>
                     <th scope="row" className="act-what">
                       <span className="act-title">{actionLabel(r.action)}</span>
                       {lines.map((l, k) => (

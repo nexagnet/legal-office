@@ -136,7 +136,7 @@ describe('DmsDomainTable (Figma danh sách 4 nghiệp vụ)', () => {
     expect(screen.getAllByRole('link', { name: 'Tiếp tục soạn' })).toHaveLength(1);
     expect(screen.getAllByRole('link', { name: 'Hủy nháp' })).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Chỉ xem (được cấp)' })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Upload scan' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Tải scan lên' })).toBeNull();
   });
 
   it('Tống đạt: hai hàng tiêu đề, ba cột cơ quan gộp dưới "Cơ quan giao văn bản tống đạt"', () => {
@@ -159,7 +159,7 @@ describe('DmsDomainTable (Figma danh sách 4 nghiệp vụ)', () => {
     expect(document.querySelectorAll('thead tr')).toHaveLength(2);
   });
 
-  it('thiếu scan: huy hiệu đỏ, số file nhỏ bên dưới và nút Upload scan thay cho Xem', () => {
+  it('thiếu scan: huy hiệu đỏ, số file nhỏ bên dưới và nút Tải scan lên thay cho Xem', () => {
     render(
       <DmsDomainTable
         rows={[caseRow({ scan_count: 0 })]}
@@ -175,7 +175,7 @@ describe('DmsDomainTable (Figma danh sách 4 nghiệp vụ)', () => {
     const row = screen.getAllByRole('row')[1]!;
     expect(within(row).getByText('Thiếu scan')).toBeTruthy();
     expect(within(row).getByText('0 file')).toBeTruthy();
-    expect(within(row).getByRole('link', { name: 'Upload scan' })).toBeTruthy();
+    expect(within(row).getByRole('link', { name: 'Tải scan lên' })).toBeTruthy();
     expect(within(row).queryByRole('link', { name: 'Tải' })).toBeNull();
   });
 

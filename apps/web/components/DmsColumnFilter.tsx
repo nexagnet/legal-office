@@ -135,7 +135,7 @@ export function DmsColumnFilter({
   }
 
   return (
-    <span className="group/h relative inline-block max-w-full">
+    <span className="group/h relative inline-block max-w-full pr-3">
       {head}
       <Popover.Root
         open={open}

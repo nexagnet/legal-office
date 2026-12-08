@@ -528,31 +528,31 @@ export function DmsWorkChips({ base, view, facets, domain, userId }: DmsWorkChip
       href: go({ overdue: true, returned: undefined, filter: 'chinh-thuc' }),
     });
   const RL = returnedLabels(domain);
-  // Tổ chức THA đã có chip "Chưa có biên bản N-08" (việc còn dở) nên không lặp "Chưa có N-08".
+  // Tổ chức THA đã có cặp chip "Chưa / Đã có biên bản N-08" (việc còn dở) nên không lặp cặp trả kết quả.
   if (domain !== 'tochuc')
-    items.push({
-      key: 'unreturned',
-      label: 'Chưa trả kết quả',
-      n: countOf(facets.returned, 'false'),
-      active: view.returned === false,
-      href: go({ returned: false, filter: 'chinh-thuc' }),
-    });
-  items.push(
-    {
-      key: 'returned',
-      label: RL.title,
-      n: countOf(facets.returned, 'true'),
-      active: view.returned === true,
-      href: go({ returned: true, overdue: undefined, filter: 'chinh-thuc' }),
-    },
-    {
-      key: 'missing',
-      label: 'Thiếu scan',
-      n: countOf(facets.scan, 'missing'),
-      active: view.filter === 'thieu-scan',
-      href: go({ filter: 'thieu-scan' }),
-    },
-  );
+    items.push(
+      {
+        key: 'unreturned',
+        label: 'Chưa trả kết quả',
+        n: countOf(facets.returned, 'false'),
+        active: view.returned === false,
+        href: go({ returned: false, filter: 'chinh-thuc' }),
+      },
+      {
+        key: 'returned',
+        label: RL.title,
+        n: countOf(facets.returned, 'true'),
+        active: view.returned === true,
+        href: go({ returned: true, overdue: undefined, filter: 'chinh-thuc' }),
+      },
+    );
+  items.push({
+    key: 'missing',
+    label: 'Thiếu scan',
+    n: countOf(facets.scan, 'missing'),
+    active: view.filter === 'thieu-scan',
+    href: go({ filter: 'thieu-scan' }),
+  });
   if (userId)
     items.push({
       key: 'mine',

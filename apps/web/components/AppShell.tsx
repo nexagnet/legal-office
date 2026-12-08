@@ -146,19 +146,19 @@ const SUBPAGE_HEAD: Record<string, { title: string; sub: string }> = {
     sub: 'Tồn kho, nhập và xuất vật tư.',
   },
   '/dms/so/s-01': {
-    title: 'Xuất sổ S-01 · Preview',
+    title: 'Xuất sổ S-01 · Xem trước',
     sub: 'Xem trước sổ theo đúng mẫu để xuất in.',
   },
   '/dms/so/s-02': {
-    title: 'Xuất sổ S-02 · Preview',
+    title: 'Xuất sổ S-02 · Xem trước',
     sub: 'Xem trước sổ theo đúng mẫu để xuất in.',
   },
   '/dms/so/s-04': {
-    title: 'Xuất sổ S-04 · Preview',
+    title: 'Xuất sổ S-04 · Xem trước',
     sub: 'Xem trước sổ theo đúng mẫu để xuất in.',
   },
   '/dms/so/s-05': {
-    title: 'Xuất sổ S-05 · Preview',
+    title: 'Xuất sổ S-05 · Xem trước',
     sub: 'Xem trước sổ theo đúng mẫu để xuất in.',
   },
   '/quan-tri/cai-dat': {

@@ -45,7 +45,7 @@ export function DmsNumberImport({
         Nhập số <strong>đã dùng cuối cùng</strong> trên sổ giấy (ví dụ 120 thì số kế tiếp là 121).
         Chỉ tăng, không giảm.
       </p>
-      <ul className="mt-3">
+      <ul className="mt-3 mb-0 list-none p-0">
         {sorted.map((r) => (
           <NumberRowForm key={r.kind} officeId={officeId} year={year} row={r} />
         ))}
@@ -99,7 +99,9 @@ function NumberRowForm({
   return (
     <li className="mb-3">
       <label htmlFor={inputId}>
-        <strong>{label}</strong> · {year}
+        <span>
+          <strong>{label}</strong> · {year}
+        </span>
       </label>
       <p className="muted">
         Số đang dùng: <strong>{row.lastValue}</strong>; số kế tiếp là{' '}
@@ -110,9 +112,10 @@ function NumberRowForm({
             }.`
           : ' Chưa nhập số cuối sổ giấy.'}
       </p>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Input
           id={inputId}
+          className="!w-auto min-w-0 flex-1 basis-36"
           type="number"
           min={0}
           inputMode="numeric"
@@ -120,7 +123,13 @@ function NumberRowForm({
           value={last}
           onChange={(e) => setLast(e.target.value)}
         />
-        <Button type="button" variant="secondary" loading={busy} onClick={() => void submit()}>
+        <Button
+          type="button"
+          variant="secondary"
+          className="shrink-0 whitespace-nowrap"
+          loading={busy}
+          onClick={() => void submit()}
+        >
           Lưu số cuối
         </Button>
       </div>
