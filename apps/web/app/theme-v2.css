@@ -4107,3 +4107,132 @@ td mark {
     color: #ffffff;
   }
 }
+
+/* Trình / Duyệt: tiêu đề + chọn loại một hàng, lọc + tìm một hàng, dòng bảng gọn; điện thoại mỗi dòng một thẻ. */
+@media (min-width: 900px) {
+  .content:has(> .main > .dms-inbox) > .topbar {
+    display: none;
+  }
+  .content > .main:has(> .dms-inbox) {
+    padding-top: 16px;
+  }
+}
+.dms-inbox .dms-title-row {
+  column-gap: 8px;
+}
+.dms-inbox .dms-seg {
+  align-items: center;
+  background: #e9edf5;
+}
+.dms-inbox .dms-seg a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+}
+.dms-inbox-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 8px;
+}
+.dms-inbox-bar .search-bar {
+  flex: 1 1 340px;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0;
+}
+.dms-inbox-bar .search-bar > label {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.dms-inbox-bar .search-bar input[type='search'] {
+  min-width: 0;
+  min-height: 36px !important;
+}
+.dms-inbox-bar .search-bar button[type='submit'] {
+  min-height: 36px !important;
+  padding: 0 16px !important;
+}
+.dms-inbox .dt-scroll tbody th,
+.dms-inbox .dt-scroll tbody td {
+  height: auto;
+  padding-block: 8px;
+}
+.dms-inbox .chip[data-tone='ok'] {
+  color: #1b6b3a;
+  background: var(--ok-bg);
+  border-color: transparent;
+}
+.dms-inbox .chip[data-tone='warn'] {
+  color: var(--warn-ink);
+  background: var(--warn-bg);
+  border-color: transparent;
+}
+.dms-inbox .chip[data-tone='danger'] {
+  color: var(--danger);
+  background: #fdecec;
+  border-color: transparent;
+}
+@media (max-width: 599px) {
+  .dms-inbox-bar .dms-seg {
+    flex: 1 1 100%;
+  }
+  .dms-inbox .dt-toolbar {
+    display: none;
+  }
+  .dms-inbox .dt-scroll {
+    max-height: none;
+    overflow: visible;
+  }
+  .dms-inbox .dt-scroll table,
+  .dms-inbox .dt-scroll tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .dms-inbox .dt-scroll thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .dms-inbox .dt-scroll tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .dms-inbox .dt-scroll tbody tr > th,
+  .dms-inbox .dt-scroll tbody tr > td {
+    position: static;
+    max-width: 100%;
+    height: auto;
+    padding: 0;
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+  .dms-inbox .dt-scroll tbody tr > th:first-child {
+    flex: 1 0 100%;
+    text-align: left;
+  }
+  .dms-inbox .dt-scroll tbody tr > ::before,
+  .dms-inbox .dt-scroll tbody tr > ::after,
+  .dms-inbox .dt-frame::before,
+  .dms-inbox .dt-frame::after {
+    content: none;
+  }
+  .dms-inbox .dt-scroll .chip {
+    min-height: 0;
+    padding: 2px 10px;
+    font-size: 12px;
+  }
+}
