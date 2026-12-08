@@ -482,6 +482,8 @@ const countOf = (list: DmsFacetCounts['open'], value: string): number =>
  */
 export function DmsWorkChips({ base, view, facets, domain, userId }: DmsWorkChipsProps) {
   const labels = WORK_LABEL[domain];
+  // Văn thư chỉ có "Tất cả" và "Thiếu scan": không trả kết quả, không Thừa hành viên.
+  const vanThu = domain.startsWith('vt');
   const go = (patch: Partial<DmsView>) => viewHref(base, { ...view, ...patch });
   const mine = Boolean(userId) && view.thv?.length === 1 && view.thv[0] === userId;
   const items: { key: string; label: string; n?: number; active: boolean; href: string }[] = [
@@ -529,7 +531,7 @@ export function DmsWorkChips({ base, view, facets, domain, userId }: DmsWorkChip
     });
   const RL = returnedLabels(domain);
   // Tổ chức THA đã có cặp chip "Chưa / Đã có biên bản N-08" (việc còn dở) nên không lặp cặp trả kết quả.
-  if (domain !== 'tochuc')
+  if (domain !== 'tochuc' && !vanThu)
     items.push(
       {
         key: 'unreturned',
@@ -553,7 +555,7 @@ export function DmsWorkChips({ base, view, facets, domain, userId }: DmsWorkChip
     active: view.filter === 'thieu-scan',
     href: go({ filter: 'thieu-scan' }),
   });
-  if (userId)
+  if (userId && !vanThu)
     items.push({
       key: 'mine',
       label: 'Việc của tôi',

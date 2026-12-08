@@ -2091,41 +2091,6 @@ fieldset.person-choice .person-choice-name {
     padding: 8px 20px 24px;
   }
 }
-.dms-list .kpi-strip {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  margin: 0 0 46px;
-}
-.dms-list .kpi {
-  min-height: 87px;
-  padding: 14px 22px 0;
-}
-.dms-list .kpi::before {
-  inset: 0 auto auto 0;
-  height: 51px;
-}
-.dms-list .kpi dt {
-  font-size: 14px;
-  line-height: 16px;
-}
-.dms-list .kpi dd {
-  margin: 2px 0 0;
-  font-size: 32px;
-  line-height: 41px;
-}
-.dms-list .kpi:nth-child(2) {
-  --kpi: var(--ok);
-}
-.dms-list[data-domain='tongdat'] .kpi:first-child {
-  --kpi: var(--d-tongdat);
-}
-.dms-list[data-domain='xacminh'] .kpi:first-child {
-  --kpi: var(--d-xacminh);
-}
-.dms-list[data-domain='tochuc'] .kpi:first-child {
-  --kpi: var(--d-tha);
-}
-
 /* Chip lọc mềm + nút Xuất sổ / Tạo hồ sơ cùng một hàng */
 .tabs-soft-row {
   display: flex;
@@ -2274,16 +2239,6 @@ fieldset.person-choice .person-choice-name {
 .dms-table {
   table-layout: fixed;
   width: 100%;
-  /* Cột đủ rộng để đọc: dưới ngưỡng này bảng cuộn ngang, cột đầu và cột thao tác vẫn cố định */
-  min-width: calc(var(--dms-min, 1000px) * 1.15);
-}
-@media (min-width: 1440px) {
-  .dms-table {
-    min-width: 0;
-  }
-  border-collapse: collapse;
-  border-spacing: 0;
-  font-size: 12px;
 }
 .dms-table th,
 .dms-table td {
@@ -2473,17 +2428,6 @@ fieldset.person-choice .person-choice-name {
   }
 }
 @media (max-width: 899px) {
-  .dms-list .kpi-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-    margin-bottom: 24px;
-  }
-  .dms-list .kpi {
-    padding: 12px 14px 0 18px;
-  }
-  .dms-list .kpi dd {
-    font-size: 26px;
-  }
   .tabs-soft-row,
   .dms-list .dms-filters {
     margin-bottom: 16px;
@@ -2499,36 +2443,6 @@ fieldset.person-choice .person-choice-name {
  * Thẻ số và chip lọc thành một hàng vuốt ngang; nút Xuất sổ / Tạo hồ sơ chiếm hàng riêng, đủ lớn để bấm.
  */
 @media (max-width: 599px) {
-  .dms-list .kpi-strip {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 12px;
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
-    scrollbar-width: none;
-  }
-  .dms-list .kpi-strip::-webkit-scrollbar {
-    display: none;
-  }
-  .dms-list .kpi {
-    flex: 0 0 132px;
-    min-height: 0;
-    padding: 8px 12px 6px 16px;
-    scroll-snap-align: start;
-  }
-  .dms-list .kpi::before {
-    height: 100%;
-    width: 4px;
-  }
-  .dms-list .kpi dt {
-    font-size: 12px;
-    line-height: 15px;
-  }
-  .dms-list .kpi dd {
-    margin: 0;
-    font-size: 22px;
-    line-height: 28px;
-  }
   .tabs-soft-row {
     gap: 8px;
     margin-bottom: 10px;
@@ -3619,16 +3533,92 @@ td mark {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 10px 16px;
+  margin: 0 0 12px;
 }
-.dms-title-row > button,
-.dms-title-row > a {
-  min-height: 40px !important;
-  padding: 0 20px !important;
-  font-size: 15px !important;
-  font-weight: 700;
-  border-radius: 8px !important;
+.main .dms-title-row h1 {
+  margin: 0;
+  font-size: 24px;
+}
+.dms-title-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.dms-seg-n {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.dms-note {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+/* Một tiêu đề duy nhất cho danh sách hồ sơ: máy tính bỏ dải đầu trang (kèm tranh), điện thoại giữ dải đó (có nút Menu) và ẩn h1. */
+@media (min-width: 900px) {
+  .content:has(> .main > .dms-list) > .topbar {
+    display: none;
+  }
+  .content > .main:has(> .dms-list) {
+    padding-top: 16px;
+  }
+}
+@media (max-width: 899px) {
+  .main .dms-title-row h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .dms-title-actions {
+    margin-left: 0;
+  }
+}
+/* Trang chỉ có 10 dòng: cuộn cả trang, không thêm thanh cuộn dọc trong bảng. */
+.dms-list .dms-table-wrap {
+  max-height: none;
+}
+/* Cột đủ rộng để đọc: dưới ngưỡng này bảng cuộn ngang, cột đầu và cột thao tác vẫn cố định. Màn rộng co thêm cho vừa khung. */
+@media (min-width: 600px) {
+  .dt-scroll table.dms-table {
+    min-width: calc(var(--dms-min, 1000px) * 0.92);
+  }
+}
+@media (min-width: 1440px) {
+  .dt-scroll table.dms-table {
+    min-width: calc(var(--dms-min, 1000px) * 0.82);
+  }
+}
+/* Cột Tài liệu co hẹp: nhãn dài xuống dòng thay vì chui dưới cột thao tác cố định. */
+.dt-scroll table.dms-table .dms-scan .dms-pill {
+  max-width: 100%;
+  white-space: normal;
+}
+.dms-title-row .dms-seg {
+  align-items: center;
+  background: #e9edf5;
+}
+.dms-title-row .dms-seg a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+}
+.dms-tb .dms-tb-actions .dms-pop > summary,
+.dms-tb .dms-tb-actions > a {
+  min-height: 34px;
+  font-size: 13px;
+}
+.dms-tb-form .dms-select {
+  max-width: 190px;
+}
+.dms-tb-row > .dms-tb-form {
+  flex: 1 1 520px;
 }
 .dms-tb {
   display: flex;
@@ -3756,6 +3746,19 @@ td mark {
   }
   .dms-tb-actions {
     margin-left: 0;
+  }
+}
+/* Điện thoại: chip việc cần làm thành một hàng vuốt ngang, để bảng không bị đẩy xuống sâu. */
+@media (max-width: 599px) {
+  .dms-tb .dms-work-chips {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .dms-tb .dms-work-chip {
+    flex: 0 0 auto;
   }
 }
 
