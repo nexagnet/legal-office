@@ -4,6 +4,7 @@ import {
   encodeWords,
   highlightsFor,
   matchBoxes,
+  phraseBoxes,
   wordsFromBboxHtml,
   wordsFromTsv,
 } from './boxes';
@@ -77,6 +78,31 @@ describe('matchBoxes', () => {
   });
 });
 
+describe('phraseBoxes', () => {
+  const w = (t: string, x: number) => ({ t, x, y: 0, w: 0.05, h: 0.02 });
+  const line = [
+    w('Nghĩa', 0.1),
+    w('vụ:', 0.2),
+    w('Nguyễn', 0.3),
+    w('Đức', 0.4),
+    w('Nghĩa.', 0.5),
+    w('Đức', 0.6),
+  ];
+  it('chỉ tô các chữ của đúng cụm, không tô chữ lẻ ngoài cụm', () => {
+    expect(phraseBoxes(line, ['nguyen', 'duc', 'nghia']).map((b) => b.x)).toEqual([0.3, 0.4, 0.5]);
+  });
+  it('từ cuối khớp tiền tố, từ trước phải khớp trọn từ, đúng thứ tự', () => {
+    expect(phraseBoxes(line, ['duc', 'ngh']).map((b) => b.x)).toEqual([0.4, 0.5]);
+    expect(phraseBoxes(line, ['nguy', 'duc'])).toEqual([]);
+    expect(phraseBoxes(line, ['nghia', 'duc']).map((b) => b.x)).toEqual([0.5, 0.6]);
+  });
+  it('chữ OCR dính nhiều mảnh vẫn khớp cụm, cụm có thể kéo qua hai dòng', () => {
+    expect(
+      phraseBoxes([w('nguyen,duc', 0.1), w('nghia', 0.2)], ['nguyen', 'duc', 'nghia']),
+    ).toHaveLength(2);
+  });
+});
+
 describe('highlightsFor', () => {
   const rows = [
     { page: 1, words: '10 10 100 20 xin' },
@@ -88,6 +114,22 @@ describe('highlightsFor', () => {
     expect(h.pages).toHaveLength(1);
     expect(h.pages[0]).toMatchObject({ page: 3 });
     expect(h.pages[0]?.boxes).toHaveLength(2);
+  });
+  it('nhiều từ khoá: có trang chứa đúng cụm thì chỉ trả trang đó và chỉ tô cụm', () => {
+    const r = [
+      { page: 1, words: '10 10 100 20 nghĩa\n200 10 100 20 vụ' },
+      {
+        page: 2,
+        words: '10 10 100 20 Nguyễn\n200 10 100 20 Đức\n400 10 100 20 Nghĩa\n600 10 100 20 Đức',
+      },
+    ];
+    const h = highlightsFor(r, 'nguyễn đức nghĩa');
+    expect(h.pages.map((p) => p.page)).toEqual([2]);
+    expect(h.pages[0]?.boxes).toHaveLength(3);
+  });
+  it('nhiều từ khoá nhưng không trang nào có đúng cụm thì tô từng chữ khớp', () => {
+    const r = [{ page: 1, words: '10 10 100 20 Nguyễn\n200 10 100 20 văn\n400 10 100 20 Nghĩa' }];
+    expect(highlightsFor(r, 'nguyễn nghĩa').pages[0]?.boxes).toHaveLength(2);
   });
   it('chưa có khung lưu thì indexed = false', () => {
     expect(highlightsFor([], 'tong')).toEqual({ indexed: false, pages: [] });

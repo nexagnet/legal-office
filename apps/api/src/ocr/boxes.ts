@@ -147,21 +147,60 @@ export function matchBoxes(words: readonly OcrWord[], terms: readonly string[]):
   return out;
 }
 
+/**
+ * Khung của các lần xuất hiện ĐÚNG CỤM từ khoá: các chữ đứng liền nhau theo thứ tự đọc (hết dòng thì sang dòng tiếp), từ
+ * khoá trước khớp trọn từ, từ khoá cuối khớp tiền tố (như `matchBoxes`). Một chữ OCR có thể chứa nhiều mảnh [a-z0-9]+
+ * ("nguyen,duc") nên so theo mảnh. Chỉ có một từ khoá thì cũng là từng chữ khớp.
+ */
+export function phraseBoxes(words: readonly OcrWord[], terms: readonly string[]): Box[] {
+  const n = terms.length;
+  if (n === 0) return [];
+  const pieces: { readonly p: string; readonly at: number }[] = [];
+  words.forEach((w, at) => {
+    for (const p of toSearchText(w.t).match(/[a-z0-9]+/g) ?? []) pieces.push({ p, at });
+  });
+  const hit = new Set<number>();
+  for (let i = 0; i + n <= pieces.length; i++) {
+    let ok = true;
+    for (let k = 0; k < n && ok; k++) {
+      const p = (pieces[i + k] as { p: string }).p;
+      const t = terms[k] as string;
+      ok = k === n - 1 ? p.startsWith(t) : p === t;
+    }
+    if (!ok) continue;
+    for (let k = 0; k < n; k++) hit.add((pieces[i + k] as { at: number }).at);
+  }
+  return [...hit]
+    .sort((a, b) => a - b)
+    .map((at) => {
+      const w = words[at] as OcrWord;
+      return { x: w.x, y: w.y, w: w.w, h: w.h };
+    });
+}
+
 export interface HighlightPage {
   readonly page: number;
   readonly boxes: readonly Box[];
 }
 
-/** Gom khung khớp theo trang; chỉ giữ trang có khớp. `rows` là các dòng (page, words) đã lưu. */
+/**
+ * Gom khung khớp theo trang; chỉ giữ trang có khớp. `rows` là các dòng (page, words) đã lưu.
+ * Nhiều từ khoá: ưu tiên đúng cụm. Có trang nào chứa cụm thì chỉ trả các trang đó và chỉ tô các chữ của cụm
+ * (không tô rải rác từng chữ lẻ như "nghĩa" trong "nghĩa vụ"). Không trang nào chứa cụm thì mới tô từng chữ khớp.
+ */
 export function highlightPages(
   rows: readonly { readonly page: number; readonly words: string }[],
   query: string,
 ): HighlightPage[] {
   const terms = searchTerms(query);
-  return rows
-    .map((r) => ({ page: r.page, boxes: matchBoxes(decodeWords(r.words), terms) }))
-    .filter((p) => p.boxes.length > 0)
-    .sort((a, b) => a.page - b.page);
+  const decoded = rows.map((r) => ({ page: r.page, words: decodeWords(r.words) }));
+  const keep = (list: readonly { page: number; boxes: Box[] }[]): HighlightPage[] =>
+    list.filter((p) => p.boxes.length > 0).sort((a, b) => a.page - b.page);
+  if (terms.length > 1) {
+    const phrase = keep(decoded.map((r) => ({ page: r.page, boxes: phraseBoxes(r.words, terms) })));
+    if (phrase.length > 0) return phrase;
+  }
+  return keep(decoded.map((r) => ({ page: r.page, boxes: matchBoxes(r.words, terms) })));
 }
 
 export interface Highlights {
