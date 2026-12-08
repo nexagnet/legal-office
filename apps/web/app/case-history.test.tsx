@@ -118,7 +118,7 @@ describe('loadCaseHistory', () => {
     );
     const cell = screen.getByText(/đến/).closest('td')!;
     const text = cell.textContent ?? '';
-    expect(text.indexOf(' 1/12/26')).toBeGreaterThanOrEqual(0);
-    expect(text.indexOf(' 1/12/26')).toBeLessThan(text.indexOf(' 3/12/26'));
+    expect(text.indexOf(' 01/12/2026')).toBeGreaterThanOrEqual(0);
+    expect(text.indexOf(' 01/12/2026')).toBeLessThan(text.indexOf(' 03/12/2026'));
   });
 });

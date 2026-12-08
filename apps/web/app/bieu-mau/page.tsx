@@ -15,7 +15,12 @@ interface FormRow {
   readonly registeredAt: string;
 }
 
-const day = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
+const day = new Intl.DateTimeFormat('vi-VN', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  timeZone: 'Asia/Ho_Chi_Minh',
+});
 
 async function load(cookie: string | null, officeId: string): Promise<FormRow[] | 'error'> {
   try {

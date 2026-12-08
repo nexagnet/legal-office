@@ -12,8 +12,11 @@ import { currentSession, requestCookie } from '../../../../lib/server';
 export const dynamic = 'force-dynamic';
 
 const fmt = new Intl.DateTimeFormat('vi-VN', {
-  dateStyle: 'short',
-  timeStyle: 'short',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
   timeZone: 'Asia/Ho_Chi_Minh',
 });
 const TONE = { PENDING: 'warn', APPROVED: 'ok', REJECTED: 'danger' } as const;

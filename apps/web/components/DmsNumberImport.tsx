@@ -19,11 +19,16 @@ export const KIND_LABEL: Readonly<Record<string, string>> = {
   'S-01': 'Sổ Tống đạt (S-01)',
   'S-02': 'Sổ Vi bằng (S-02)',
   'S-04': 'Sổ Xác minh điều kiện THA (S-04)',
-  'S-05': 'Sổ Tổ chức THA (S-05)',
+  'S-05': 'Sổ Tổ chức thi hành án (S-05)',
 };
 const ORDER = ['S-01', 'S-02', 'S-04', 'S-05'];
 
-const day = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
+const day = new Intl.DateTimeFormat('vi-VN', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  timeZone: 'Asia/Ho_Chi_Minh',
+});
 
 /**
  * Nhập số cuối của sổ giấy cho từng sổ DMS trong một năm. Chỉ Admin; chỉ tiến, không lùi; mỗi lần nhập được ghi lại.
