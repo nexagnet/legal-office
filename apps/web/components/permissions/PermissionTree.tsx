@@ -117,14 +117,15 @@ export function PermissionTree({
   const setDomain = (domain: string, on: boolean) => {
     if (disabled) return;
     const next = new Set(value);
-    // Chọn hết chỉ tick các hành động đang hiện. Bỏ hết phải bỏ cả hành động đã ẩn (vd. "Đề nghị sửa đổi") mà nhóm còn cho,
-    // nếu không quyền ẩn đó vẫn còn trong tập quyền dù cột đếm báo 0.
-    for (const [action] of on ? PERMISSION_ACTIONS_SHOWN : PERMISSION_ACTIONS)
-      for (const scope of ['own', 'all'] as const) {
-        const code = `${domain}.${action}.${scope}`;
-        if (on) next.add(code);
-        else next.delete(code);
-      }
+    // Chọn hết chỉ tick "Mọi hồ sơ" của các hành động đang hiện (đã gồm hồ sơ do chính người đó tạo, không tick thừa cột kia;
+    // quyền "do tôi tạo" đã có sẵn thì giữ nguyên). Bỏ hết phải bỏ cả hai cột và cả hành động đã ẩn (vd. "Đề nghị sửa đổi")
+    // mà nhóm còn cho, nếu không quyền ẩn đó vẫn còn trong tập quyền dù cột đếm báo 0.
+    if (on) {
+      for (const [action] of PERMISSION_ACTIONS_SHOWN) next.add(`${domain}.${action}.all`);
+    } else {
+      for (const [action] of PERMISSION_ACTIONS)
+        for (const scope of ['own', 'all'] as const) next.delete(`${domain}.${action}.${scope}`);
+    }
     onChange(next);
   };
   const specials = Object.keys(SPECIAL_PERMISSIONS).filter(isOverridable);
@@ -145,10 +146,10 @@ export function PermissionTree({
       aria-label="Cây quyền chi tiết theo nghiệp vụ"
     >
       {PERMISSION_DOMAINS.map(([domain, title]) => {
-        const codes = PERMISSION_ACTIONS_SHOWN.flatMap(([a]) =>
-          (['own', 'all'] as const).map((s) => `${domain}.${a}.${s}`),
-        );
-        const ticked = codes.filter((c) => value.has(c)).length;
+        // Đếm theo hành động: có "Mọi hồ sơ" hoặc "do tôi tạo" đều tính là đã có.
+        const ticked = PERMISSION_ACTIONS_SHOWN.filter(([a]) =>
+          (['own', 'all'] as const).some((s) => value.has(`${domain}.${a}.${s}`)),
+        ).length;
         return (
           <details
             key={domain}
@@ -162,7 +163,7 @@ export function PermissionTree({
             <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-1 font-serif text-base font-semibold">
               <span>{title}</span>
               <span className="font-sans text-sm font-normal text-muted">
-                Đang có {ticked}/{codes.length} quyền
+                Đang có {ticked}/{PERMISSION_ACTIONS_SHOWN.length} hành động
               </span>
             </summary>
             <div className="flex flex-wrap items-center justify-end gap-2 text-sm text-muted">
