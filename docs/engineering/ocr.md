@@ -48,3 +48,25 @@ Mẫu tổng hợp dùng phông in sạch nên chỉ cho thấy engine đọc đ
 ## OCR tài liệu cũ (tải từ giao diện)
 
 Worker `lo-ocr` còn nhận việc OCR cho tài liệu cũ tải từ giao diện, **chỉ khi `LEGACY_OCR_ENABLED=1`** (mặc định tắt). Việc của hồ sơ luôn làm trước và không phụ thuộc biến này. Tìm kiếm tài liệu cũ bật bằng `LEGACY_SEARCH_ENABLED` ở API. Chi tiết: [legacy-import.md](../architecture/legacy-import.md).
+
+## Bổ sung khung chữ cho kết quả OCR cũ (chạy một lần)
+
+Từ migration 0155, OCR lưu thêm khung từng chữ (bảng `dms_ocr_boxes`) để tô sáng chữ khi mở tệp từ kết quả tìm trong scan. Kết quả OCR có trước đó chưa có khung. Lệnh dưới đây OCR lại **một lần** các tệp đó chỉ để lấy khung. Không có nút trên giao diện.
+
+- Không đổi chữ OCR đã lưu (`dms_ocr_results`, `dms_legacy_ocr`), không đụng tệp gốc, không ghi vào bảng bất biến; chỉ ghi `dms_ocr_boxes` qua `dms_ocr_boxes_put`. Danh sách việc lấy từ hàm `dms_ocr_boxes_pending` (migration 0156): kết quả `DONE` chưa có khung, duyệt theo id tăng dần.
+- Chạy lại an toàn: kết quả đã có khung bị bỏ qua. Tệp lỗi hoặc thiếu chỉ bị đếm, không dừng cả lượt; chạy lại sẽ thử tiếp.
+- Chạy nhẹ: một tệp một lúc, nghỉ `OCR_BACKFILL_PAUSE_SECONDS` (mặc định 2 giây) giữa hai tệp, chờ khi RAM trống dưới `OCR_MIN_FREE_MB`, và `docker compose run` thừa hưởng trần RAM/CPU và `cpu_shares` thấp của service `ocr`.
+
+Biến: `OCR_BACKFILL_BOXES=1` (bật chế độ này), `OCR_BACKFILL_DRY_RUN=1` (chỉ đếm), `OCR_BACKFILL_LIMIT=n` (chạy thử n tệp), `OCR_BACKFILL_PAUSE_SECONDS`.
+
+Trên server production (sau khi bản có migration 0156 đã được deploy), từ `/opt/legal-office`, thêm `-f deploy/docker-compose.local-files.yml` khi `FILE_STORE=local`:
+
+```sh
+cd /opt/legal-office
+C="docker compose --env-file .env -f deploy/docker-compose.yml -f deploy/docker-compose.local-files.yml"
+TAG=$(cat .current-tag) $C run --rm -e OCR_BACKFILL_BOXES=1 -e OCR_BACKFILL_DRY_RUN=1 ocr   # đếm trước
+TAG=$(cat .current-tag) $C run --rm -e OCR_BACKFILL_BOXES=1 -e OCR_BACKFILL_LIMIT=3 ocr      # thử 3 tệp
+TAG=$(cat .current-tag) $C run --rm -d -e OCR_BACKFILL_BOXES=1 ocr                           # chạy hết (nền)
+```
+
+Dòng cuối của log: `ocr-boxes: xong. Đã xét N, ghi khung W, không có chữ X, thiếu tệp Y, lỗi Z`.
