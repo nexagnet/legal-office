@@ -34,12 +34,13 @@ describe('PermissionTree: Chọn hết / Bỏ hết theo nghiệp vụ', () => {
     expect(within(block('Vi bằng')).getAllByText('Bỏ riêng')).toHaveLength(10);
   });
 
-  it('Chọn hết tick đủ 10 quyền ở cả hai cột, quyền chưa thuộc nhóm hiện "Thêm riêng"', () => {
+  it('Chọn hết tick đủ 10 quyền; "Mọi hồ sơ" hiện "Thêm riêng", ô "do tôi tạo" mờ vì đã được gồm', () => {
     render(<Harness baseline={new Set()} initial={new Set()} />);
     fireEvent.click(within(block('Tống đạt')).getByRole('button', { name: 'Chọn hết' }));
     expect(codes('tongdat', PERMISSION_ACTIONS_SHOWN).every((c) => latest.has(c))).toBe(true);
     expect([...latest].filter((c) => c.startsWith('tongdat.'))).toHaveLength(10);
-    expect(within(block('Tống đạt')).getAllByText('Thêm riêng')).toHaveLength(10);
+    expect(within(block('Tống đạt')).getAllByText('Thêm riêng')).toHaveLength(5);
+    expect(within(block('Tống đạt')).getAllByText(/Đã gồm trong/)).toHaveLength(5);
   });
 
   it('Bỏ hết rồi Chọn hết trả về nền của nhóm (đủ quyền hiện)', () => {

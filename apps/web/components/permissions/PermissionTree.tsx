@@ -11,6 +11,7 @@ import {
   SCAN_DELETE_WARNING,
   SPECIAL_PERMISSIONS,
   isOverridable,
+  parsePermission,
   permissionLabel,
   permissionSource,
   type PermissionSource,
@@ -29,6 +30,15 @@ function SourcePill({ source }: { readonly source: PermissionSource }) {
   return <Pill tone={SOURCE_TONE[source]}>{PERMISSION_SOURCE_LABEL[source]}</Pill>;
 }
 
+/**
+ * Quyền "mọi hồ sơ" (`.all`) đã gồm cả hồ sơ do chính người đó tạo (DB: `dms_authorize` cho qua khi có `.all`), nên quyền
+ * "hồ sơ do tôi tạo" (`.own`) cùng hành động là thừa. Trả mã `.all` tương ứng, hoặc null nếu không áp dụng.
+ */
+function coveringCode(code: string): string | null {
+  const p = parsePermission(code);
+  return p?.scope === 'own' ? `${p.domain}.${p.action}.all` : null;
+}
+
 function Cell({
   code,
   baseline,
@@ -43,24 +53,33 @@ function Cell({
   readonly onToggle: (code: string) => void;
 }) {
   const source = permissionSource(code, baseline, value);
+  // Đã có "Mọi hồ sơ" cho hành động này: ô "Hồ sơ do tôi tạo" mờ đi, không tích được. Chỉ hiển thị; dữ liệu cũ giữ nguyên.
+  const wider = coveringCode(code);
+  const covered = wider !== null && value.has(wider);
   return (
     <label
       className={cn(
-        'flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 py-1',
-        source === 'grant' && 'bg-brass-soft',
-        source === 'revoke' && 'bg-danger-soft',
-        disabled && 'cursor-not-allowed opacity-60',
+        'flex min-h-9 items-center gap-2 rounded-lg px-2 py-1',
+        covered ? 'cursor-default opacity-50' : 'cursor-pointer',
+        !covered && source === 'grant' && 'bg-brass-soft',
+        !covered && source === 'revoke' && 'bg-danger-soft',
+        !covered && disabled && 'cursor-not-allowed opacity-60',
       )}
+      data-covered={covered ? 'true' : undefined}
     >
       <input
         type="checkbox"
         className="size-5 shrink-0 accent-[var(--accent)]"
         checked={value.has(code)}
-        disabled={disabled}
+        disabled={disabled || covered}
         onChange={() => onToggle(code)}
         aria-label={permissionLabel(code)}
       />
-      <SourcePill source={source} />
+      {covered ? (
+        <span className="text-xs text-muted">Đã gồm trong “{SCOPE_LABEL.all}”</span>
+      ) : (
+        <SourcePill source={source} />
+      )}
     </label>
   );
 }
@@ -88,6 +107,8 @@ export function PermissionTree({
 }) {
   const toggle = (code: string) => {
     if (disabled || !isOverridable(code)) return;
+    const wider = coveringCode(code);
+    if (wider && value.has(wider)) return;
     const next = new Set(value);
     if (next.has(code)) next.delete(code);
     else next.add(code);
@@ -164,6 +185,10 @@ export function PermissionTree({
                 </button>
               </span>
             </div>
+            <p className="m-0 px-1 text-sm text-muted">
+              Chọn “{SCOPE_LABEL.all}” thì đã gồm cả hồ sơ do chính người đó tạo, không cần tích
+              thêm “{SCOPE_LABEL.own}”.
+            </p>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[520px] border-collapse text-sm">
                 <thead>
