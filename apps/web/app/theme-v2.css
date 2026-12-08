@@ -3762,6 +3762,93 @@ td mark {
   }
 }
 
+/* Chi tiết hồ sơ: một tiêu đề, trạng thái là huy hiệu (không giống nút), thao tác hiếm nằm trong "Thêm". */
+.dms-case-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px;
+}
+.main .dms-case-head a.dms-case-back {
+  display: inline-block;
+  min-height: 0;
+  font-size: 13px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.main .dms-case-head h1 {
+  display: -webkit-box;
+  margin: 2px 0 6px;
+  overflow: hidden;
+  font-size: 24px;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.dms-case-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.dms-case-name {
+  min-width: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.dms-badge[data-tone] {
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 6px;
+}
+.dms-badge[data-tone='ok'] {
+  color: #13653f;
+  background: #dff3e6;
+}
+.dms-badge[data-tone='warn'] {
+  color: #5a3d00;
+  background: #fdf0d5;
+}
+.dms-badge[data-tone='danger'] {
+  color: #a3261b;
+  background: #fde8e5;
+}
+.dms-case-more {
+  flex: 0 0 auto;
+}
+.dms-case-more > summary {
+  font-size: 13px;
+  font-weight: 600;
+}
+.dms-case-more .dms-menu > button {
+  width: 100%;
+}
+@media (min-width: 900px) {
+  .content:has(> .main > .dms-case) > .topbar {
+    display: none;
+  }
+  .content > .main:has(> .dms-case) {
+    padding-top: 16px;
+  }
+}
+@media (max-width: 899px) {
+  .main .dms-case-head a.dms-case-back {
+    display: none;
+  }
+  .main .dms-case-head h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 /* Báo cáo tổng hợp: nhóm chỉ tiêu, số liệu to, so với năm trước */
 .bao-cao-tools {
   display: flex;
