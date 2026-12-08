@@ -414,7 +414,7 @@ export function DmsDraftActions({
             open={confirming}
             onOpenChange={setConfirming}
             title="Xác nhận lưu chính thức"
-            description="Sau khi lưu chính thức, hồ sơ không thể sửa trực tiếp hay xóa. Chỉ Admin sửa được nội dung (có lý do); nhân viên chỉ tải thêm scan."
+            description="Sau khi lưu chính thức, hồ sơ không thể sửa trực tiếp. Nhân viên chỉ tải thêm scan; chỉ Admin sửa được nội dung (có lý do) hoặc xóa hồ sơ khỏi sổ (dữ liệu vẫn được giữ trong hệ thống)."
             confirmLabel="Lưu chính thức"
             busy={busy}
             onConfirm={() => {

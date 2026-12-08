@@ -53,10 +53,11 @@ export function CaseHistoryTable({
               {groups.map((g) => (
                 <tr key={g.first.id}>
                   <td className="whitespace-nowrap">
-                    {fmt.format(new Date(g.first.at))}
+                    {/* Dòng gộp: hiện từ lần ĐẦU (cũ nhất) đến lần CUỐI (mới nhất); danh sách xếp mới nhất trước nên `last` là cũ nhất. */}
+                    {fmt.format(new Date(g.count > 1 ? g.last.at : g.first.at))}
                     {g.count > 1 ? (
                       <span className="block text-xs text-muted">
-                        đến {fmt.format(new Date(g.last.at))}
+                        đến {fmt.format(new Date(g.first.at))}
                       </span>
                     ) : null}
                   </td>

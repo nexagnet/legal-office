@@ -290,15 +290,10 @@ export default async function DmsCasePage({
       <p className="mb-3 flex flex-wrap items-center gap-2">
         <span
           className="chip"
-          data-tone={isDraft ? 'warn' : c.status === 'CANCELLED' ? 'danger' : 'ok'}
+          data-tone={isDraft ? 'warn' : c.status === 'CANCELLED' || isVoided ? 'danger' : 'ok'}
         >
-          {STATUS[c.status]}
+          {isVoided ? (c.void_note ?? 'Đã hủy') : STATUS[c.status]}
         </span>
-        {isVoided ? (
-          <span className="chip" data-tone="danger">
-            {c.void_note ?? 'Đã hủy'}
-          </span>
-        ) : null}
         <span className="chip" data-tone="info">
           {c.document_count} tài liệu
         </span>
@@ -329,8 +324,8 @@ export default async function DmsCasePage({
           Hồ sơ nháp đã được tạo, nhưng {uploadErrors.length} tệp chưa tải lên được. Hãy tải lại ở
           tab Tài liệu:
           <ul className="m-0 mt-1 list-disc pl-5">
-            {uploadErrors.map((m) => (
-              <li key={m}>{m}</li>
+            {uploadErrors.map((m, i) => (
+              <li key={`${i}-${m}`}>{m}</li>
             ))}
           </ul>
         </NoticeBar>

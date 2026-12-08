@@ -33,3 +33,8 @@ export const dateOnly = (v: unknown): string => {
   const s = v === null || v === undefined ? '' : String(v).trim();
   return DATE_ONLY.test(s) ? s.replace(/^ngày\s*/i, '') : s;
 };
+
+/** Ví dụ số hồ sơ theo nghiệp vụ, để giải thích trên màn tạo hồ sơ (STT 30 → "030/2026/VB-THV"; mỗi nghiệp vụ ký hiệu riêng). */
+export function caseNumberExample(domain: string, year: number): string {
+  return `030/${year}/${CODE_OF_DOMAIN[domain] ?? '?'}`;
+}

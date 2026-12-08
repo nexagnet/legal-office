@@ -81,4 +81,18 @@ describe('DmsAllCases', () => {
       '/dms/cua-toi',
     );
   });
+
+  it('hồ sơ đã hủy chỉ hiện nhãn "Đã hủy", không hiện thêm "Đã ghi sổ"', () => {
+    render(
+      <DmsAllCases
+        rows={[row({ status: 'RECORDED', voided: true, void_note: 'Đã hủy vi bằng' })]}
+        total={1}
+        page={1}
+        basePath="/dms/cua-toi"
+        emptyText="x"
+      />,
+    );
+    expect(screen.getByText('Đã hủy vi bằng')).toBeTruthy();
+    expect(screen.queryByText('Đã ghi sổ')).toBeNull();
+  });
 });
