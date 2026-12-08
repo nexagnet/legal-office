@@ -7,6 +7,7 @@ import { OTHER_KIND } from '../lib/dms-other-kind';
 import { FileActions, UploadButton, type CompareFile } from './DmsFileActions';
 import { ocrApplies, ocrIsActive } from '../lib/ocr-progress';
 import { OcrFileRow } from './OcrProgress';
+import { ScanHighlightViewer } from './ScanHighlightViewer';
 
 const dayMonth = new Intl.DateTimeFormat('en-GB', {
   day: '2-digit',
@@ -103,6 +104,7 @@ export function DmsDocumentsTab({
   base,
   groups,
   previewId,
+  highlightQuery,
   canUpload,
   canDeleteScan,
 }: {
@@ -110,6 +112,8 @@ export function DmsDocumentsTab({
   readonly base: string;
   readonly groups: readonly DocGroup[];
   readonly previewId?: string;
+  /** Từ khoá vừa tìm trên ô tìm kiếm đầu trang: có thì xem trước bằng trình xem tô sáng đúng chữ khớp thay cho khung PDF thường. */
+  readonly highlightQuery?: string;
   /** Được tải vào "Tài liệu khác" (không áp dụng cho hồ sơ hủy). */
   readonly canUpload: boolean;
   readonly canDeleteScan: boolean;
@@ -217,7 +221,7 @@ export function DmsDocumentsTab({
                         canRetry={canUpload}
                         title={
                           <Link
-                            href={`${base}?tab=tai-lieu&file=${f.id}`}
+                            href={`${base}?tab=tai-lieu&file=${f.id}${highlightQuery ? `&q=${encodeURIComponent(highlightQuery)}` : ''}`}
                             aria-current={selected ? 'true' : undefined}
                             title={f.label}
                             className="block truncate text-sm font-semibold text-ink no-underline after:absolute after:inset-0 after:content-['']"
@@ -270,11 +274,22 @@ export function DmsDocumentsTab({
               </div>
               {actionsFor(current.f, current.g, 'preview')}
             </div>
-            <iframe
-              title={`Xem trước ${current.f.label}`}
-              src={`/api/dms/files/${current.f.id}/download?inline=1#toolbar=0&navpanes=0&view=FitH`}
-              className="h-[520px] w-full border-0 bg-surface-2"
-            />
+            {highlightQuery && /^(application\/pdf|image\/(png|jpeg))$/.test(current.f.mime) ? (
+              <div className="max-h-[640px] overflow-auto border-t border-line p-3">
+                <ScanHighlightViewer
+                  key={`${current.f.id}:${highlightQuery}`}
+                  kind="case"
+                  id={current.f.id}
+                  q={highlightQuery}
+                />
+              </div>
+            ) : (
+              <iframe
+                title={`Xem trước ${current.f.label}`}
+                src={`/api/dms/files/${current.f.id}/download?inline=1#toolbar=0&navpanes=0&view=FitH`}
+                className="h-[520px] w-full border-0 bg-surface-2"
+              />
+            )}
           </div>
         ) : (
           <div

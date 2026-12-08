@@ -150,7 +150,13 @@ export default async function DmsCasePage({
   searchParams,
 }: {
   params: Promise<{ domain: string; id: string }>;
-  searchParams: Promise<{ tab?: string; file?: string; hp?: string; loi?: string | string[] }>;
+  searchParams: Promise<{
+    tab?: string;
+    file?: string;
+    q?: string;
+    hp?: string;
+    loi?: string | string[];
+  }>;
 }) {
   const { domain: slug, id } = await params;
   const sp = await searchParams;
@@ -548,6 +554,7 @@ export default async function DmsCasePage({
           caseId={c.id}
           base={base}
           previewId={sp.file}
+          highlightQuery={(sp.q ?? '').trim().slice(0, 200) || undefined}
           canUpload={canUpload}
           canDeleteScan={canDeleteScan}
           groups={docs.map((d, i) => ({
