@@ -3,7 +3,6 @@ import { ErrorRetry } from '../../../components/ErrorRetry';
 import { SubmissionViewTabs } from '../../../components/SubmissionViewTabs';
 import { NewSubmissionButton } from '../../../components/SubmissionActions';
 import { DataTable } from '../../../components/ui/data-table';
-import { TabNav } from '../../../components/ui/tab-nav';
 import { loadMyDmsPermissions } from '../../../lib/dms';
 import {
   SUBMISSION_STATUSES,
@@ -100,40 +99,37 @@ export default async function SubmissionsPage({
   };
   const pageCount = Math.max(1, Math.ceil(list.total / PAGE_SIZE));
   return (
-    <section aria-labelledby="t">
-      <h1 id="t">Trình / Duyệt</h1>
-      <p className="muted">
-        {isAdmin ? 'Bạn duyệt hoặc từ chối từng bản trình.' : 'Bạn chỉ thấy bản trình do mình gửi.'}
-      </p>
-      <SubmissionViewTabs active="submissions" />
-      <TabNav
-        label="Trạng thái bản trình"
-        soft
-        active={status ?? 'all'}
-        tabs={[
-          { key: 'all', label: 'Tất cả', href: href(undefined) },
-          ...SUBMISSION_STATUSES.map((s) => ({
-            key: s,
-            label: SUBMISSION_STATUS_LABEL[s],
-            href: href(s),
-          })),
-        ]}
-        action={<NewSubmissionButton officeId={officeId} />}
-      />
-      <form method="get" action="/dms/trinh-duyet" role="search" className="dms-filters search-bar">
-        {status ? <input type="hidden" name="status" value={status} /> : null}
-        <label>
-          <span className="sr-only">Tìm bản trình</span>
-          <input
-            type="search"
-            name="q"
-            defaultValue={q}
-            placeholder="Tìm theo tiêu đề hoặc mô tả"
-            maxLength={200}
-          />
-        </label>
-        <button type="submit">Tìm</button>
-      </form>
+    <section aria-labelledby="t" className="dms-inbox">
+      <div className="dms-title-row">
+        <h1 id="t">Trình / Duyệt</h1>
+        <SubmissionViewTabs active="submissions" />
+        <div className="dms-title-actions">
+          <NewSubmissionButton officeId={officeId} />
+        </div>
+      </div>
+      <div className="dms-inbox-bar">
+        <nav aria-label="Trạng thái bản trình" className="dms-seg">
+          {[undefined, ...SUBMISSION_STATUSES].map((s) => (
+            <Link key={s ?? 'all'} href={href(s)} aria-current={s === status ? 'page' : undefined}>
+              {s ? SUBMISSION_STATUS_LABEL[s] : 'Tất cả'}
+            </Link>
+          ))}
+        </nav>
+        <form method="get" action="/dms/trinh-duyet" role="search" className="search-bar">
+          {status ? <input type="hidden" name="status" value={status} /> : null}
+          <label>
+            <span className="sr-only">Tìm bản trình</span>
+            <input
+              type="search"
+              name="q"
+              defaultValue={q}
+              placeholder="Tìm theo tiêu đề hoặc mô tả"
+              maxLength={200}
+            />
+          </label>
+          <button type="submit">Tìm</button>
+        </form>
+      </div>
       {list.rows.length === 0 ? (
         <div className="state" role="status">
           <h2>Chưa có bản trình</h2>
@@ -182,6 +178,7 @@ export default async function SubmissionsPage({
       <div className="dms-foot">
         <p>
           Hiển thị {list.rows.length} / {list.total} bản trình.
+          {isAdmin ? '' : ' Bạn chỉ thấy bản trình do mình gửi.'}
         </p>
         {pageCount > 1 ? (
           <nav aria-label="Phân trang" className="dms-pager">
