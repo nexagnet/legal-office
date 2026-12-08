@@ -23,7 +23,7 @@
     align-items: flex-start;
     min-height: 0;
     padding: 22px 32px;
-    background: linear-gradient(90deg, #ffffff 0%, #f5ede0 100%);
+    background: var(--surface);
   }
   .shell[data-area='admin'] .topbar-title {
     display: grid;

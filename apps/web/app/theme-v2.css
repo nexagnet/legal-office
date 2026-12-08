@@ -1359,7 +1359,7 @@ tbody tr:hover > td {
   .topbar {
     min-height: 176px;
     padding-inline: 32px;
-    background: linear-gradient(90deg, #ffffff 0%, #f5ede0 100%);
+    background: var(--surface);
   }
   .topbar::before,
   .topbar::after {
@@ -2838,6 +2838,7 @@ fieldset.person-choice .person-choice-name {
 
 /* Nút chữ nhỏ dạng viên (Chọn hết / Bỏ hết, Xem / Tải ở bảng tệp) */
 button.btn-link:not(.primary),
+a.btn-link:not(.primary),
 .file-actions a {
   display: inline-flex;
   align-items: center;
@@ -2857,6 +2858,7 @@ button.btn-link:not(.primary),
     border-color 0.15s;
 }
 button.btn-link:not(.primary):hover:not(:disabled),
+a.btn-link:not(.primary):hover,
 .file-actions a:hover {
   background: #eaf1ff;
   border-color: var(--accent);
@@ -2867,6 +2869,7 @@ button.btn-link:not(.primary):disabled {
   opacity: 0.6;
 }
 button.btn-link:not(.primary):focus-visible,
+a.btn-link:not(.primary):focus-visible,
 .file-actions a:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;

@@ -164,7 +164,7 @@ export function NewDmsCasePage({
         <div className="mt-3 grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
           {branches.length > 1 ? (
             <label className="flex flex-col gap-1 text-[13px] font-semibold">
-              Chi nhánh
+              <span className="grow">Chi nhánh</span>
               <select name="branch" required defaultValue="">
                 <option value="" disabled>
                   Chọn chi nhánh
@@ -179,7 +179,8 @@ export function NewDmsCasePage({
           ) : null}
           {columns.map((c) => (
             <label key={c.key} className="flex flex-col gap-1 text-[13px] font-semibold">
-              <span>
+              {/* grow: nhãn dài ngắn khác nhau thì các ô nhập trong cùng hàng vẫn thẳng nhau. */}
+              <span className="grow">
                 Cột {c.no}: {c.group ? `${c.group} · ` : ''}
                 {c.heading}
               </span>
@@ -222,7 +223,7 @@ export function NewDmsCasePage({
           multiple
           accept="application/pdf,image/jpeg,image/png"
           aria-label="Chọn tệp đính kèm"
-          className="mt-3 min-w-0 max-w-full text-[13px] file:mr-3 file:cursor-pointer file:rounded-[10px] file:border-0 file:bg-accent-soft file:px-4 file:py-2 file:text-[13px] file:font-semibold file:text-accent"
+          className="mt-3 block w-full min-w-0 text-[13px] file:mr-3 file:cursor-pointer file:rounded-[10px] file:border-0 file:bg-accent-soft file:px-4 file:py-2 file:text-[13px] file:font-semibold file:text-accent"
         />
         <p className="mt-2 text-xs text-muted">
           PDF, JPEG hoặc PNG, chọn nhiều tệp được. Tệp tải lên ngay sau khi lưu nháp.
