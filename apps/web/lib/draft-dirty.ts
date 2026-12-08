@@ -26,6 +26,13 @@ export function clearDirty(id: string) {
   if (dirty.delete(id)) emit();
 }
 
+/** Bỏ mọi dấu chưa lưu (người dùng đã chọn rời trang). */
+export function clearAllDirty() {
+  if (dirty.size === 0) return;
+  dirty.clear();
+  emit();
+}
+
 function subscribe(l: () => void) {
   listeners.add(l);
   return () => {

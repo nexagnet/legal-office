@@ -99,4 +99,26 @@ describe('loadCaseHistory', () => {
     await loadCaseHistory(null, 'c1', -5);
     expect(urls[0]).toContain('offset=0');
   });
+
+  it('dòng gộp nhiều lần: giờ cũ nhất ở trên, "đến" giờ mới nhất (không ngược)', () => {
+    const mk = (id: number, at: string) => ({ ...r(id, 'dms.file.download'), at });
+    render(
+      <CaseHistoryTable
+        // Danh sách mới nhất trước.
+        rows={[
+          mk(3, '2026-12-03T03:00:00Z'),
+          mk(2, '2026-12-02T03:00:00Z'),
+          mk(1, '2026-12-01T03:00:00Z'),
+        ]}
+        total={3}
+        page={1}
+        creatorName="An"
+        pageHref={() => '/x'}
+      />,
+    );
+    const cell = screen.getByText(/đến/).closest('td')!;
+    const text = cell.textContent ?? '';
+    expect(text.indexOf(' 1/12/26')).toBeGreaterThanOrEqual(0);
+    expect(text.indexOf(' 1/12/26')).toBeLessThan(text.indexOf(' 3/12/26'));
+  });
 });

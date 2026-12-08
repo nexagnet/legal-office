@@ -2,8 +2,14 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { messageFor } from '../lib/messages';
-import { useDirtyForms, useWarnBeforeLeave } from '../lib/draft-dirty';
+import {
+  NETWORK_ERROR,
+  UPLOAD_TIMEOUT_MS,
+  failureText,
+  responseText,
+  timedFetch,
+} from '../lib/client-fetch';
+import { useDirtyForms } from '../lib/draft-dirty';
 import { Button } from './ui/button';
 import { ConfirmModal } from './ui/confirm-modal';
 import { Modal } from './ui/dialog';
@@ -19,20 +25,20 @@ function useSender() {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(path, {
+      const res = await timedFetch(path, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       const json = (await res.json().catch(() => ({}))) as { code?: string };
       if (!res.ok) {
-        setError(messageFor(json.code));
+        setError(responseText(res.status, json.code));
         return false;
       }
       router.refresh();
       return true;
-    } catch {
-      setError('Không kết nối được máy chủ. Vui lòng thử lại.');
+    } catch (err) {
+      setError(failureText(err));
       return false;
     } finally {
       setBusy(false);
@@ -42,8 +48,6 @@ function useSender() {
 }
 
 const ACCEPT = 'application/pdf,image/jpeg,image/png';
-
-const NETWORK_ERROR = 'Không kết nối được máy chủ. Vui lòng thử lại.';
 
 /** Một tệp không tải lên được: `index` là vị trí trong danh sách người dùng đã chọn. */
 export interface UploadFailure {
@@ -84,19 +88,27 @@ export async function uploadFilesTo(
     const name = names[i]?.trim() || file.name;
     const q = new URLSearchParams({ label: name.slice(0, 200), isScan: String(isScan) });
     try {
-      const res = await fetch(`/api/dms/documents/${documentId}/files?${q}`, {
-        method: 'POST',
-        headers: { 'content-type': file.type || 'application/octet-stream' },
-        body: file,
-      });
+      const res = await timedFetch(
+        `/api/dms/documents/${documentId}/files?${q}`,
+        {
+          method: 'POST',
+          headers: { 'content-type': file.type || 'application/octet-stream' },
+          body: file,
+        },
+        UPLOAD_TIMEOUT_MS,
+      );
       if (res.ok) {
         done += 1;
         continue;
       }
       const json = (await res.json().catch(() => ({}))) as { code?: string };
-      failed.push({ index: origins[i] ?? i, name: file.name, message: messageFor(json.code) });
-    } catch {
-      failed.push({ index: origins[i] ?? i, name: file.name, message: NETWORK_ERROR });
+      failed.push({
+        index: origins[i] ?? i,
+        name: file.name,
+        message: responseText(res.status, json.code),
+      });
+    } catch (err) {
+      failed.push({ index: origins[i] ?? i, name: file.name, message: failureText(err) });
     }
   }
   return { done, error: summarize(failed), failed };
@@ -126,12 +138,12 @@ export async function uploadUnclassified(
   let label: string | undefined;
   let madeError: string | null = null;
   try {
-    const made = await fetch(`/api/dms/cases/${caseId}/other-document`, { method: 'POST' });
+    const made = await timedFetch(`/api/dms/cases/${caseId}/other-document`, { method: 'POST' });
     const madeJson = (await made.json().catch(() => ({}))) as { code?: string; label?: string };
     if (made.ok && madeJson.label) label = madeJson.label;
-    else madeError = messageFor(madeJson.code);
-  } catch {
-    madeError = NETWORK_ERROR;
+    else madeError = responseText(made.status, madeJson.code);
+  } catch (err) {
+    madeError = failureText(err);
   }
   if (!label) {
     const failed = [
@@ -180,8 +192,8 @@ export function DmsMultiUpload({ caseId }: { readonly caseId: string }) {
         }
       } else form.reset();
       if (r.done > 0) router.refresh();
-    } catch {
-      setError('Không kết nối được máy chủ. Vui lòng thử lại.');
+    } catch (err) {
+      setError(failureText(err));
     } finally {
       setBusy(false);
     }
@@ -244,25 +256,29 @@ export function UploadDmsFile({
     try {
       let target = documentId;
       if (!target) {
-        const made = await fetch(`/api/dms/cases/${otherForCaseId}/other-document`, {
+        const made = await timedFetch(`/api/dms/cases/${otherForCaseId}/other-document`, {
           method: 'POST',
         });
         const madeJson = (await made.json().catch(() => ({}))) as { code?: string; label?: string };
-        if (!made.ok || !madeJson.label) return setError(messageFor(madeJson.code));
+        if (!made.ok || !madeJson.label) return setError(responseText(made.status, madeJson.code));
         target = madeJson.label;
       }
       const q = new URLSearchParams({ label, isScan: f.get('isScan') === 'on' ? 'true' : 'false' });
-      const res = await fetch(`/api/dms/documents/${target}/files?${q}`, {
-        method: 'POST',
-        headers: { 'content-type': file.type || 'application/octet-stream' },
-        body: file,
-      });
+      const res = await timedFetch(
+        `/api/dms/documents/${target}/files?${q}`,
+        {
+          method: 'POST',
+          headers: { 'content-type': file.type || 'application/octet-stream' },
+          body: file,
+        },
+        UPLOAD_TIMEOUT_MS,
+      );
       const json = (await res.json().catch(() => ({}))) as { code?: string };
-      if (!res.ok) return setError(messageFor(json.code));
+      if (!res.ok) return setError(responseText(res.status, json.code));
       form.reset();
       router.refresh();
-    } catch {
-      setError('Không kết nối được máy chủ. Vui lòng thử lại.');
+    } catch (err) {
+      setError(failureText(err));
     } finally {
       setBusy(false);
     }
@@ -321,7 +337,6 @@ export function DmsDraftActions({
   const [cancelling, setCancelling] = useState(false);
   // Ghi sổ chỉ lấy nội dung ĐÃ LƯU NHÁP ở máy chủ: còn chỗ sửa chưa lưu thì không cho ghi sổ (tránh khóa nhầm nội dung cũ).
   const unsaved = useDirtyForms();
-  useWarnBeforeLeave();
   return (
     <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
       {canCancel ? (
@@ -414,7 +429,7 @@ export function DmsDraftActions({
             open={confirming}
             onOpenChange={setConfirming}
             title="Xác nhận lưu chính thức"
-            description="Sau khi lưu chính thức, hồ sơ không thể sửa trực tiếp hay xóa. Chỉ Admin sửa được nội dung (có lý do); nhân viên chỉ tải thêm scan."
+            description="Sau khi lưu chính thức, hồ sơ không thể sửa trực tiếp. Nhân viên chỉ tải thêm scan; chỉ Admin sửa được nội dung (có lý do) hoặc xóa hồ sơ khỏi sổ (dữ liệu vẫn được giữ trong hệ thống)."
             confirmLabel="Lưu chính thức"
             busy={busy}
             onConfirm={() => {

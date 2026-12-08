@@ -160,4 +160,29 @@ describe('NewDmsCasePage (Figma "Tạo hồ sơ")', () => {
     expect(url.searchParams.get('loi')).toContain('hong.pdf');
     expect(spy.mock.calls.filter((c) => String(c[0]).includes('/files?'))).toHaveLength(2);
   });
+
+  it('ví dụ số hồ sơ theo đúng nghiệp vụ (không lấy ví dụ Vi bằng cho nghiệp vụ khác)', () => {
+    mockApi();
+    const year = new Date().getFullYear();
+    for (const [code, tail] of [
+      ['xacminh', 'HĐDV-XM'],
+      ['tochuc', 'HĐDV-THA'],
+    ] as const) {
+      const { unmount } = render(
+        <NewDmsCasePage
+          officeId="o1"
+          domainCode={code}
+          domainLabel="X"
+          bookCode="S-0"
+          columns={COLUMNS}
+          createdOn="03/11/2026"
+          cancelHref="/x"
+          redirectBase="/x"
+        />,
+      );
+      expect(document.body.textContent).toContain(`030/${year}/${tail}`);
+      expect(document.body.textContent).not.toContain('VB-THV');
+      unmount();
+    }
+  });
 });
