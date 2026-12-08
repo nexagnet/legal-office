@@ -661,7 +661,7 @@
 }
 
 /* Dòng hộp kiểm có chữ bên cạnh (TLS, cho phép đăng nhập link…) */
-.admin-main label:has(> input[type='checkbox']) {
+.admin-main label:not(.perm-cell):has(> input[type='checkbox']) {
   display: flex;
   align-items: flex-start;
   gap: 10px;

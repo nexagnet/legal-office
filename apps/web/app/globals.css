@@ -2160,7 +2160,7 @@ fieldset.seg legend {
   border-radius: var(--radius);
   box-shadow: var(--shadow);
 }
-.mf-main label:not(.chip-radio):not(.option-card):not(.toggle-row):not(.mf-group) {
+.mf-main label:not(.chip-radio):not(.option-card):not(.toggle-row):not(.mf-group):not(.perm-cell) {
   display: grid;
   gap: 6px;
   font: 600 13px/1.2 var(--font);
