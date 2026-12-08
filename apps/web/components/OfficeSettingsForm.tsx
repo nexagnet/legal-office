@@ -1,5 +1,6 @@
 'use client';
 
+import { shrinkLogo } from '../lib/logo-image';
 import { useRouter } from 'next/navigation';
 import { Scale } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
@@ -149,8 +150,10 @@ function LogoField(p: {
     if (!/^image\/(jpeg|png|webp)$/.test(file.type))
       return setError('Chỉ nhận ảnh JPG, PNG hoặc WebP.');
     if (file.size > 2 * 1024 * 1024) return setError('Ảnh quá lớn (tối đa 2 MB).');
+    // Thu nhỏ trước khi gửi (logo chỉ hiện rất nhỏ); lỗi thu nhỏ thì gửi ảnh gốc.
+    const body = await shrinkLogo(file);
     await send(
-      { method: 'PUT', headers: { 'content-type': file.type }, body: file },
+      { method: 'PUT', headers: { 'content-type': body.type || file.type }, body },
       'Đã cập nhật logo',
     );
   }
