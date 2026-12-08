@@ -5,6 +5,7 @@ import { useState, type FormEvent } from 'react';
 import { Button } from './ui/button';
 import { Input } from './ui/field';
 import { messageFor } from '../lib/messages';
+import { useDraftDirty } from '../lib/draft-dirty';
 
 /**
  * Mục C của bản nháp: thông tin KHÔNG vào sổ (Tên hồ sơ, SĐT khách hàng, Ghi chú). Giữ nguyên mọi thuộc tính khác (các
@@ -25,6 +26,7 @@ export function DmsCaseExtrasForm({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const dirty = useDraftDirty(`extras:${caseId}`, 'C. Thông tin khác');
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -49,6 +51,7 @@ export function DmsCaseExtrasForm({
             : messageFor(json.code),
         );
       setSaved(true);
+      dirty.saved();
       router.refresh();
     } catch {
       setError('Không kết nối được máy chủ. Vui lòng thử lại.');
@@ -58,7 +61,15 @@ export function DmsCaseExtrasForm({
   }
 
   return (
-    <form onSubmit={submit} aria-label="Thông tin khác — không vào sổ" className="mb-4">
+    <form
+      onSubmit={submit}
+      onChange={() => {
+        setSaved(false);
+        dirty.onChange();
+      }}
+      aria-label="Thông tin khác — không vào sổ"
+      className="mb-4"
+    >
       <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="flex flex-col gap-1 text-[13px] font-semibold sm:col-span-2">
           Tên hồ sơ

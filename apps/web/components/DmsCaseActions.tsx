@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { messageFor } from '../lib/messages';
+import { useDirtyForms, useWarnBeforeLeave } from '../lib/draft-dirty';
 import { Button } from './ui/button';
 import { ConfirmModal } from './ui/confirm-modal';
 import { Modal } from './ui/dialog';
@@ -250,6 +251,9 @@ export function DmsDraftActions({
   const [reason, setReason] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  // Ghi sổ chỉ lấy nội dung ĐÃ LƯU NHÁP ở máy chủ: còn chỗ sửa chưa lưu thì không cho ghi sổ (tránh khóa nhầm nội dung cũ).
+  const unsaved = useDirtyForms();
+  useWarnBeforeLeave();
   return (
     <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
       {canCancel ? (
@@ -318,10 +322,22 @@ export function DmsDraftActions({
               </ul>
             </div>
           ) : null}
+          {unsaved.length > 0 ? (
+            <div role="alert" className="w-full rounded-lg bg-[#fdecec] p-3 text-sm">
+              <strong>
+                Bạn đã sửa nhưng chưa bấm Lưu nháp. Hãy lưu nháp trước, rồi mới lưu chính thức:
+              </strong>
+              <ul className="m-0 mt-1 list-disc pl-5">
+                {unsaved.map((u) => (
+                  <li key={u}>{u}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           <Button
             type="button"
             loading={busy}
-            disabled={problems.length > 0}
+            disabled={problems.length > 0 || unsaved.length > 0}
             onClick={() => setConfirming(true)}
           >
             Xác nhận lưu chính thức
