@@ -13,7 +13,6 @@ interface Props {
   readonly displayName: string;
   /** Phiên bản logo hiện tại (mili giây); null = đang dùng logo mặc định. */
   readonly logoVersion: number | null;
-  readonly branches: readonly { readonly id: string; readonly name: string }[];
   readonly canEdit: boolean;
 }
 
@@ -52,58 +51,42 @@ export function OfficeSettingsForm(p: Props) {
   }
 
   return (
-    <form onSubmit={submit} className="settings">
-      <div className="page-head">
-        <h2>Thiết lập Văn phòng</h2>
-      </div>
-      <div className="panels assign-grid settings-grid">
-        <section className="panel form">
-          <h2>Thông tin pháp lý</h2>
-          <label>
-            Đơn vị pháp lý
-            <input
-              name="legalName"
-              defaultValue={p.legalName}
-              readOnly={!p.canEdit}
-              maxLength={300}
-            />
-          </label>
-          <label>
-            Tên hiển thị trên văn bản
-            <input
-              name="displayName"
-              defaultValue={p.displayName}
-              readOnly={!p.canEdit}
-              maxLength={300}
-            />
-          </label>
-          <LogoField officeId={p.officeId} version={p.logoVersion} canEdit={p.canEdit} />
-          <p role="alert" className="error" hidden={!error}>
-            {error}
-          </p>
-          <p role="status" className="success" hidden={!done}>
-            Đã lưu thay đổi.
-          </p>
-          {p.canEdit ? (
-            <div className="mt-2">
-              <button type="submit" className="primary" disabled={busy} aria-busy={busy}>
-                Lưu thay đổi
-              </button>
-            </div>
-          ) : null}
-        </section>
-        <section className="panel">
-          <h2>Địa điểm hoạt động</h2>
-          <ul className="branch-list">
-            {p.branches.map((b) => (
-              <li key={b.id}>
-                <strong>{b.name}</strong>
-              </li>
-            ))}
-          </ul>
-          <p className="muted">Một dãy số Vi bằng chung toàn văn phòng</p>
-        </section>
-      </div>
+    <form onSubmit={submit}>
+      <section className="panel form">
+        <h2>Thông tin pháp lý</h2>
+        <label>
+          Đơn vị pháp lý
+          <input
+            name="legalName"
+            defaultValue={p.legalName}
+            readOnly={!p.canEdit}
+            maxLength={300}
+          />
+        </label>
+        <label>
+          Tên hiển thị trên văn bản
+          <input
+            name="displayName"
+            defaultValue={p.displayName}
+            readOnly={!p.canEdit}
+            maxLength={300}
+          />
+        </label>
+        <LogoField officeId={p.officeId} version={p.logoVersion} canEdit={p.canEdit} />
+        <p role="alert" className="error" hidden={!error}>
+          {error}
+        </p>
+        <p role="status" className="success" hidden={!done}>
+          Đã lưu thay đổi.
+        </p>
+        {p.canEdit ? (
+          <div className="mt-2">
+            <button type="submit" className="primary" disabled={busy} aria-busy={busy}>
+              Lưu thay đổi
+            </button>
+          </div>
+        ) : null}
+      </section>
     </form>
   );
 }
