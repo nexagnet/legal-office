@@ -520,6 +520,27 @@ export class DmsCasesController {
     return { problems: rows };
   }
 
+  /**
+   * Số hồ sơ dự kiến sẽ ghi sổ khi bấm "Xác nhận lưu chính thức" (không tăng bộ đếm). Chỉ là dự kiến:
+   * người khác ghi sổ trước thì số đổi. `next` là null nếu hồ sơ không phải bản nháp, không xem được hoặc không có sổ.
+   */
+  @Get('cases/:id/next-number')
+  async nextNumber(@CurrentActor() a: AuthenticatedActor, @Param('id', ParseUUIDPipe) id: string) {
+    const rows = await this.repo.rows<{
+      book: string;
+      year: number;
+      stt: number;
+      case_number: string;
+      reuse: boolean;
+    }>(a.tenantId, 'dms_case_next_number', [a.tenantId, a.userId, id]);
+    const r = rows[0];
+    return {
+      next: r
+        ? { book: r.book, year: r.year, stt: r.stt, caseNumber: r.case_number, reuse: r.reuse }
+        : null,
+    };
+  }
+
   /** "Xác nhận lưu chính thức": từ đây hồ sơ và tài liệu của nó bất biến. */
   @Post('cases/:id/record')
   @HttpCode(HttpStatus.OK)
