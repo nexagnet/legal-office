@@ -398,7 +398,7 @@ export interface DmsThvOption {
   readonly userId: string;
   readonly officeId?: string;
   readonly label: string;
-  /** Chữ ghi vào cột THV của sổ: "Họ tên, số thẻ N". */
+  /** Chữ ghi vào cột THV của sổ: "Họ tên (số thẻ: N)". */
   readonly ledgerText?: string;
 }
 

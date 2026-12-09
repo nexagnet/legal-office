@@ -204,7 +204,11 @@ describe('NewDmsCasePage: cột Thừa hành viên chọn từ danh sách THV c�
         cancelHref="/dms/vi-bang"
         redirectBase="/dms/vi-bang"
         thvOptions={[
-          { userId: 'u1', label: 'Lê Thu Hà (ha@x.vn)', ledgerText: 'Lê Thu Hà, số thẻ 012' },
+          {
+            userId: 'u1',
+            label: 'Lê Thu Hà (ha@x.vn)',
+            ledgerText: 'Lê Thu Hà (số thẻ: 12.01.THV)',
+          },
           { userId: 'u2', label: 'Trần Văn B (b@x.vn)', ledgerText: 'Trần Văn B' },
         ]}
       />,
@@ -217,14 +221,16 @@ describe('NewDmsCasePage: cột Thừa hành viên chọn từ danh sách THV c�
       Array.from(document.querySelectorAll('datalist#thv-new option')).map((o) =>
         o.getAttribute('value'),
       ),
-    ).toEqual(['Lê Thu Hà, số thẻ 012', 'Trần Văn B']);
+    ).toEqual(['Lê Thu Hà (số thẻ: 12.01.THV)', 'Trần Văn B']);
     expect(screen.queryByText(/Chờ THV xác nhận/)).toBeNull();
     fireEvent.change(screen.getByLabelText(/Cột 6: Thừa hành viên/), {
-      target: { value: 'Lê Thu Hà, số thẻ 012' },
+      target: { value: 'Lê Thu Hà (số thẻ: 12.01.THV)' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/dms/vi-bang/c1'));
-    expect(createBodyOf(spy).attributes).toMatchObject({ thua_hanh_vien: 'Lê Thu Hà, số thẻ 012' });
+    expect(createBodyOf(spy).attributes).toMatchObject({
+      thua_hanh_vien: 'Lê Thu Hà (số thẻ: 12.01.THV)',
+    });
     expect(spy.mock.calls.some((c) => String(c[0]).endsWith('/thv'))).toBe(false);
   });
 });
