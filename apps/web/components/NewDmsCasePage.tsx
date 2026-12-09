@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
-import type { DmsBookColumn } from '../lib/dms';
+import type { DmsBookColumn, DmsThvOption } from '../lib/dms';
 import { caseNumberExample, numberPrefix } from '../lib/dms-number';
 import { NumberDateInput } from './NumberDateInput';
 import { autoCaseTitle } from '../lib/dms-case-title';
@@ -12,6 +12,7 @@ import { useDraftDirty } from '../lib/draft-dirty';
 import { uploadUnclassified } from './DmsCaseActions';
 import { Button } from './ui/button';
 import { AttrInput } from './AttrInput';
+import { ThvCombobox } from './ThvCombobox';
 import { Input } from './ui/field';
 
 /**
@@ -29,6 +30,7 @@ export function NewDmsCasePage({
   createdOn,
   cancelHref,
   redirectBase,
+  thvOptions = [],
 }: {
   readonly officeId: string;
   readonly domainCode: string;
@@ -42,6 +44,8 @@ export function NewDmsCasePage({
   readonly createdOn: string;
   readonly cancelHref: string;
   readonly redirectBase: string;
+  /** Thừa hành viên của văn phòng: gợi ý cho ô cột THV; chọn gợi ý thì ô tự điền "Họ tên, số thẻ". */
+  readonly thvOptions?: readonly DmsThvOption[];
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -189,6 +193,8 @@ export function NewDmsCasePage({
                   name={c.key}
                   prefix={numberPrefix(domainCode, new Date().getFullYear())}
                 />
+              ) : c.key === 'thua_hanh_vien' ? (
+                <ThvCombobox name={c.key} listId="thv-new" options={thvOptions} />
               ) : (
                 <AttrInput
                   name={c.key}

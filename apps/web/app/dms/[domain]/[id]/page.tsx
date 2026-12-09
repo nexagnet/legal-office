@@ -400,14 +400,9 @@ export default async function DmsCasePage({
                 legend={`Nội dung vào sổ ${book.code}`}
                 domain={domain.code}
                 caseNumber={c.case_number}
-                thv={
+                thvOptions={
                   hasThvColumn && !isVanThu(domain.code)
-                    ? {
-                        caseId: c.id,
-                        options: thvOptions,
-                        currentId: c.thv_user_id,
-                        confirmed: c.thv_confirmed,
-                      }
+                    ? thvOptions.filter((o) => !o.officeId || o.officeId === c.office_id)
                     : undefined
                 }
               />

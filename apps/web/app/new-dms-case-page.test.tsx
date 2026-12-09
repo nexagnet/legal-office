@@ -186,3 +186,45 @@ describe('NewDmsCasePage (Figma "Tạo hồ sơ")', () => {
     }
   });
 });
+
+describe('NewDmsCasePage: cột Thừa hành viên chọn từ danh sách THV của hệ thống', () => {
+  const THV_COLUMNS = [
+    { no: 2, heading: 'Người yêu cầu', key: 'nguoi_yeu_cau' },
+    { no: 6, heading: 'Thừa hành viên lập vi bằng (ghi rõ họ tên, số Thẻ)', key: 'thua_hanh_vien' },
+  ] as const;
+  const renderThv = () =>
+    render(
+      <NewDmsCasePage
+        officeId="o1"
+        domainCode="vibang"
+        domainLabel="Vi bằng"
+        bookCode="S-02"
+        columns={THV_COLUMNS}
+        createdOn="03/11/2026"
+        cancelHref="/dms/vi-bang"
+        redirectBase="/dms/vi-bang"
+        thvOptions={[
+          { userId: 'u1', label: 'Lê Thu Hà (ha@x.vn)', ledgerText: 'Lê Thu Hà, số thẻ 012' },
+          { userId: 'u2', label: 'Trần Văn B (b@x.vn)', ledgerText: 'Trần Văn B' },
+        ]}
+      />,
+    );
+
+  it('gợi ý ghi "họ tên, số thẻ" (không phải email); chọn xong lưu vào cột sổ, không gọi ghi tên THV', async () => {
+    const spy = mockApi();
+    renderThv();
+    expect(
+      Array.from(document.querySelectorAll('datalist#thv-new option')).map((o) =>
+        o.getAttribute('value'),
+      ),
+    ).toEqual(['Lê Thu Hà, số thẻ 012', 'Trần Văn B']);
+    expect(screen.queryByText(/Chờ THV xác nhận/)).toBeNull();
+    fireEvent.change(screen.getByLabelText(/Cột 6: Thừa hành viên/), {
+      target: { value: 'Lê Thu Hà, số thẻ 012' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/dms/vi-bang/c1'));
+    expect(createBodyOf(spy).attributes).toMatchObject({ thua_hanh_vien: 'Lê Thu Hà, số thẻ 012' });
+    expect(spy.mock.calls.some((c) => String(c[0]).endsWith('/thv'))).toBe(false);
+  });
+});
