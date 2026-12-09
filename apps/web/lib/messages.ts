@@ -223,7 +223,7 @@ const MESSAGES: Record<string, string> = {
   EDIT_GRANT_NOT_FOUND: 'Không tìm thấy yêu cầu sửa tạm thời này.',
   EDIT_GRANT_NOT_PENDING: 'Yêu cầu này đã được xử lý rồi.',
   EDIT_GRANT_NOT_OPEN: 'Yêu cầu này đã đóng, không còn gì để kết thúc.',
-  CONFIRM_PHRASE_MISMATCH: 'Cụm xác nhận chưa đúng. Hãy gõ đúng: xac nhan xoa',
+  CONFIRM_PHRASE_MISMATCH: 'Cụm xác nhận chưa đúng. Hãy gõ đúng: xac nhan xuat ban',
   CASE_NOT_RECORDED:
     'Thao tác này chỉ dùng cho hồ sơ đã lưu chính thức. Bản nháp thì sửa trực tiếp.',
   OBJECT_KEY_IN_USE: 'Tệp này đã được dùng ở nơi khác. Hãy tải lên lại.',

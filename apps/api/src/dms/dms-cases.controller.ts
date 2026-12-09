@@ -40,7 +40,7 @@ const caseAttributes = attributes.superRefine(attributePhoneCheck());
 /** Khi Admin sửa: null nghĩa là xóa khóa đó, nên cho phép null ở `so_dien_thoai`. */
 const editAttributes = attributes.superRefine(attributePhoneCheck(true));
 /** Cụm chủ dự án yêu cầu gõ trước khi hủy hồ sơ đã ghi sổ. */
-export const VOID_CONFIRM_PHRASE = 'xac nhan xoa';
+export const VOID_CONFIRM_PHRASE = 'xac nhan xuat ban';
 
 const status = z.enum(['DRAFT', 'RECORDED', 'CANCELLED']);
 /** Trần số dòng của một bản PDF (một sổ cả năm ở 10-20 đơn/ngày còn xa mức này). */
