@@ -319,16 +319,11 @@ export default async function DmsCasePage({
           </p>
         </div>
         {canVoid ? (
-          <details className="dms-pop dms-pop-menu dms-case-more">
-            <summary>Thêm</summary>
-            <div className="dms-pop-body dms-menu">
-              <DmsVoidCase
-                caseId={c.id}
-                noteText={VOID_NOTE[domain.code] ?? 'Đã hủy'}
-                slot={c.book_slot}
-              />
-            </div>
-          </details>
+          <DmsVoidCase
+            caseId={c.id}
+            noteText={VOID_NOTE[domain.code] ?? 'Đã hủy'}
+            slot={c.book_slot}
+          />
         ) : null}
       </div>
       <TabNav

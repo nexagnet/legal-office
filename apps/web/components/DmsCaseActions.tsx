@@ -431,6 +431,7 @@ export function DmsDraftActions({
             title="Xác nhận lưu chính thức"
             description="Sau khi lưu chính thức, hồ sơ không thể sửa trực tiếp. Nhân viên chỉ tải thêm scan; chỉ Admin sửa được nội dung (có lý do) hoặc xóa hồ sơ khỏi sổ (dữ liệu vẫn được giữ trong hệ thống)."
             confirmLabel="Lưu chính thức"
+            phrase={RECORD_CONFIRM_PHRASE}
             busy={busy}
             onConfirm={() => {
               void send(`/api/dms/cases/${caseId}/record`).then((ok) => {
@@ -454,7 +455,9 @@ export function DmsDraftActions({
 }
 
 /** Cụm chủ dự án yêu cầu gõ trước khi hủy hồ sơ đã ghi sổ (máy chủ kiểm lại). */
-export const VOID_CONFIRM_PHRASE = 'xac nhan xuat ban';
+export const VOID_CONFIRM_PHRASE = 'xac nhan xoa';
+/** Cụm phải gõ trước khi "Xác nhận lưu chính thức" (ghi sổ). */
+export const RECORD_CONFIRM_PHRASE = 'xac nhan xuat ban';
 
 /**
  * Lời báo trước hậu quả khi xóa hồ sơ đã ghi sổ, theo vị trí dòng trong sổ (`book_slot` của API):

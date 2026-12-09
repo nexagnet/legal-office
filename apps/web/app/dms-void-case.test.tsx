@@ -24,14 +24,14 @@ describe('Admin xóa hồ sơ', () => {
     fireEvent.change(screen.getByLabelText('Lý do xóa'), { target: { value: 'Nhập nhầm' } });
     fireEvent.change(screen.getByLabelText(/Gõ đúng/), { target: { value: 'sai cụm' } });
     expect((ok as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText(/Gõ đúng/), { target: { value: 'xac nhan xuat ban' } });
+    fireEvent.change(screen.getByLabelText(/Gõ đúng/), { target: { value: 'xac nhan xoa' } });
     expect((ok as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(ok);
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect(fetchMock.mock.calls[0]![0]).toBe('/api/dms/cases/c1/void');
     expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({
       reason: 'Nhập nhầm',
-      confirm: 'xac nhan xuat ban',
+      confirm: 'xac nhan xoa',
     });
   });
 
