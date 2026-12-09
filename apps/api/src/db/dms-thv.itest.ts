@@ -281,6 +281,10 @@ describe.skipIf(!ADMIN_URL)('DMS THV tự xác nhận (PostgreSQL)', () => {
       .map((r) => r.user_id as string)
       .sort();
     expect(ids).toEqual([U.thv, cardOnly].sort());
+    // Chữ ghi sổ: "Họ tên, số thẻ N" theo Thẻ THV còn hiệu lực; THV chưa có Thẻ thì chỉ họ tên/nhãn.
+    const opts = await call(T, 'SELECT * FROM dms_list_thv_options($1,$2)', [T, U.creator]);
+    expect(opts.find((r) => r.user_id === cardOnly)?.ledger_text).toBe('X, số thẻ 1');
+    expect(opts.find((r) => r.user_id === U.thv)?.ledger_text).not.toContain('số thẻ');
     expect(await call(T, 'SELECT * FROM dms_list_thv_options($1,$2)', [T, U.foreign])).toEqual([]);
     expect(await call(T2, 'SELECT * FROM dms_list_thv_options($1,$2)', [T2, U.foreign])).toEqual(
       [],

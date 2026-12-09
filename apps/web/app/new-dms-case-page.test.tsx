@@ -204,39 +204,27 @@ describe('NewDmsCasePage: cột Thừa hành viên chọn từ danh sách THV c�
         cancelHref="/dms/vi-bang"
         redirectBase="/dms/vi-bang"
         thvOptions={[
-          { userId: 'u1', label: 'Lê Thu Hà' },
-          { userId: 'u2', label: 'Trần Văn B' },
+          { userId: 'u1', label: 'Lê Thu Hà (ha@x.vn)', ledgerText: 'Lê Thu Hà, số thẻ 012' },
+          { userId: 'u2', label: 'Trần Văn B (b@x.vn)', ledgerText: 'Trần Văn B' },
         ]}
       />,
     );
 
-  it('ô cột 6 gợi ý đúng danh sách THV; chọn xong thì ghi chữ vào sổ và ghi tên THV cho bản nháp', async () => {
+  it('gợi ý ghi "họ tên, số thẻ" (không phải email); chọn xong lưu vào cột sổ, không gọi ghi tên THV', async () => {
     const spy = mockApi();
     renderThv();
     expect(
       Array.from(document.querySelectorAll('datalist#thv-new option')).map((o) =>
         o.getAttribute('value'),
       ),
-    ).toEqual(['Lê Thu Hà', 'Trần Văn B']);
+    ).toEqual(['Lê Thu Hà, số thẻ 012', 'Trần Văn B']);
+    expect(screen.queryByText(/Chờ THV xác nhận/)).toBeNull();
     fireEvent.change(screen.getByLabelText(/Cột 6: Thừa hành viên/), {
-      target: { value: 'Trần Văn B' },
+      target: { value: 'Lê Thu Hà, số thẻ 012' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/dms/vi-bang/c1'));
-    expect(createBodyOf(spy).attributes).toMatchObject({ thua_hanh_vien: 'Trần Văn B' });
-    const call = spy.mock.calls.find((c) => String(c[0]) === '/api/dms/cases/c1/thv')!;
-    expect(call[1]).toMatchObject({ method: 'PUT' });
-    expect(JSON.parse((call[1] as RequestInit).body as string)).toEqual({ thvUserId: 'u2' });
-  });
-
-  it('gõ chữ tùy ý thì chỉ ghi chữ, không gọi ghi tên THV', async () => {
-    const spy = mockApi();
-    renderThv();
-    fireEvent.change(screen.getByLabelText(/Cột 6: Thừa hành viên/), {
-      target: { value: 'THV ngoài văn phòng' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
-    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(createBodyOf(spy).attributes).toMatchObject({ thua_hanh_vien: 'Lê Thu Hà, số thẻ 012' });
     expect(spy.mock.calls.some((c) => String(c[0]).endsWith('/thv'))).toBe(false);
   });
 });
