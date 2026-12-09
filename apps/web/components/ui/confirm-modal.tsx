@@ -14,6 +14,8 @@ interface Props {
   readonly danger?: boolean;
   /** Có thì hiện ô nhập lý do bắt buộc; nút xác nhận chỉ bật khi đã có chữ. */
   readonly reasonLabel?: string;
+  /** Có thì bắt gõ đúng cụm này (không phân biệt hoa/thường) mới bật nút xác nhận. */
+  readonly phrase?: string;
   readonly busy?: boolean;
   readonly onConfirm: (reason: string) => void;
   readonly children?: ReactNode;
@@ -28,13 +30,16 @@ export function ConfirmModal({
   confirmLabel = 'Xác nhận',
   danger = false,
   reasonLabel,
+  phrase,
   busy = false,
   onConfirm,
   children,
 }: Props) {
   const [reason, setReason] = useState('');
   const needsReason = reasonLabel !== undefined;
-  const blocked = busy || (needsReason && reason.trim() === '');
+  const [typed, setTyped] = useState('');
+  const phraseOk = phrase === undefined || typed.trim().toLowerCase() === phrase;
+  const blocked = busy || (needsReason && reason.trim() === '') || !phraseOk;
   return (
     <Modal open={open} onOpenChange={onOpenChange} title={title} description={description}>
       {children}
@@ -46,6 +51,18 @@ export function ConfirmModal({
             onChange={(e) => setReason(e.target.value)}
             maxLength={1000}
             required
+            className="min-h-11 rounded-[10px] border border-line-strong px-3"
+          />
+        </label>
+      ) : null}
+      {phrase !== undefined ? (
+        <label className="grid gap-1 text-sm font-medium">
+          {`Gõ đúng "${phrase}" để xác nhận`}
+          <input
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            maxLength={100}
+            autoComplete="off"
             className="min-h-11 rounded-[10px] border border-line-strong px-3"
           />
         </label>

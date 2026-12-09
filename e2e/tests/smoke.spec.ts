@@ -59,6 +59,7 @@ test('đăng nhập, đổi mật khẩu lần đầu, tạo nháp Vi bằng, gh
   // Ghi sổ.
   await page.getByRole('button', { name: 'Xác nhận lưu chính thức' }).click();
   const recorded = page.waitForResponse((r) => /\/api\/dms\/cases\/[^/]+\/record$/.test(r.url()));
+  await page.getByRole('dialog').getByLabel(/Gõ đúng/).fill('xac nhan xuat ban');
   await page.getByRole('dialog').getByRole('button', { name: 'Lưu chính thức' }).click();
   const res = await recorded;
   console.log('record ->', res.status(), (await res.text().catch(() => '')).slice(0, 300));

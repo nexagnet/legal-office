@@ -23,7 +23,14 @@ describe('hộp xác nhận trong trang (không dùng hộp thoại gốc của 
     expect(fetchMock).not.toHaveBeenCalled();
     const dialog = await screen.findByRole('dialog');
     expect(dialog.textContent).toContain('không thể sửa trực tiếp');
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu chính thức' }));
+    // Chưa gõ cụm xác nhận thì nút Lưu chính thức bị khóa.
+    const save = screen.getByRole('button', { name: 'Lưu chính thức' });
+    expect(save).toHaveProperty('disabled', true);
+    fireEvent.change(screen.getByLabelText(/Gõ đúng "xac nhan xuat ban"/), {
+      target: { value: 'Xac Nhan Xuat Ban' },
+    });
+    expect(save).toHaveProperty('disabled', false);
+    fireEvent.click(save);
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
         '/api/dms/cases/c1/record',
