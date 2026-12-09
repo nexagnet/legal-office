@@ -469,6 +469,7 @@ export default async function DmsCasePage({
             caseId={c.id}
             canRecord={canConfirm(permissions, domain.code)}
             canCancel={canDraft(permissions, domain.code)}
+            domain={domain.code}
             problems={recordProblems.map((p) => {
               const col = book?.columns.find((x) => x.key === p.key);
               const name = col ? `Cột ${col.no}: ${col.heading}` : p.key;

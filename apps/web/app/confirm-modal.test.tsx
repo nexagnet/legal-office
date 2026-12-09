@@ -39,4 +39,59 @@ describe('hộp xác nhận trong trang (không dùng hộp thoại gốc của 
     );
     expect(confirm).not.toHaveBeenCalled();
   });
+
+  const nextFetch = (next: unknown) =>
+    vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (url) =>
+        String(url).endsWith('/next-number')
+          ? ({ ok: true, json: async () => ({ next }) } as Response)
+          : ({ ok: true, json: async () => ({}) } as Response),
+      );
+
+  it('Vi bằng: hộp xác nhận hiện số vi bằng dự kiến và nhắc số có thể đổi', async () => {
+    nextFetch({ book: 'S-02', year: 2026, stt: 40, caseNumber: '040/2026/VB-THV', reuse: false });
+    render(<DmsDraftActions caseId="c1" canRecord canCancel={false} domain="vibang" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận lưu chính thức' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog.textContent).toContain('Số vi bằng sẽ ghi: 040/2026/VB-THV'));
+    expect(dialog.textContent).toContain('Dòng số 40 của sổ S-02');
+    expect(dialog.textContent).toContain('số có thể đổi');
+  });
+
+  it.each([
+    ['xacminh', 'HĐDV-XM'],
+    ['tochuc', 'HĐDV-THA'],
+  ])('%s: hiện "Số hồ sơ sẽ ghi"', async (domain, suffix) => {
+    nextFetch({ book: 'S-04', year: 2026, stt: 7, caseNumber: `007/2026/${suffix}`, reuse: false });
+    render(<DmsDraftActions caseId="c1" canRecord canCancel={false} domain={domain} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận lưu chính thức' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(dialog.textContent).toContain(`Số hồ sơ sẽ ghi: 007/2026/${suffix}`),
+    );
+  });
+
+  it('Tống đạt không tự đánh số: không hỏi và không hiện số', async () => {
+    const fetchMock = nextFetch({
+      book: 'S-01',
+      year: 2026,
+      stt: 5,
+      caseNumber: '005/2026/TĐ-TPL',
+    });
+    render(<DmsDraftActions caseId="c1" canRecord canCancel={false} domain="tongdat" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận lưu chính thức' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).not.toContain('sẽ ghi');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('không lấy được số thì vẫn lưu được (chỉ không hiện số)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('down'));
+    render(<DmsDraftActions caseId="c1" canRecord canCancel={false} domain="vibang" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận lưu chính thức' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).not.toContain('sẽ ghi');
+    expect(screen.getByRole('button', { name: 'Lưu chính thức' })).toBeTruthy();
+  });
 });

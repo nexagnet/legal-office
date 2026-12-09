@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   NETWORK_ERROR,
   UPLOAD_TIMEOUT_MS,
@@ -318,14 +318,72 @@ export function UploadDmsFile({
   );
 }
 
+/** Nghiệp vụ tự cấp số khi ghi sổ (Tống đạt nhập tay nên không có) và tên số hiện trong hộp xác nhận. */
+const NUMBERED_DOMAINS: Readonly<Record<string, string>> = {
+  vibang: 'Số vi bằng',
+  xacminh: 'Số hồ sơ',
+  tochuc: 'Số hồ sơ',
+};
+
+interface NextNumber {
+  readonly book: string;
+  readonly stt: number;
+  readonly caseNumber: string;
+}
+
+/**
+ * Số hồ sơ dự kiến sẽ ghi sổ khi bấm "Lưu chính thức". Hỏi máy chủ mỗi lần mở hộp (không tăng bộ đếm);
+ * chỉ là dự kiến vì người khác có thể ghi sổ trước. Không lấy được thì im lặng, không chặn việc lưu.
+ */
+function NextNumberNotice({
+  caseId,
+  open,
+  label,
+}: {
+  readonly caseId: string;
+  readonly open: boolean;
+  readonly label: string;
+}) {
+  const [next, setNext] = useState<NextNumber | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    setNext(null);
+    let live = true;
+    timedFetch(`/api/dms/cases/${encodeURIComponent(caseId)}/next-number`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { next?: NextNumber | null } | null) => {
+        if (live) setNext(json?.next ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [open, caseId]);
+  if (!next) return null;
+  return (
+    <div className="grid gap-1 rounded-lg bg-[#eef3fb] p-3 text-sm" aria-live="polite">
+      <p className="m-0">
+        {label} sẽ ghi: <strong className="font-so text-base">{next.caseNumber}</strong>
+      </p>
+      <p className="m-0 text-muted">
+        Dòng số {next.stt} của sổ {next.book}. Đây là số dự kiến: nếu có người khác lưu chính thức
+        trước thì số có thể đổi. Số thật hiện ở hồ sơ sau khi lưu.
+      </p>
+    </div>
+  );
+}
+
 /** "Xác nhận lưu chính thức" và "Hủy nháp". Ghi sổ là không hoàn tác nên có hộp xác nhận. */
 export function DmsDraftActions({
   caseId,
   canRecord,
   canCancel,
   problems = [],
+  domain,
 }: {
   readonly caseId: string;
+  /** Mã nghiệp vụ: Vi bằng, Xác minh THA, Tổ chức THA thì hộp xác nhận báo số sẽ ghi sổ (Tống đạt nhập tay nên không báo). */
+  readonly domain?: string;
   readonly canRecord: boolean;
   readonly canCancel: boolean;
   /** Cột bắt buộc còn thiếu / ngày sai: còn thì khóa nút ghi sổ (máy chủ cũng từ chối). */
@@ -442,7 +500,15 @@ export function DmsDraftActions({
                 if (ok) window.location.reload();
               });
             }}
-          />
+          >
+            {domain !== undefined && NUMBERED_DOMAINS[domain] ? (
+              <NextNumberNotice
+                caseId={caseId}
+                open={confirming}
+                label={NUMBERED_DOMAINS[domain]}
+              />
+            ) : null}
+          </ConfirmModal>
         </>
       ) : null}
       {error ? (

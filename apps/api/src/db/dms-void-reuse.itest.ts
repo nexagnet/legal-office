@@ -159,6 +159,45 @@ describe.skipIf(!ADMIN_URL)('DMS xóa hồ sơ và ghi chèn vào dòng sổ (Po
   });
 
   describe.each(Object.keys(BOOK))('%s', (domain) => {
+    it('số dự kiến (dms_case_next_number) khớp số ghi sổ thật, không tăng bộ đếm, dùng lại dòng hủy', async () => {
+      const off = await newOffice();
+      const preview = async (c: string) =>
+        (await call('SELECT * FROM dms_case_next_number($1,$2,$3)', [T, U.a, c]))[0] as
+          { book: string; stt: number; case_number: string; reuse: boolean } | undefined;
+      const draft = async (title: string) =>
+        (await op('dms_case_create_draft', [T, U.a, off, domain, title, '{}'])).label!;
+      const d1 = await draft('P1');
+      expect(await preview(d1)).toMatchObject({ book: BOOK[domain], stt: 1, reuse: false });
+      // Xem trước nhiều lần không làm bộ đếm nhảy số.
+      await preview(d1);
+      await preview(d1);
+      expect(
+        await call('SELECT 1 FROM dms_book_counters WHERE office_id = $1', [off]),
+      ).toHaveLength(0);
+      const p1 = (await preview(d1))!;
+      expect(p1.case_number).toMatch(PREFIX[domain]!);
+      expect(await op('dms_case_record', [T, U.a, d1])).toMatchObject({ ok: true });
+      expect(await numberOf(d1)).toBe(p1.case_number);
+      // Hồ sơ đã ghi sổ thì không còn số dự kiến.
+      expect(await preview(d1)).toBeUndefined();
+      const b = await rec(off, domain, 'B');
+      const c = await rec(off, domain, 'C');
+      // Xóa B ở giữa: hồ sơ nháp kế tiếp sẽ ghi chèn vào dòng 2 và số dự kiến đúng như vậy.
+      expect(await del(b)).toMatchObject({ ok: true });
+      const d4 = await draft('P4');
+      const p4 = (await preview(d4))!;
+      expect(p4).toMatchObject({ stt: 2, reuse: true });
+      expect(await op('dms_case_record', [T, U.a, d4])).toMatchObject({ ok: true });
+      expect(await numberOf(d4)).toBe(p4.case_number);
+      const d5 = await draft('P5');
+      expect(await preview(d5)).toMatchObject({ stt: 4, reuse: false });
+      // Người không được xem bản nháp thì không thấy số.
+      expect(
+        await call('SELECT * FROM dms_case_next_number($1,$2,$3)', [T, id(), d5]),
+      ).toHaveLength(0);
+      void c;
+    });
+
     it('xóa hồ sơ mới nhất: gỡ dòng khỏi sổ, hồ sơ kế tiếp dùng lại đúng STT và số', async () => {
       const off = await newOffice();
       const a = await rec(off, domain, 'A');
