@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
-import type { DmsBookColumn } from '../lib/dms';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import type { DmsBookColumn, DmsThvOption } from '../lib/dms';
 import { caseNumberExample, numberPrefix } from '../lib/dms-number';
 import { NumberDateInput } from './NumberDateInput';
 import { autoCaseTitle } from '../lib/dms-case-title';
@@ -12,6 +12,7 @@ import { useDraftDirty } from '../lib/draft-dirty';
 import { uploadUnclassified } from './DmsCaseActions';
 import { Button } from './ui/button';
 import { AttrInput } from './AttrInput';
+import { ThvCombobox } from './ThvCombobox';
 import { Input } from './ui/field';
 
 /**
@@ -29,6 +30,7 @@ export function NewDmsCasePage({
   createdOn,
   cancelHref,
   redirectBase,
+  thvOptions = [],
 }: {
   readonly officeId: string;
   readonly domainCode: string;
@@ -42,12 +44,15 @@ export function NewDmsCasePage({
   readonly createdOn: string;
   readonly cancelHref: string;
   readonly redirectBase: string;
+  /** Thừa hành viên của văn phòng: gợi ý cho ô cột THV; chọn gợi ý thì ghi tên THV ngay sau khi tạo bản nháp. */
+  readonly thvOptions?: readonly DmsThvOption[];
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [dupWarn, setDupWarn] = useState<string | null>(null);
   const dirty = useDraftDirty('new-case', `Tạo hồ sơ ${domainLabel}`);
+  const thvPicked = useRef<string | null>(null);
   const [branches, setBranches] = useState<readonly { id: string; name: string }[]>([]);
 
   // Chi nhánh người này được cấp. Một chi nhánh: máy chủ tự gắn. Nhiều chi nhánh: phải chọn. Lỗi tải: để máy chủ quyết định.
@@ -128,6 +133,14 @@ export function NewDmsCasePage({
         );
       dirty.saved();
       if (!json.label) return router.push(cancelHref);
+      // Chọn THV từ gợi ý: ghi tên THV cho bản nháp vừa tạo. Lỗi thì vẫn vào hồ sơ, chọn lại được ở đó.
+      if (thvPicked.current) {
+        await timedFetch(`/api/dms/cases/${json.label}/thv`, {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ thvUserId: thvPicked.current }),
+        }).catch(() => undefined);
+      }
       // Bản nháp đã có: tải tệp đã chọn. Tải lỗi vẫn vào hồ sơ (tab Tài liệu) để tải lại, không mất bản nháp.
       const up = files.length > 0 ? await uploadUnclassified(json.label, files) : null;
       if (up && up.failed.length > 0) {
@@ -188,6 +201,18 @@ export function NewDmsCasePage({
                 <NumberDateInput
                   name={c.key}
                   prefix={numberPrefix(domainCode, new Date().getFullYear())}
+                />
+              ) : c.key === 'thua_hanh_vien' ? (
+                <ThvCombobox
+                  name={c.key}
+                  listId="thv-new"
+                  defaultValue=""
+                  options={thvOptions}
+                  currentId={null}
+                  confirmed={null}
+                  onChange={(id) => {
+                    thvPicked.current = id;
+                  }}
                 />
               ) : (
                 <AttrInput
