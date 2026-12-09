@@ -44,7 +44,7 @@ export function NewDmsCasePage({
   readonly createdOn: string;
   readonly cancelHref: string;
   readonly redirectBase: string;
-  /** Thừa hành viên của văn phòng: gợi ý cho ô cột THV; chọn gợi ý thì ô tự điền "Họ tên, số thẻ". */
+  /** Thừa hành viên của văn phòng: gợi ý cho ô cột THV; chọn gợi ý thì ô tự điền "Họ tên (số thẻ: N)". */
   readonly thvOptions?: readonly DmsThvOption[];
 }) {
   const router = useRouter();

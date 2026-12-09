@@ -10,7 +10,7 @@ afterEach(() => {
 });
 
 const options = [
-  { userId: 'u1', label: 'Lê Thu Hà (ha@x.vn)', ledgerText: 'Lê Thu Hà, số thẻ 012' },
+  { userId: 'u1', label: 'Lê Thu Hà (ha@x.vn)', ledgerText: 'Lê Thu Hà (số thẻ: 12.01.THV)' },
   { userId: 'u2', label: 'Trần Văn B (b@x.vn)' },
 ];
 
@@ -66,14 +66,14 @@ describe('cột Thừa hành viên của sổ: MỘT ô vừa chọn gợi ý v�
       Array.from(document.querySelectorAll('datalist#thv-options option')).map((o) =>
         o.getAttribute('value'),
       ),
-    ).toEqual(['Lê Thu Hà, số thẻ 012', 'Trần Văn B (b@x.vn)']);
-    fireEvent.change(box(), { target: { value: 'Lê Thu Hà, số thẻ 012' } });
+    ).toEqual(['Lê Thu Hà (số thẻ: 12.01.THV)', 'Trần Văn B (b@x.vn)']);
+    fireEvent.change(box(), { target: { value: 'Lê Thu Hà (số thẻ: 12.01.THV)' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]).toMatchObject({ method: 'PUT', url: '/api/dms/cases/c1/draft' });
     expect(calls[0]!.body).toEqual({
       title: 'Hồ sơ A',
-      attributes: { dia_chi: '', ghi_chu: 'giữ', thua_hanh_vien: 'Lê Thu Hà, số thẻ 012' },
+      attributes: { dia_chi: '', ghi_chu: 'giữ', thua_hanh_vien: 'Lê Thu Hà (số thẻ: 12.01.THV)' },
     });
   });
 
