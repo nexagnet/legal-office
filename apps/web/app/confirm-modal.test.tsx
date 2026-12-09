@@ -39,4 +39,24 @@ describe('hộp xác nhận trong trang (không dùng hộp thoại gốc của 
     );
     expect(confirm).not.toHaveBeenCalled();
   });
+
+  it('đóng hộp rồi mở lại thì ô cụm xác nhận trống và nút Lưu chính thức bị khóa lại', async () => {
+    okFetch();
+    render(<DmsDraftActions caseId="c1" canRecord canCancel={false} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận lưu chính thức' }));
+    await screen.findByRole('dialog');
+    fireEvent.change(screen.getByLabelText(/Gõ đúng "xac nhan xuat ban"/), {
+      target: { value: 'xac nhan xuat ban' },
+    });
+    expect(screen.getByRole('button', { name: 'Lưu chính thức' })).toHaveProperty(
+      'disabled',
+      false,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận lưu chính thức' }));
+    await screen.findByRole('dialog');
+    expect((screen.getByLabelText(/Gõ đúng/) as HTMLInputElement).value).toBe('');
+    expect(screen.getByRole('button', { name: 'Lưu chính thức' })).toHaveProperty('disabled', true);
+  });
 });
