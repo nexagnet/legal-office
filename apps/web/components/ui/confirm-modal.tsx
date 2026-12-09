@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from './button';
 import { Modal } from './dialog';
 
@@ -38,6 +38,13 @@ export function ConfirmModal({
   const [reason, setReason] = useState('');
   const needsReason = reasonLabel !== undefined;
   const [typed, setTyped] = useState('');
+  // Đóng hộp (bất kể cách nào) thì xóa chữ đã nhập: lần mở sau phải gõ lại, nếu không nút bật sẵn thì mất tác dụng chống bấm nhầm.
+  useEffect(() => {
+    if (!open) {
+      setTyped('');
+      setReason('');
+    }
+  }, [open]);
   const phraseOk = phrase === undefined || typed.trim().toLowerCase() === phrase;
   const blocked = busy || (needsReason && reason.trim() === '') || !phraseOk;
   return (
