@@ -229,11 +229,6 @@ export default async function DmsCasePage({
   // Cột THV của sổ (cả 4 sổ đều có): chữ ghi ở thuộc tính hồ sơ.
   const THV_KEY = 'thua_hanh_vien';
   const hasThvColumn = Boolean(book?.columns.some((col) => col.key === THV_KEY));
-  const thvText = String(c.attributes[THV_KEY] ?? '');
-  const thvTarget =
-    !hasThvColumn || !book
-      ? null
-      : ({ kind: 'case', title: c.title, attributes: c.attributes } as const);
   // Tải lên không phân loại, không giới hạn số tệp (4 nghiệp vụ và 3 sổ Văn thư): mọi tệp vào tài liệu chung "Tài liệu khác"
   // của hồ sơ (tạo ở lần tải đầu tiên), tài liệu này không vào Sổ S-01. Dùng được cả khi hồ sơ đã ghi sổ.
   const canUpload =
@@ -386,25 +381,35 @@ export default async function DmsCasePage({
               A. Thông tin {domain.label}
               {book ? ` — phục vụ Sổ ${book.code}` : ''}
             </h2>
-            {canDraft(permissions, domain.code) && !isVanThu(domain.code) ? (
+            {canDraft(permissions, domain.code) &&
+            !isVanThu(domain.code) &&
+            !(book && book.source === 'case' && hasThvColumn) ? (
               <DmsThvPicker
                 caseId={c.id}
                 options={thvOptions}
                 currentId={c.thv_user_id}
                 confirmed={c.thv_confirmed}
-                text={thvText}
-                target={thvTarget}
               />
             ) : null}
             {book && book.source === 'case' && canDraft(permissions, domain.code) ? (
               <DmsAttributesForm
                 url={`/api/dms/cases/${c.id}/draft`}
-                columns={inputColumns(book).filter((col) => col.key !== THV_KEY)}
+                columns={inputColumns(book)}
                 current={c.attributes}
                 fixed={{ title: c.title }}
                 legend={`Nội dung vào sổ ${book.code}`}
                 domain={domain.code}
                 caseNumber={c.case_number}
+                thv={
+                  hasThvColumn && !isVanThu(domain.code)
+                    ? {
+                        caseId: c.id,
+                        options: thvOptions,
+                        currentId: c.thv_user_id,
+                        confirmed: c.thv_confirmed,
+                      }
+                    : undefined
+                }
               />
             ) : null}
           </section>
