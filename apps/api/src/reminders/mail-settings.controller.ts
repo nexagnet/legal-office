@@ -21,6 +21,8 @@ import { VibangRepo } from '../vibang/vibang.repo';
 import { createSmtpMailer } from './mailer';
 import { decryptSecret, encryptSecret, keyFromEnv } from './secret-box';
 import { isInternalHost } from './smtp-host';
+import { resolveMailBrand } from '../brand/brand';
+import { PgService } from '../db/pg.service';
 import { renderTestMail } from '../mail/test-mail';
 
 const uuid = z.string().uuid();
@@ -67,7 +69,10 @@ function parse<S extends z.ZodType>(schema: S, body: unknown): z.infer<S> {
 @Controller('office/mail-settings')
 @UseGuards(ActorGuard)
 export class MailSettingsController {
-  constructor(@Inject(VibangRepo) private readonly repo: VibangRepo) {}
+  constructor(
+    @Inject(VibangRepo) private readonly repo: VibangRepo,
+    @Inject(PgService) private readonly pg: PgService,
+  ) {}
 
   private key() {
     return keyFromEnv(process.env.MAIL_SETTINGS_KEY);
@@ -195,7 +200,13 @@ export class MailSettingsController {
     try {
       await createSmtpMailer({ ...toConfig(stored), password }, stored.mail_from).send({
         to: row.actor_email,
-        ...(await renderTestMail()),
+        ...(await renderTestMail(
+          await resolveMailBrand(
+            (t, fn) => this.pg.withTenant(t, fn),
+            a.tenantId,
+            process.env.PUBLIC_WEB_URL,
+          ),
+        )),
       });
     } catch {
       return fail(HttpStatus.BAD_GATEWAY, 'MAIL_SEND_FAILED');

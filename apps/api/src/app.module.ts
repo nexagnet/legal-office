@@ -38,6 +38,7 @@ import { type ActorResolver } from './http/actor';
 import { ACTOR_RESOLVER, ActorGuard } from './http/actor.guard';
 import { ServiceOfDocumentsController } from './service-of-documents/service-of-documents.controller';
 import { OfficeController } from './office/office.controller';
+import { PublicBrandController } from './brand/public-brand.controller';
 import { ThvCardsController } from './office/thv-cards.controller';
 import { MailSettingsController } from './reminders/mail-settings.controller';
 import { NotifyController } from './notify/notify.controller';
@@ -88,6 +89,7 @@ export class AppModule {
         MembersController,
         PeopleController,
         OfficeController,
+        PublicBrandController,
         ThvCardsController,
         MailSettingsController,
         NotifyController,

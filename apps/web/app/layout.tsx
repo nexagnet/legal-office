@@ -19,6 +19,7 @@ import { loadMyDmsPermissions } from '../lib/dms';
 import { loadPendingSubmissionCount } from '../lib/dms-submissions';
 import { loadInboxUnread } from '../lib/inbox';
 import { loadOfficeName } from '../lib/office-name';
+import { loadPublicBrand } from '../lib/public-brand';
 import { currentSession, requestCookie } from '../lib/server';
 import { EthvBridge } from '../components/EthvBridge';
 import { NavWatchdog } from '../components/NavWatchdog';
@@ -64,6 +65,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       ? loadInboxUnread(cookie, officeId)
       : Promise.resolve(0),
   ]);
+  // Chưa đăng nhập: lấy tên và logo văn phòng đã cấu hình (công khai) cho trang đăng nhập và biểu tượng tab.
+  const authBrand =
+    session.status !== 'authenticated' && process.env.TENANT_ID
+      ? await loadPublicBrand(process.env.TENANT_ID)
+      : null;
   const allItems =
     session.status === 'authenticated'
       ? visibleNav(session.roles, myPermissions.includes('dms.stock.write') ? ['vat-tu'] : [])
@@ -98,6 +104,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             session.status === 'authenticated' ? (officeName ?? session.tenantName) : null
           }
           officeId={officeId ?? null}
+          authBrand={authBrand}
           badges={pendingSubmissions ? { 'dms-trinh-duyet': pendingSubmissions } : undefined}
           unreadNotifications={unreadNotifications}
           logo={session.status === 'authenticated' ? (session.logo ?? null) : null}
@@ -117,6 +124,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <FaviconSync
           officeId={session.status === 'authenticated' ? (session.logo?.officeId ?? null) : null}
           version={session.status === 'authenticated' ? (session.logo?.version ?? null) : null}
+          publicHref={authBrand?.logoHref ?? null}
         />
         <AppToaster />
       </body>

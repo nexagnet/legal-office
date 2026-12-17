@@ -71,7 +71,7 @@ export function buildDigests(pending: readonly PendingReminder[]): Digest[] {
       userId,
       email: rows[0]!.email,
       subject: head,
-      text: `${sections.join('\n\n')}\n\nThư tự động từ Legal Office. Hạn chỉ để nhắc, không thay đổi trạng thái hồ sơ.`,
+      text: `${sections.join('\n\n')}\n\nThư tự động từ hệ thống quản lý văn phòng. Hạn chỉ để nhắc, không thay đổi trạng thái hồ sơ.`,
       notificationIds: rows.map((r) => r.notification_id),
       rows,
     };

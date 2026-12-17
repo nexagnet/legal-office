@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import { PgService } from '../db/pg.service';
 import type { Mailer } from '../reminders/mailer';
+import { resolveMailBrand, type MailBrand } from '../brand/brand';
 import { renderLoginLinkMail } from '../mail/login-link';
 import { renderPasswordResetMail } from '../mail/password-reset';
 import { redact } from '../notify/mail-queue';
@@ -85,6 +86,11 @@ export class AuthService {
     @Inject(AUTH_CONFIG) readonly config: AuthConfig,
     @Inject(TENANT_MAILER) private readonly mailerFor: TenantMailerResolver,
   ) {}
+
+  /** Tên và logo văn phòng cho khung thư; không bao giờ ném lỗi (thư vẫn phải gửi được). */
+  private brandFor(tenantId: string, base: string): Promise<MailBrand> {
+    return resolveMailBrand((t, fn) => this.pg.withTenant(t, fn), tenantId, base);
+  }
 
   /** `email` là định danh đăng nhập: email hoặc số CCCD 12 chữ số (DB tự phân biệt). */
   async login(tenantId: string, email: string, password: string): Promise<LoginResult> {
@@ -173,7 +179,11 @@ export class AuthService {
     const url = `${base}/dat-lai-mat-khau?t=${tenantId}.${token}`;
     await mailer.send({
       to: created.email,
-      ...(await renderPasswordResetMail({ url, validMinutes: RESET_TTL_MINUTES })),
+      ...(await renderPasswordResetMail({
+        url,
+        validMinutes: RESET_TTL_MINUTES,
+        brand: await this.brandFor(tenantId, base),
+      })),
     });
   }
 
@@ -228,6 +238,7 @@ export class AuthService {
         ...(await renderPasswordResetMail({
           url: `${base}/dat-lai-mat-khau?t=${tenantId}.${token}`,
           validMinutes: RESET_TTL_MINUTES,
+          brand: await this.brandFor(tenantId, base),
         })),
       });
     } catch (err) {
@@ -401,7 +412,11 @@ export class AuthService {
       const url = `${base}/xac-thuc?t=${tenantId}.${linkToken}`;
       await mailer.send({
         to: created.email,
-        ...(await renderLoginLinkMail({ url, validMinutes: LINK_TTL_MINUTES })),
+        ...(await renderLoginLinkMail({
+          url,
+          validMinutes: LINK_TTL_MINUTES,
+          brand: await this.brandFor(tenantId, base),
+        })),
       });
     } catch {
       return { status: 'mail_failed' };
