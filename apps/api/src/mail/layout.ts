@@ -1,4 +1,5 @@
 import mjml2html from 'mjml';
+import { DEFAULT_MAIL_BRAND, type MailBrand } from '../brand/brand';
 
 /** Màu theo giao diện "Navy – Serif" (apps/web/app/theme-v2.css). */
 export const MAIL_COLORS = {
@@ -24,6 +25,8 @@ export const escapeHtml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export interface MailLayout {
+  /** Tên và logo của văn phòng (Cài đặt văn phòng). Thiếu thì dùng tên chung, ô chữ cái đầu thay logo. */
+  readonly brand?: MailBrand;
   /** Dòng xem trước hiện cạnh tiêu đề trong hộp thư. */
   readonly preheader: string;
   readonly title: string;
@@ -32,9 +35,31 @@ export interface MailLayout {
   readonly footerNote: string;
 }
 
-/** Khung thư chung: dải navy có dấu hiệu "LO", thẻ trắng chứa nội dung, chân trang. Mọi loại thư dùng chung. */
+/** Chữ cái đầu (tối đa hai) của tên văn phòng, vẽ thay logo khi chưa cấu hình logo. */
+export function brandInitials(name: string): string {
+  const letters = name
+    .split(/\s+/)
+    .map((w) => [...w].find((ch) => /\p{L}/u.test(ch)) ?? '')
+    .filter((ch) => ch !== '')
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+  return letters || 'VP';
+}
+
+/** Ô vuông 44px đầu thư: ảnh logo đã cấu hình, hoặc chữ cái đầu của tên văn phòng nếu chưa có logo. */
+function logoCell(brand: MailBrand): string {
+  const c = MAIL_COLORS;
+  if (brand.logoUrl) {
+    return `<td width="44" height="44" align="center" valign="middle" style="width:44px;height:44px;background:#ffffff;border-radius:10px"><img src="${escapeHtml(brand.logoUrl)}" alt="${escapeHtml(brand.name)}" width="40" height="40" style="display:block;width:40px;height:40px;margin:2px;border:0;object-fit:contain" /></td>`;
+  }
+  return `<td width="44" height="44" align="center" valign="middle" style="width:44px;height:44px;background:${c.logo};border-radius:10px;font-family:${SERIF};font-size:18px;font-weight:600;color:#ffffff">${escapeHtml(brandInitials(brand.name))}</td>`;
+}
+
+/** Khung thư chung: dải navy có logo và tên văn phòng, thẻ trắng chứa nội dung, chân trang. Mọi loại thư dùng chung. */
 export async function renderLayout(layout: MailLayout): Promise<string> {
   const c = MAIL_COLORS;
+  const brand = layout.brand ?? DEFAULT_MAIL_BRAND;
   const source = `
 <mjml>
   <mj-head>
@@ -54,10 +79,9 @@ export async function renderLayout(layout: MailLayout): Promise<string> {
       <mj-column>
         <mj-text padding="0">
           <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-            <td width="44" height="44" align="center" valign="middle" style="width:44px;height:44px;background:${c.logo};border-radius:10px;font-family:${SERIF};font-size:18px;font-weight:600;color:#ffffff">LO</td>
+            ${logoCell(brand)}
             <td valign="middle" style="padding-left:14px">
-              <div style="font-family:${SERIF};font-size:20px;font-weight:600;line-height:26px;color:#ffffff">Quản lý văn phòng</div>
-              <div style="font-size:12px;line-height:16px;color:#8196b3">Legal Office</div>
+              <div style="font-family:${SERIF};font-size:20px;font-weight:600;line-height:26px;color:#ffffff">${escapeHtml(brand.name)}</div>
             </td>
           </tr></table>
         </mj-text>
@@ -68,7 +92,7 @@ export async function renderLayout(layout: MailLayout): Promise<string> {
     <mj-section padding="16px 24px 8px">
       <mj-column>
         <mj-text align="center" font-size="12px" line-height="18px" color="${c.muted}">${escapeHtml(layout.footerNote)}</mj-text>
-        <mj-text align="center" font-size="12px" line-height="18px" color="#8a97ab" padding-top="0">Thư tự động từ Legal Office, vui lòng không trả lời thư này.</mj-text>
+        <mj-text align="center" font-size="12px" line-height="18px" color="#8a97ab" padding-top="0">Thư tự động từ ${escapeHtml(brand.name)}, vui lòng không trả lời thư này.</mj-text>
       </mj-column>
     </mj-section>
   </mj-body>

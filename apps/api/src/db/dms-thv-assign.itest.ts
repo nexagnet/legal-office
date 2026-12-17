@@ -260,7 +260,7 @@ describe.skipIf(!ADMIN_URL)('Gắn THV phụ trách hồ sơ (PostgreSQL)', () =
     expect(await openRow(c)).toEqual([]);
     expect(
       (await inbox(U.clerk)).some(
-        (n) => n.kind === 'case.thv_rejected' && n.title.includes('từ chối'),
+        (n) => n.kind === 'case.thv_rejected' && n.title.includes('không được duyệt'),
       ),
     ).toBe(true);
   });

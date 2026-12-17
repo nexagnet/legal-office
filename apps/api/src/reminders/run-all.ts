@@ -33,7 +33,7 @@ export async function runRemindersForTenants(
         log.info(`tenant ${tenantId}: chưa cấu hình SMTP, bỏ qua`);
         continue;
       }
-      const r = await runRemindersForTenant(pool, tenantId, mailer);
+      const r = await runRemindersForTenant(pool, tenantId, mailer, env.PUBLIC_WEB_URL);
       failed += r.failed;
       log.info(`tenant ${tenantId}: đã gửi ${r.sent} thư, lỗi ${r.failed}`);
     } catch (error) {

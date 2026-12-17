@@ -269,6 +269,39 @@ describe('AppShell v2', () => {
     expect(screen.getByText('form đăng nhập')).toBeTruthy();
     expect(screen.getByRole('main')).toBeTruthy();
   });
+  it('màn đăng nhập hiện logo và tên văn phòng đã cấu hình; chưa cấu hình thì tên và biểu tượng mặc định', () => {
+    path.current = '/login';
+    const { rerender, container } = render(
+      <AppShell
+        items={[]}
+        tenantName={null}
+        authBrand={{ name: 'Văn phòng Hai Bà Trưng', logoHref: '/api/public/brand/logo?v=1' }}
+      >
+        <p>form đăng nhập</p>
+      </AppShell>,
+    );
+    expect(container.querySelector('.auth-title')?.textContent).toBe('Văn phòng Hai Bà Trưng');
+    expect(container.querySelector('[data-testid="auth-logo"] img')?.getAttribute('src')).toBe(
+      '/api/public/brand/logo?v=1',
+    );
+    rerender(
+      <AppShell items={[]} tenantName={null} authBrand={{ name: 'Văn phòng X', logoHref: null }}>
+        <p>form đăng nhập</p>
+      </AppShell>,
+    );
+    expect(container.querySelector('.auth-title')?.textContent).toBe('Văn phòng X');
+    expect(container.querySelector('[data-testid="auth-logo"] img')).toBeNull();
+    expect(container.querySelector('[data-testid="auth-logo"] svg')).not.toBeNull();
+    rerender(
+      <AppShell items={[]} tenantName={null}>
+        <p>form đăng nhập</p>
+      </AppShell>,
+    );
+    expect(container.querySelector('.auth-title')?.textContent).toBe(
+      'Quản lý văn phòng thừa hành viên',
+    );
+  });
+
   it('hiện huy hiệu số chờ duyệt cạnh Trình / Duyệt, ẩn khi bằng 0', () => {
     const items = ALL_ITEMS;
     const { rerender } = render(

@@ -32,15 +32,15 @@ describe('hàng đợi thư', () => {
     expect(withUrl.html).not.toContain('<b>12</b>');
     expect(withUrl.html).toContain('&amp;');
     expect(withUrl.html).toContain('href="https://app.test/dms/xem/c1"');
-    expect(withUrl.text).toContain('Mở trong ứng dụng: https://app.test/dms/xem/c1');
-    expect(withUrl.text).toContain('Hồ sơ cá nhân');
+    expect(withUrl.text).toContain('Mở trong hệ thống: https://app.test/dms/xem/c1');
+    expect(withUrl.text).toContain('mục Thông báo');
     const none = await renderNoticeMail({
       subject: 'X',
       body: 'Y',
       url: null,
       mailClass: 'security',
     });
-    expect(none.html).not.toContain('Mở trong ứng dụng');
+    expect(none.html).not.toContain('Mở trong hệ thống');
     expect(none.text).toContain('luôn được gửi');
   });
 
