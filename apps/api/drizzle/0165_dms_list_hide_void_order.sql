@@ -11,7 +11,8 @@ DECLARE d text := CASE WHEN lower(coalesce(p_dir, '')) = 'desc' THEN 'DESC' ELSE
 BEGIN
   IF p_alias IS NULL OR p_alias !~ '^[a-z]{1,4}$' THEN RETURN NULL; END IF;
   IF p_key = 'stt' THEN
-    RETURN format($f$(substring(%1$s.cols->>'stt' from '^\d{1,9}/(\d{4})'))::integer %2$s NULLS LAST,
+    -- Số không có phần năm (dữ liệu cũ) thì lấy năm ghi sổ, để không bị xếp cuối cả khi sắp tăng dần.
+    RETURN format($f$coalesce((substring(%1$s.cols->>'stt' from '^\d{1,9}/(\d{4})'))::integer, %1$s.rec_year) %2$s NULLS LAST,
                      (substring(%1$s.cols->>'stt' from '^\d{1,9}'))::integer %2$s NULLS LAST,
                      %1$s.sort_at %2$s, %1$s.case_id %2$s$f$, p_alias, d);
   END IF;

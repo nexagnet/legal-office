@@ -106,10 +106,10 @@ export function parseExtraView(sp: Readonly<Record<string, string | string[] | u
   };
 }
 
-/** Cách sắp xếp hợp lệ: `moi`, `cu` hoặc khóa cột (có thể có `-` phía trước); lạ thì bỏ (về mặc định). */
+/** Cách sắp xếp hợp lệ: `stt`, `-stt`, `moi`, `cu`; lạ thì bỏ (về mặc định), để chip không báo sai thứ tự đang dùng. */
 export function parseSort(raw: string | string[] | undefined): string | undefined {
   const x = Array.isArray(raw) ? raw[0] : raw;
-  return x && /^(moi|cu|-?[a-z0-9_]{1,40})$/.test(x) ? x : undefined;
+  return x && /^(moi|cu|-?stt)$/.test(x) ? x : undefined;
 }
 
 /** Cách nhìn -> chuỗi truy vấn của trang (mọi bộ lọc, kể cả trang `p`). `drop` bỏ một vài khóa (chip ×). */

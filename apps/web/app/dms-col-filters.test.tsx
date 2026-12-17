@@ -209,6 +209,7 @@ describe('cột STT: sắp xếp và ẩn hồ sơ đã hủy', () => {
       showVoid: undefined,
       sort: undefined,
     });
+    expect(parseExtraView({ sx: 'abc' }).sort).toBeUndefined();
     const saved = viewToSavedParams(view);
     expect(saved).toMatchObject({ hideVoid: 'false', order: '-stt' });
     const href = savedParamsToHref('/dms/vi-bang', saved);
