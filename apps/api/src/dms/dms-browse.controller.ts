@@ -87,9 +87,9 @@ const filterShape = {
   fb: z.string().min(1).max(200).optional(),
   /** Lọc theo cột (0131), xem `colsParam`. */
   cols: colsParam.optional(),
-  /** Bỏ hồ sơ đã hủy khỏi danh sách (0165). Không có = hiện cả hồ sơ đã hủy, như trước. */
+  /** Bỏ hồ sơ đã hủy khỏi danh sách (0166). Không có = hiện cả hồ sơ đã hủy, như trước. */
   hideVoid: bool.optional(),
-  /** Sắp xếp theo cột (0165): khóa cột, thêm dấu `-` phía trước để giảm dần, ví dụ `stt` hoặc `-stt`. Chỉ đi với `offset` (không dùng `cursor`). */
+  /** Sắp xếp theo cột (0166): khóa cột, thêm dấu `-` phía trước để giảm dần, ví dụ `stt` hoặc `-stt`. Chỉ đi với `offset` (không dùng `cursor`). */
   order: z
     .string()
     .regex(/^-?[a-z0-9_]{1,40}$/)

@@ -95,7 +95,7 @@ Căn cứ: tài liệu quyết định "Phương án bộ lọc hồ sơ cho 4 n
 - **Web**: thanh địa chỉ là nguồn sự thật (`DmsView` trong `apps/web/lib/dms-filter-params.ts`: `thv` lặp lại, `mo`, `tra`, `ky`, `tu`, `den`). Chip, liên kết trang, thẻ số bấm được và bộ lọc đã lưu (nay lưu cả Từ/Đến và mốc nhanh dạng tương đối) đều dựng từ cùng một `DmsView`. Nút Xuất Excel theo bộ lọc (PR sau) sẽ dùng lại đúng chuỗi truy vấn này và `dms_ci_where`.
 - **Chưa làm**: chọn nhiều giá trị cho Người tạo, Đơn vị, Loại tài liệu; lọc theo Hình thức tống đạt và Cơ quan giao; xuất Excel.
 
-## Ẩn hồ sơ đã hủy và sắp theo STT (migration 0165, 17/12/2026)
+## Ẩn hồ sơ đã hủy và sắp theo STT (migration 0166, 17/12/2026)
 
 - Danh sách chính thức của 4 nghiệp vụ mặc định **ẩn hồ sơ đã hủy** (có dòng trong `dms_case_voids`) và **sắp theo STT tăng dần** như xuất sổ. Văn thư không đổi (mới ghi sổ trước). Hồ sơ vẫn nằm nguyên trong DB; chỉ là điều kiện lọc.
 - DB: `p_extra.hide_void` (boolean) trong `dms_ci_where` nên danh sách, đếm, facet, giá trị cột và xuất Excel dùng chung một luật; `p_extra.order = {"k":"stt","d":"asc|desc"}` trong `dms_search_cases` (hàm `dms_ci_order_sql` dựng ORDER BY, khóa lạ bị bỏ qua, hồ sơ chưa có số xếp cuối). Sắp theo cột chỉ đi với `offset`, không dùng `cursor`.

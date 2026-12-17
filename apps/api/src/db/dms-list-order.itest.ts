@@ -18,7 +18,7 @@ const withDb = (url: string, db: string) => {
   return u.toString();
 };
 
-describe.skipIf(!ADMIN_URL)('DMS danh sách: ẩn hồ sơ hủy và sắp xếp theo STT (0165)', () => {
+describe.skipIf(!ADMIN_URL)('DMS danh sách: ẩn hồ sơ hủy và sắp xếp theo STT (0166)', () => {
   const admin = new pg.Pool({ connectionString: ADMIN_URL, max: 1 });
   let owner: pg.Pool;
   let app: pg.Pool;

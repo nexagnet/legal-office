@@ -27,14 +27,14 @@ DECLARE
 BEGIN
   SELECT p.oid INTO r FROM pg_proc p JOIN pg_namespace ns ON ns.oid = p.pronamespace
    WHERE ns.nspname = current_schema() AND p.proname = 'dms_ci_where';
-  IF r.oid IS NULL THEN RAISE EXCEPTION '0165: không tìm thấy dms_ci_where'; END IF;
+  IF r.oid IS NULL THEN RAISE EXCEPTION '0166: không tìm thấy dms_ci_where'; END IF;
   def := pg_get_functiondef(r.oid);
   patched := replace(def, $o$    IF jsonb_typeof(p_extra->'cols') = 'object' THEN$o$,
     $n$    IF jsonb_typeof(p_extra->'hide_void') = 'boolean' AND (p_extra->>'hide_void')::boolean AND p_skip IS DISTINCT FROM 'hide_void' THEN
       w := w || ' AND NOT EXISTS (SELECT 1 FROM dms_case_voids v WHERE v.tenant_id = ci.tenant_id AND v.case_id = ci.case_id)';
     END IF;
     IF jsonb_typeof(p_extra->'cols') = 'object' THEN$n$);
-  IF patched = def THEN RAISE EXCEPTION '0165: không vá được dms_ci_where'; END IF;
+  IF patched = def THEN RAISE EXCEPTION '0166: không vá được dms_ci_where'; END IF;
   EXECUTE patched;
 END $$;
 

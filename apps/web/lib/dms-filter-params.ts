@@ -46,7 +46,7 @@ export interface DmsView {
   /** Lọc theo cột (migration 0131): khóa ô sổ -> bộ lọc; trên URL là `cl` (JSON). */
   readonly cols?: ColFilters;
   /**
-   * Hiện cả hồ sơ đã hủy (migration 0165). Mặc định (không có) là ẨN hồ sơ đã hủy ở danh sách chính thức; trên URL là `hv=1`.
+   * Hiện cả hồ sơ đã hủy (migration 0166). Mặc định (không có) là ẨN hồ sơ đã hủy ở danh sách chính thức; trên URL là `hv=1`.
    */
   readonly showVoid?: boolean;
   /**

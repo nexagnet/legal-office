@@ -63,7 +63,7 @@ export interface DmsCaseSearchParams {
   readonly fb?: string;
   /** Lọc theo cột (0131). */
   readonly cols?: ColFilters;
-  /** Bỏ hồ sơ đã hủy khỏi danh sách (0165). */
+  /** Bỏ hồ sơ đã hủy khỏi danh sách (0166). */
   readonly hideVoid?: boolean;
   /** Sắp xếp theo khóa cột (`stt`, `-stt` giảm dần); không có thì theo ghi sổ (xem `sort`). */
   readonly order?: string;
