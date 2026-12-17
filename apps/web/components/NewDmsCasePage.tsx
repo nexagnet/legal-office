@@ -260,6 +260,10 @@ export function NewDmsCasePage({
                 ))}
               </Select>
             </label>
+          ) : branches.length === 1 ? (
+            <p className="text-[13px] sm:col-span-2" data-testid="single-branch">
+              <span className="font-semibold">Chi nhánh:</span> {branches[0]!.name}
+            </p>
           ) : null}
           <label className="flex flex-col gap-1 text-[13px] font-semibold sm:col-span-2">
             Tên hồ sơ
