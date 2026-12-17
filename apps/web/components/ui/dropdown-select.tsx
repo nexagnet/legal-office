@@ -42,6 +42,17 @@ function readItems(select: HTMLSelectElement): Item[] {
   }));
 }
 
+/** Tên của ô chọn cho trình đọc màn hình: chữ của <label> bao quanh, bỏ phần của chính ô chọn (các <option>). */
+function labelOf(select: HTMLSelectElement): string | undefined {
+  const own = select.getAttribute('aria-label');
+  if (own) return own;
+  const el = select.labels?.[0];
+  if (!el) return undefined;
+  const copy = el.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll('select, [data-select-popup]').forEach((n) => n.remove());
+  return copy.textContent?.replace(/\s+/g, ' ').trim() || undefined;
+}
+
 type Props = SelectHTMLAttributes<HTMLSelectElement> & {
   readonly ref?: Ref<HTMLSelectElement>;
 };
@@ -246,8 +257,7 @@ function Listbox({
   }, [active, shown]);
 
   const container = select.closest<HTMLElement>('dialog, [role="dialog"]') ?? document.body;
-  const label =
-    select.labels?.[0]?.textContent?.trim() || select.getAttribute('aria-label') || undefined;
+  const label = labelOf(select);
   let lastGroup = '';
 
   return createPortal(
