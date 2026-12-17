@@ -1,6 +1,6 @@
 # Thông báo trong ứng dụng và thư điện tử
 
-Cập nhật 17/12/2026 (migration 0160 đến 0164). Chủ dự án yêu cầu: sự kiện quan trọng phải báo cho người liên quan, trong ứng dụng và qua email.
+Cập nhật 17/12/2026 (migration 0160 đến 0163 và 0165). Chủ dự án yêu cầu: sự kiện quan trọng phải báo cho người liên quan, trong ứng dụng và qua email.
 
 ## Hai kênh
 
@@ -68,7 +68,7 @@ Production hiện **chưa có SMTP** nên chưa gửi được thư. Cần:
 
 Biến môi trường tùy chọn (đều có mặc định, không cần đặt): `MAIL_QUEUE=off` (tắt tiến trình gửi), `MAIL_TENANT_IDS` (mặc định dùng `REMINDER_TENANT_IDS`), `MAIL_MAX_PER_HOUR` (100), `MAIL_MAX_PER_USER_PER_HOUR` (10), `MAIL_MAX_ATTEMPTS` (5), `MAIL_QUEUE_BATCH` (20), `MAIL_KEEP_DAYS` (90), `DISK_ALERT_PERCENT` (85), `DISK_CHECK_PATH`.
 
-## Tên và logo văn phòng trong thư và trang đăng nhập (0164)
+## Tên và logo văn phòng trong thư và trang đăng nhập (0165)
 
 - Khung mọi thư (thông báo, đặt lại mật khẩu, nhắc hạn, thư thử) lấy **tên và logo từ Cài đặt văn phòng** (hàm `office_brand`, cùng quy tắc chọn tên với thanh bên: tên hiển thị, rồi tên pháp lý, rồi tên gốc). Không còn chữ "Legal Office" hay ô "LO".
 - Logo trong thư là ảnh **công khai, địa chỉ ổn định**: `<PUBLIC_WEB_URL>/api/public/brand/logo?tenantId=...&officeId=...&v=<mốc đổi logo>` (đổi logo thì đổi `v`). Chỉ nhúng khi `PUBLIC_WEB_URL` là `https://`; không thì, và khi văn phòng chưa cấu hình logo, khung thư vẽ ô chữ cái đầu của tên văn phòng. Hộp thư (Gmail, Outlook) tải ảnh qua máy chủ của họ nên địa chỉ phải ra được Internet; một số hộp thư mặc định chặn ảnh cho tới khi người nhận bấm cho phép. Outlook bản máy tính không hiện ảnh WebP: dùng PNG hoặc JPG.

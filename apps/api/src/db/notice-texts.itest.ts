@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-// 0164: chữ của thông báo/thư dễ hiểu (không mã nội bộ), tên quyền khớp giao diện, tên + logo văn phòng công khai. PostgreSQL thật, dữ liệu giả lập.
+// 0165: chữ của thông báo/thư dễ hiểu (không mã nội bộ), tên quyền khớp giao diện, tên + logo văn phòng công khai. PostgreSQL thật, dữ liệu giả lập.
 const ADMIN_URL = process.env.DATABASE_URL;
 const DIR = resolve(__dirname, '../../drizzle');
 const MIGRATION = readdirSync(DIR)
