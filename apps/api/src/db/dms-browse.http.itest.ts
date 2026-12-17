@@ -262,6 +262,22 @@ describe.skipIf(!ADMIN_URL)('DMS duyệt/lọc hồ sơ qua HTTP (PostgreSQL)', 
     expect(
       (await api('GET', `/dms/case-search?${q({ ...base_, order: 'A b' })}`, U.admin)).status,
     ).toBe(400);
+    // Xuất Excel đi theo cùng tập: ẩn hồ sơ hủy thì không có dòng hủy và lưu ý ghi rõ.
+    const xl = async (extra: Record<string, string | number | boolean>) => {
+      const res = await fetch(
+        `${base}/dms/case-search/export?${q({ domain: 'xacminh', ...extra })}`,
+        { headers: { 'x-synthetic-user': U.admin, 'x-synthetic-tenant': T } },
+      );
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(Buffer.from(await res.arrayBuffer()) as unknown as ArrayBuffer);
+      const out: unknown[][] = [];
+      wb.worksheets[0]!.eachRow((row) => out.push((row.values as unknown[]).slice(1)));
+      return out;
+    };
+    expect(await xl({})).toHaveLength(3 + 3);
+    const hidden = await xl({ hideVoid: true, order: 'stt' });
+    expect(hidden).toHaveLength(3 + 2);
+    expect(String(hidden[1]![0])).toContain('đã ẩn hồ sơ đã hủy');
     // Facet đếm cùng bộ lọc: hồ sơ hủy không được tính khi ẩn.
     const f = await api(
       'GET',

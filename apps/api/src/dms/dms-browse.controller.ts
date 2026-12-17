@@ -303,6 +303,7 @@ export class DmsBrowseController {
       q.thv ? `${q.thv.length} Thừa hành viên` : null,
       q.fa ? `lọc 1: ${q.fa}` : null,
       q.fb ? `lọc 2: ${q.fb}` : null,
+      q.hideVoid ? 'đã ẩn hồ sơ đã hủy' : null,
     ].filter(Boolean);
     const buf = await buildXlsx({
       name: spec.form,
