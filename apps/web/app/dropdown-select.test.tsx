@@ -26,7 +26,8 @@ function Many({ onPick }: { readonly onPick?: (v: string) => void }) {
   );
 }
 
-const box = () => screen.getByLabelText('Người') as HTMLSelectElement;
+// Khi danh sách đang mở, nhãn "Người" cũng gắn cho danh sách (đúng ý): lấy ô theo tên.
+const box = () => document.querySelector<HTMLSelectElement>('select[name=who]')!;
 const open = () => fireEvent.mouseDown(box());
 const list = () => within(screen.getByRole('listbox'));
 
@@ -145,5 +146,12 @@ describe('DropdownSelect', () => {
     open();
     fireEvent.pointerDown(document.body);
     expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('nhãn của danh sách chỉ lấy chữ của <label>, không lẫn chữ các dòng', () => {
+    render(<Many />);
+    open();
+    expect(screen.getByRole('listbox').getAttribute('aria-label')).toBe('Người');
+    expect(screen.getByRole('searchbox').getAttribute('aria-label')).toBe('Lọc: Người');
   });
 });

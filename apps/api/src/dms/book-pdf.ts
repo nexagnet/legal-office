@@ -221,18 +221,6 @@ function strokeLine(doc: Doc, x1: number, y1: number, x2: number, y2: number, w 
   doc.save().lineWidth(w).moveTo(x1, y1).lineTo(x2, y2).stroke('#000000').restore();
 }
 
-function dottedLine(doc: Doc, x1: number, x2: number, y: number) {
-  doc
-    .save()
-    .lineWidth(0.55)
-    .dash(0.55, { space: 1.65 })
-    .moveTo(x1, y)
-    .lineTo(x2, y)
-    .stroke('#000000')
-    .undash()
-    .restore();
-}
-
 function centeredLines(
   doc: Doc,
   lines: readonly string[],
@@ -300,15 +288,12 @@ function drawFormChrome(doc: Doc, L: FormLayout) {
 
 function drawFormRow(doc: Doc, L: FormLayout, row: FormRow, top: number, height: number) {
   const n = L.xs.length - 1;
-  const lineY = top + height - (L.pitch - L.leader);
   for (let i = 0; i < n; i++) {
     const xa = L.xs[i]! + CELL_PAD;
     const xb = L.xs[i + 1]! - CELL_PAD;
     const text = row.cells[i] ?? '';
-    if (text === '') {
-      dottedLine(doc, xa, xb, lineY);
-      continue;
-    }
+    // Ô chưa có dữ liệu để trắng (không in dòng chấm chấm): khách cần in sạch hoặc xuất Word để tự điền.
+    if (text === '') continue;
     const centered = i === 0 || text === '✓';
     doc
       .font(text === '✓' ? FONT_TICK : FONT)
@@ -339,12 +324,6 @@ function drawFormBook(doc: Doc, spec: BookSpec, code: CoverCode, input: BookPdfI
     for (const row of page) {
       drawFormRow(doc, L, row, y, row.height);
       y += row.height;
-    }
-    // Phần còn lại của trang giữ các dòng chấm trống như mẫu giấy.
-    const blank: FormRow = { cells: [], height: L.pitch };
-    while (y + L.pitch <= L.bottom - 5) {
-      drawFormRow(doc, L, blank, y, L.pitch);
-      y += L.pitch;
     }
     drawPageNumber(doc, 1 + p, total, Math.max(L.bottom + 14, 536));
   });
