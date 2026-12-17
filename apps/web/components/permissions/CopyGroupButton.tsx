@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
 import { postJson } from '../../lib/post-json';
 import { permissionMessage, type DmsGroup } from '../../lib/permission-model';
+import { DropdownSelect } from '../ui/dropdown-select';
 
 /**
  * "Sao chép nhóm" (Figma P3/P4): chọn nhóm nguồn (kể cả nhóm mẫu) và đặt tên; tạo nhóm tùy chỉnh mới có cùng quyền,
@@ -55,13 +56,13 @@ export function CopyGroupButton({ groups }: { readonly groups: readonly DmsGroup
           <p className="muted">Nhóm mới có cùng quyền nghiệp vụ, chưa có thành viên.</p>
           <label>
             Nhóm nguồn
-            <select name="source" required defaultValue={groups[0]?.id}>
+            <DropdownSelect name="source" required defaultValue={groups[0]?.id}>
               {groups.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.name}
                 </option>
               ))}
-            </select>
+            </DropdownSelect>
           </label>
           <label>
             Tên nhóm mới

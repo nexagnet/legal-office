@@ -4,6 +4,7 @@ import { AdminBanner } from '../../../../components/admin-banner';
 import { BookPdfViewer } from '../../../../components/BookPdfViewer';
 import { Button } from '../../../../components/ui/button';
 import { currentSession } from '../../../../lib/server';
+import { DropdownSelect } from '../../../../components/ui/dropdown-select';
 
 export const dynamic = 'force-dynamic';
 
@@ -67,7 +68,7 @@ export default async function DmsBookPage({
         <form method="get" className="flex flex-wrap items-center gap-3 text-sm">
           <label>
             <span className="sr-only">Năm</span>
-            <select
+            <DropdownSelect
               name="year"
               defaultValue={year}
               className="min-h-11 rounded-[10px] border border-line-strong bg-surface px-3"
@@ -77,7 +78,7 @@ export default async function DmsBookPage({
                   Năm {y}
                 </option>
               ))}
-            </select>
+            </DropdownSelect>
           </label>
           <Button type="submit" variant="secondary">
             Xem
