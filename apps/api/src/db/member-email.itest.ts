@@ -218,15 +218,15 @@ describe.skipIf(!ADMIN_URL)('Admin sửa email tài khoản (PostgreSQL)', () =>
     const to = claimed
       .filter(
         (r) =>
-          r.subject === 'Email đăng nhập của bạn đã được đổi' ||
-          r.subject === 'Email đăng nhập của bạn đã đổi',
+          r.subject === 'Email đăng nhập của bạn đã được đổi sang địa chỉ khác' ||
+          r.subject === 'Email đăng nhập của bạn đã được đổi',
       )
       .map((r) => `${r.subject}|${r.email}`)
       .sort();
     expect(to).toEqual(
       [
-        'Email đăng nhập của bạn đã được đổi|staff@vp.test',
-        'Email đăng nhập của bạn đã đổi|nhan.vien.moi@vp.test',
+        'Email đăng nhập của bạn đã được đổi sang địa chỉ khác|staff@vp.test',
+        'Email đăng nhập của bạn đã được đổi|nhan.vien.moi@vp.test',
       ].sort(),
     );
     // Email cũ giờ được dùng cho người khác.

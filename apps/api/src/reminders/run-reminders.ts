@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import { poolRunner, resolveMailBrand } from '../brand/brand';
 import { buildDigests, type PendingReminder } from './digest';
 import { renderReminderDigestMail } from '../mail/reminder-digest';
 import type { Mailer } from './mailer';
@@ -37,20 +38,24 @@ export async function runRemindersForTenant(
   pool: pg.Pool,
   tenantId: string,
   mailer: Mailer,
+  webBase?: string,
 ): Promise<ReminderRunResult> {
   const pending = await inTenant(pool, tenantId, async (c) => {
     const res = await c.query<PendingReminder>('SELECT * FROM of_email_pending($1)', [tenantId]);
     return res.rows;
   });
+  const digests = buildDigests(pending);
+  const brand =
+    digests.length > 0 ? await resolveMailBrand(poolRunner(pool), tenantId, webBase) : undefined;
   let sent = 0;
   let failed = 0;
-  for (const d of buildDigests(pending)) {
+  for (const d of digests) {
     try {
       await mailer.send({
         to: d.email,
         subject: d.subject,
         text: d.text,
-        html: await renderReminderDigestMail(d),
+        html: await renderReminderDigestMail(d, brand),
       });
     } catch {
       failed += 1;

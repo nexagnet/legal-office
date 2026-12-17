@@ -30,4 +30,12 @@ describe('FaviconSync', () => {
     unmount();
     expect(hrefs()).toEqual([]);
   });
+
+  it('màn chưa đăng nhập dùng logo công khai của văn phòng làm biểu tượng tab', () => {
+    const href = `/api/public/brand/logo?tenantId=t&officeId=${OFFICE}&v=7`;
+    const { rerender } = render(<FaviconSync officeId={null} version={null} publicHref={href} />);
+    expect(hrefs()).toEqual([href, href]);
+    rerender(<FaviconSync officeId={null} version={null} publicHref={null} />);
+    expect(hrefs()).toContain('/favicon.ico?v=2');
+  });
 });

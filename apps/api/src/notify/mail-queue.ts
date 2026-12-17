@@ -1,5 +1,6 @@
 import { statfs } from 'node:fs/promises';
 import type pg from 'pg';
+import { poolRunner, resolveMailBrand } from '../brand/brand';
 import { renderNoticeMail } from '../mail/notice';
 import type { Mailer } from '../reminders/mailer';
 import { resolveTenantMailer } from '../reminders/resolve-mailer';
@@ -146,6 +147,10 @@ export async function runMailQueueForTenant(
         ])
       ).rows,
   );
+  const brand =
+    claimed.length > 0
+      ? await resolveMailBrand(poolRunner(pool), tenantId, env.PUBLIC_WEB_URL)
+      : undefined;
   let sent = 0;
   let failed = 0;
   for (const m of claimed) {
@@ -155,7 +160,9 @@ export async function runMailQueueForTenant(
         subject: m.subject,
         body: m.body,
         url: absoluteUrl(env.PUBLIC_WEB_URL, m.link),
+        link: m.link,
         mailClass: m.mail_class,
+        brand,
       });
       await mailer.send({
         to: m.email,
@@ -236,8 +243,8 @@ export async function runMaintenanceForTenant(
             await c.query<{ n: number }>('SELECT system_alert_admins($1, $2, $3, $4, 24) AS n', [
               tenantId,
               'system.disk',
-              'Ổ đĩa máy chủ gần đầy',
-              `Đã dùng khoảng ${used}% dung lượng. Liên hệ người quản trị máy chủ để dọn hoặc mở rộng ổ đĩa trước khi không lưu được tệp mới.`,
+              'Dung lượng lưu trữ của hệ thống sắp đầy',
+              `Ổ lưu trữ của hệ thống đã dùng khoảng ${used}%.\nKhi đầy, hệ thống sẽ không lưu được tệp mới.\nHãy báo người phụ trách máy chủ dọn dẹp hoặc mở rộng dung lượng sớm.`,
             ])
           ).rows[0]!.n,
       );

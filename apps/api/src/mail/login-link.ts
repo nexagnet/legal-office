@@ -1,3 +1,4 @@
+import type { MailBrand } from '../brand/brand';
 import {
   card,
   escapeHtml,
@@ -13,9 +14,11 @@ import type { RenderedMail } from './rendered-mail';
 export async function renderLoginLinkMail(input: {
   readonly url: string;
   readonly validMinutes: number;
+  readonly brand?: MailBrand;
 }): Promise<RenderedMail> {
-  const subject = 'Xác thực đăng nhập Quản lý văn phòng';
+  const subject = `Xác thực đăng nhập${input.brand ? ` - ${input.brand.name}` : ''}`;
   const html = await renderLayout({
+    brand: input.brand,
     title: subject,
     preheader: 'Bấm vào nút để nhận mã đăng nhập.',
     footerNote: 'Nếu không phải bạn yêu cầu, đừng bấm link; có thể bỏ qua thư này.',

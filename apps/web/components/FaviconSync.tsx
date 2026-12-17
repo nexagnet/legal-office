@@ -15,12 +15,16 @@ const DEFAULT_ICONS = [
 export function FaviconSync({
   officeId,
   version,
+  publicHref = null,
 }: {
   readonly officeId: string | null;
   readonly version: number | null;
+  /** Màn chưa đăng nhập: địa chỉ logo công khai của văn phòng (thay cho logo cần phiên). */
+  readonly publicHref?: string | null;
 }) {
-  if (officeId && version !== null) {
-    const href = `/api/office/logo?officeId=${encodeURIComponent(officeId)}&v=${version}`;
+  if (publicHref || (officeId && version !== null)) {
+    const href =
+      publicHref ?? `/api/office/logo?officeId=${encodeURIComponent(officeId!)}&v=${version}`;
     return ['icon', 'shortcut icon', 'apple-touch-icon'].map((rel) => (
       <link key={`${rel}:${href}`} rel={rel} href={href} />
     ));

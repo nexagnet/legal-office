@@ -57,6 +57,8 @@ interface Props {
   readonly logo?: { readonly officeId: string; readonly version: number } | null;
   /** Văn phòng của người đăng nhập, để hộp tìm kiếm tìm được trong nội dung tài liệu. */
   readonly officeId?: string | null;
+  /** Màn chưa đăng nhập: tên và logo văn phòng đã cấu hình (công khai). Thiếu thì dùng tên và biểu tượng mặc định. */
+  readonly authBrand?: { readonly name: string; readonly logoHref: string | null } | null;
   readonly children: ReactNode;
 }
 
@@ -265,14 +267,23 @@ const AUTH_PATHS: ReadonlySet<string> = new Set([
 /** Lối tắt trên thanh dưới (điện thoại): hồ sơ do tôi tạo, Trình / Duyệt, hai nghiệp vụ dùng nhiều nhất. */
 const QUICK_SLUGS = ['dms', 'dms-trinh-duyet', 'dms-vi-bang', 'dms-tong-dat'] as const;
 
-function AuthStage({ children }: { readonly children: ReactNode }) {
+function AuthStage({
+  children,
+  brand = null,
+}: {
+  readonly children: ReactNode;
+  readonly brand?: Props['authBrand'];
+}) {
   return (
     <div className="auth-stage">
       <aside className="auth-brand" aria-hidden="true">
-        <span className="auth-mark">
-          <Scale aria-hidden="true" />
+        <span
+          data-testid="auth-logo"
+          className={brand?.logoHref ? 'auth-mark auth-mark--custom' : 'auth-mark'}
+        >
+          {brand?.logoHref ? <img src={brand.logoHref} alt="" /> : <Scale aria-hidden="true" />}
         </span>
-        <p className="auth-title">Quản lý văn phòng thừa hành viên</p>
+        <p className="auth-title">{brand?.name ?? 'Quản lý văn phòng thừa hành viên'}</p>
         <p className="auth-sub">Vi bằng · Tống đạt · Xác minh · Tổ chức thi hành án</p>
       </aside>
       <main id="main" className="auth-main" tabIndex={-1}>
@@ -389,6 +400,7 @@ export function AppShell({
   avatarVersion = null,
   logo = null,
   officeId = null,
+  authBrand = null,
   children,
 }: Props) {
   const router = useRouter();
@@ -419,7 +431,7 @@ export function AppShell({
   const hiddenMatch = hiddenFromRole(items, pathname, visibleCurrent);
   const current = hiddenMatch ? undefined : visibleCurrent;
   const titled = hiddenMatch ?? current;
-  if (AUTH_PATHS.has(pathname)) return <AuthStage>{children}</AuthStage>;
+  if (AUTH_PATHS.has(pathname)) return <AuthStage brand={authBrand}>{children}</AuthStage>;
   const quick = QUICK_SLUGS.map((slug) => items.find((i) => i.slug === slug)).filter(
     (i): i is NavItem => i !== undefined,
   );

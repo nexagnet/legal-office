@@ -1,3 +1,4 @@
+import type { MailBrand } from '../brand/brand';
 import { DOMAIN_LABEL, VN_DATE, type Digest } from '../reminders/digest';
 import { card, escapeHtml, heading, MAIL_COLORS, paragraph, renderLayout } from './layout';
 
@@ -21,7 +22,7 @@ const group = (title: string, ink: string, bg: string, items: readonly Row[]): s
 <mj-table padding-top="4px">${items.map(rowHtml).join('')}</mj-table>`;
 
 /** Thư nhắc hạn: mỗi văn phòng một khối, tách "Đã quá hạn" và "Sắp đến hạn". Cùng nội dung với bản text của digest. */
-export async function renderReminderDigestMail(digest: Digest): Promise<string> {
+export async function renderReminderDigestMail(digest: Digest, brand?: MailBrand): Promise<string> {
   const c = MAIL_COLORS;
   const offices = [...new Set(digest.rows.map((r) => r.office_name))].sort();
   const sections = offices.map((office) => {
@@ -43,6 +44,7 @@ export async function renderReminderDigestMail(digest: Digest): Promise<string> 
     ].join('');
   });
   return renderLayout({
+    brand,
     title: digest.subject,
     preheader: digest.subject,
     footerNote: 'Hạn chỉ để nhắc, không thay đổi trạng thái hồ sơ.',
