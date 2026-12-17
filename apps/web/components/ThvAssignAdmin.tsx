@@ -15,6 +15,7 @@ import { messageFor } from '../lib/messages';
 import { Button } from './ui/button';
 import { ConfirmModal } from './ui/confirm-modal';
 import { thvOptionText } from './ThvSelect';
+import { Select } from './ui/field';
 
 async function send(method: 'PUT' | 'POST', path: string, body: unknown) {
   const res = await fetch(`/api${path}`, {
@@ -328,14 +329,14 @@ function ThvPickSelect({
   return (
     <label className="flex flex-col gap-1 text-[13px] font-semibold">
       {label}
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
+      <Select value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">— Chọn —</option>
         {options.map((o) => (
           <option key={o.userId} value={o.userId}>
             {thvOptionText(o)}
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   );
 }

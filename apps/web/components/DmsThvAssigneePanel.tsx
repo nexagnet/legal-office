@@ -8,6 +8,7 @@ import { failureText, responseText, timedFetch } from '../lib/client-fetch';
 import { Button } from './ui/button';
 import { ConfirmModal } from './ui/confirm-modal';
 import { thvOptionText } from './ThvSelect';
+import { Select } from './ui/field';
 
 /**
  * Một dòng nhỏ trong mục A của hồ sơ: THV phụ trách và tình trạng quyền. Bản nháp đổi THV ngay trong ô cột THV của sổ; hồ sơ đã
@@ -111,7 +112,7 @@ export function DmsThvAssigneePanel({
         >
           <label className="grid gap-1 text-sm font-medium">
             Thừa hành viên mới
-            <select value={pick} onChange={(e) => setPick(e.target.value)}>
+            <Select value={pick} onChange={(e) => setPick(e.target.value)}>
               <option value="">— Chọn —</option>
               {options
                 .filter((o) => o.userId !== assignee?.thvUserId)
@@ -120,7 +121,7 @@ export function DmsThvAssigneePanel({
                     {thvOptionText(o)}
                   </option>
                 ))}
-            </select>
+            </Select>
           </label>
           {error ? <p role="alert">{error}</p> : null}
         </ConfirmModal>
