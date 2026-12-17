@@ -153,7 +153,7 @@ describe('trang danh sách hồ sơ DMS dùng lọc và phân trang ở cơ sở
     expect(
       screen.getByRole('link', { name: 'Hiện cả hồ sơ đã hủy' }).getAttribute('href'),
     ).toContain('hv=1');
-    expect(screen.getByTestId('stt-sort-arrow').textContent).toBe('↑');
+    expect(screen.getByTestId('sort-arrow').textContent).toBe('↑');
     // Chưa đổi gì so với mặc định thì không có chip "Đang lọc".
     expect(screen.queryByRole('group', { name: 'Đang lọc' })).toBeNull();
     const exp = screen.getByRole('link', { name: 'Xuất Excel (đang lọc)' }).getAttribute('href')!;
@@ -177,7 +177,7 @@ describe('trang danh sách hồ sơ DMS dùng lọc và phân trang ở cơ sở
     expect(screen.getByRole('link', { name: 'Bỏ bộ lọc Hiện cả hồ sơ đã hủy' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Bỏ bộ lọc Sắp xếp: cũ nhất' })).toBeTruthy();
     expect(screen.queryByText(/Đang ẩn hồ sơ đã hủy/)).toBeNull();
-    expect(screen.queryByTestId('stt-sort-arrow')).toBeNull();
+    expect(screen.queryByTestId('sort-arrow')).toBeNull();
   });
 
   it('Văn thư và danh sách nháp không bị ép ẩn hồ sơ hủy hay sắp theo STT', async () => {
@@ -191,5 +191,22 @@ describe('trang danh sách hồ sơ DMS dùng lọc và phân trang ở cơ sở
     const page = urls.find((u) => u.includes('case-search') && u.includes('limit=10'))!;
     expect(page).not.toContain('hideVoid');
     expect(page).not.toContain('order=');
+  });
+
+  it('sắp xếp theo cột bất kỳ (sx) đi thẳng xuống API; chip ghi tên cột và chiều sắp', async () => {
+    const urls = stubApi(2);
+    render(
+      await DmsDomainPage({
+        params: Promise.resolve({ domain: 'vi-bang' }),
+        searchParams: Promise.resolve({ sx: '-so_ngay_vi_bang.d' }),
+      }),
+    );
+    const page = urls.find((u) => u.includes('case-search') && u.includes('limit=10'))!;
+    expect(decodeURIComponent(page)).toContain('order=-so_ngay_vi_bang.d');
+    expect(
+      screen.getByRole('link', { name: 'Bỏ bộ lọc Sắp xếp: Ngày vi bằng (mới → cũ)' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Lọc cột Số, ngày vi bằng/ })).toBeTruthy();
+    expect(screen.getAllByTestId('sort-arrow')[0]!.textContent).toBe('↓');
   });
 });

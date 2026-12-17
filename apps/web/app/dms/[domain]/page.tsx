@@ -130,7 +130,7 @@ export default async function DmsDomainPage({
   const cookie = await requestCookie();
   const pageNo = Math.max(1, Math.floor(Number(sp.p)) || 1);
   // Khoảng ngày giờ chính xác (giờ Việt Nam, đến phút); có khoảng thì không lọc theo năm.
-  const extra = parseExtraView(sp);
+  const extra = parseExtraView(sp, domain.code);
   const range = dmsDateRange(sp.tu, sp.den, extra.ky);
   const hasRange = Boolean(range.from || range.to);
   // Thừa hành viên, việc còn dở, đã trả chỉ áp cho bốn nghiệp vụ; hai bộ sau chỉ ở danh sách chính thức (nháp không có).
@@ -450,15 +450,14 @@ export default async function DmsDomainPage({
                       domain: domain.code,
                       officeId,
                       valuesQuery: colValuesQuery(search),
-                      view: hasVoidRule
-                        ? {
-                            sort: sortNow,
-                            sortDefault,
-                            sortChanged: sortNow !== sortDefault,
-                            hideVoid,
-                            canHideVoid: true,
-                          }
-                        : undefined,
+                      view: {
+                        sort: sortNow,
+                        sortDefault,
+                        sortChanged: sortNow !== sortDefault,
+                        hideVoid,
+                        canHideVoid: hasVoidRule,
+                        sttSort: hasVoidRule,
+                      },
                     }
               }
               tableKey={`DmsDomainTable-${domain.code}${draftKind ? '-nhap' : ''}`}

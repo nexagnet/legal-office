@@ -1,5 +1,5 @@
 import type { DmsFilter } from './dms';
-import { colsToParam, parseCols, type ColFilters } from './dms-col-filters';
+import { colsToParam, parseCols, sortKeyKnown, type ColFilters } from './dms-col-filters';
 
 /** Phần thuần (không đụng máy chủ) của bộ lọc danh sách DMS: dùng được cả ở thành phần chạy trên trình duyệt. */
 
@@ -72,7 +72,10 @@ const triState = (v: string | string[] | undefined): boolean | undefined => {
 };
 
 /** Các tham số lọc "mới" trên thanh địa chỉ: `thv` (lặp lại nhiều lần), `mo` (việc còn dở), `tra` (đã trả), `ky` (mốc nhanh). */
-export function parseExtraView(sp: Readonly<Record<string, string | string[] | undefined>>): {
+export function parseExtraView(
+  sp: Readonly<Record<string, string | string[] | undefined>>,
+  domain?: string,
+): {
   thv: string[];
   open?: boolean;
   returned?: boolean;
@@ -102,14 +105,17 @@ export function parseExtraView(sp: Readonly<Record<string, string | string[] | u
     fb: text(sp.fb),
     cols: parseCols(sp.cl),
     showVoid: sp.hv === '1' ? true : undefined,
-    sort: parseSort(sp.sx),
+    sort: parseSort(sp.sx, domain),
   };
 }
 
-/** Cách sắp xếp hợp lệ: `stt`, `-stt`, `moi`, `cu`; lạ thì bỏ (về mặc định), để chip không báo sai thứ tự đang dùng. */
-export function parseSort(raw: string | string[] | undefined): string | undefined {
+/**
+ * Cách sắp xếp hợp lệ: `stt`, `-stt`, `moi`, `cu`, hoặc khóa của một ô sổ lọc được (`khóa`, `-khóa`, `khóa.d` ngày, `khóa.n` số);
+ * lạ thì bỏ (về mặc định), để chip không báo sai thứ tự đang dùng. Biết `domain` thì chỉ nhận ô của nghiệp vụ đó.
+ */
+export function parseSort(raw: string | string[] | undefined, domain?: string): string | undefined {
   const x = Array.isArray(raw) ? raw[0] : raw;
-  return x && /^(moi|cu|-?stt)$/.test(x) ? x : undefined;
+  return x && sortKeyKnown(x, domain) ? x : undefined;
 }
 
 /** Cách nhìn -> chuỗi truy vấn của trang (mọi bộ lọc, kể cả trang `p`). `drop` bỏ một vài khóa (chip ×). */

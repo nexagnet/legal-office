@@ -45,7 +45,7 @@ const headOf = (
       domain={ctx.domain}
       officeId={ctx.officeId}
       columnId={c.id}
-      listView={c.special === 'stt' ? ctx.view : undefined}
+      listView={ctx.view}
       valuesQuery={ctx.valuesQuery}
       head={headText(c, sttLabel)}
     />

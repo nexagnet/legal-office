@@ -33,7 +33,7 @@ const isoDate = z
   .or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/));
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 /**
- * Lọc theo cột (0131): tham số `cols` là JSON `{"<khoá cột>": {"c": "chữ chứa"} | {"in": [giá trị]} | {"d": {"from","to"}} | {"b": true|false}, "nul": true (kèm ô trống)}`.
+ * Lọc theo cột (0131): tham số `cols` là JSON `{"<khoá cột>": {"c": "chữ chứa"} | {"in": [giá trị]} | {"d": {"from","to"}} | {"b": true|false}, "nul": true (kèm ô trống), "nc"/"eq"/"sw"/"ew": "chữ", "n": {"gt","lt","ge","le"}, "dp": "today|week|month|lastmonth|year"}`.
  * Khoá chỉ [a-z0-9_] (DB đối chiếu lại và dựng SQL bằng %L); tối đa 12 cột, 50 giá trị chọn.
  */
 const colKey = z.string().regex(/^[a-z0-9_]{1,40}$/);
@@ -44,6 +44,23 @@ const colFilter = z
     d: z.object({ from: isoDay.optional(), to: isoDay.optional() }).strict().optional(),
     b: z.boolean().optional(),
     nul: z.boolean().optional(),
+    /** Điều kiện chữ (0167): không chứa, bằng, bắt đầu bằng, kết thúc bằng. */
+    nc: z.string().min(1).max(200).optional(),
+    eq: z.string().min(1).max(200).optional(),
+    sw: z.string().min(1).max(200).optional(),
+    ew: z.string().min(1).max(200).optional(),
+    /** So sánh số: lớn hơn, nhỏ hơn, từ (>=), đến (<=). */
+    n: z
+      .object({
+        gt: z.number().finite().optional(),
+        lt: z.number().finite().optional(),
+        ge: z.number().finite().optional(),
+        le: z.number().finite().optional(),
+      })
+      .strict()
+      .optional(),
+    /** Ngày tương đối theo giờ Việt Nam. */
+    dp: z.enum(['today', 'week', 'month', 'lastmonth', 'year']).optional(),
   })
   .strict();
 const colsParam = z
@@ -90,10 +107,10 @@ const filterShape = {
   cols: colsParam.optional(),
   /** Bỏ hồ sơ đã hủy khỏi danh sách (0166). Không có = hiện cả hồ sơ đã hủy, như trước. */
   hideVoid: bool.optional(),
-  /** Sắp xếp theo cột (0166): khóa cột, thêm dấu `-` phía trước để giảm dần, ví dụ `stt` hoặc `-stt`. Chỉ đi với `offset` (không dùng `cursor`). */
+  /** Sắp xếp theo cột (0166, 0168): khóa cột, dấu `-` phía trước = giảm dần (`stt`, `-stt`), hậu tố `.d` sắp theo ngày, `.n` theo số (`-so_ngay_vi_bang.d`). Chỉ đi với `offset` (không dùng `cursor`). */
   order: z
     .string()
-    .regex(/^-?[a-z0-9_]{1,40}$/)
+    .regex(/^-?[a-z0-9_]{1,40}(\.[dn])?$/)
     .optional(),
 };
 
