@@ -11,6 +11,8 @@ export interface ColFilter {
   readonly d?: { readonly from?: string; readonly to?: string };
   /** Có (true) / không (false) giá trị. */
   readonly b?: boolean;
+  /** Kèm cả ô TRỐNG khi chọn giá trị (`in`); đứng một mình thì chỉ lấy ô trống. */
+  readonly nul?: boolean;
 }
 export type ColFilters = Readonly<Record<string, ColFilter>>;
 
@@ -29,7 +31,13 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const clean = (raw: unknown): ColFilter | undefined => {
   if (typeof raw !== 'object' || raw === null) return undefined;
   const r = raw as Record<string, unknown>;
-  const out: { c?: string; in?: string[]; d?: { from?: string; to?: string }; b?: boolean } = {};
+  const out: {
+    c?: string;
+    in?: string[];
+    d?: { from?: string; to?: string };
+    b?: boolean;
+    nul?: boolean;
+  } = {};
   if (typeof r.c === 'string' && r.c.trim()) out.c = r.c.trim().slice(0, 200);
   if (Array.isArray(r.in)) {
     const v = r.in.filter((x): x is string => typeof x === 'string' && x !== '').slice(0, 50);
@@ -42,6 +50,7 @@ const clean = (raw: unknown): ColFilter | undefined => {
     if (from || to) out.d = { ...(from ? { from } : {}), ...(to ? { to } : {}) };
   }
   if (typeof r.b === 'boolean') out.b = r.b;
+  if (r.nul === true) out.nul = true;
   return Object.keys(out).length > 0 ? out : undefined;
 };
 
@@ -86,7 +95,10 @@ const vnDay = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)
 export function colChipText(label: string, f: ColFilter): string {
   const parts: string[] = [];
   if (f.c) parts.push(`chứa "${f.c}"`);
-  if (f.in) parts.push(f.in.length === 1 ? f.in[0]! : `${f.in.length} giá trị`);
+  if (f.in || f.nul) {
+    const n = (f.in?.length ?? 0) + (f.nul ? 1 : 0);
+    parts.push(n === 1 ? (f.in ? f.in[0]! : '(Trống)') : `${n} giá trị`);
+  }
   if (f.d)
     parts.push(
       f.d.from && f.d.to

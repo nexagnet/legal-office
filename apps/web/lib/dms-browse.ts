@@ -120,6 +120,13 @@ export function exportCasesHref(p: DmsCaseSearchParams): string {
   return `/api/dms/case-search/export?${q}`;
 }
 
+/** Chuỗi truy vấn của danh sách đang xem, cho số đếm trong ô lọc theo giá trị của cột (cùng bộ lọc khác, năm, hồ sơ hủy). */
+export const colValuesQuery = (p: DmsCaseSearchParams): string => {
+  const q = searchQuery(p);
+  q.set('status', 'RECORDED');
+  return q.toString();
+};
+
 async function getJson<T>(path: string, cookie: string | null): Promise<T | 'error'> {
   try {
     const res = await apiFetch(`${API_URL}${path}`, {

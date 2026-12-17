@@ -250,6 +250,33 @@ describe.skipIf(!ADMIN_URL)('DMS lọc theo cột (0131, PostgreSQL)', () => {
     expect(ids(await cols({ nguoi_yeu_cau: { in: ['Trần Thị Bình'] } }))).toEqual(want('vb_a2'));
   });
 
+  it('chọn giá trị kèm ô trống (nul): hợp của hai điều kiện, đứng một mình chỉ lấy ô trống', async () => {
+    expect(ids(await cols({ nguoi_yeu_cau: { nul: true } }))).toEqual(want('vb_b1', 'vb_none'));
+    expect(ids(await cols({ nguoi_yeu_cau: { in: ['Trần Thị Bình'], nul: true } }))).toEqual(
+      want('vb_a2', 'vb_b1', 'vb_none'),
+    );
+    expect(ids(await cols({ nguoi_yeu_cau: { in: ['Trần Thị Bình'], nul: false } }))).toEqual(
+      want('vb_a2'),
+    );
+    // Kết hợp với cột khác vẫn là AND.
+    expect(
+      ids(await cols({ nguoi_yeu_cau: { nul: true }, so_ngay_vi_bang: { c: '002' } })),
+    ).toEqual([]);
+  });
+
+  it('dms_col_values thêm dòng ô trống (value rỗng) khi không tìm chữ; không có hồ sơ trống thì không có dòng', async () => {
+    const all = await col('nguoi_yeu_cau', null);
+    expect(all.find((r) => r.value === '')?.n).toBe('2');
+    expect(all.filter((r) => r.value !== '')).toHaveLength(2);
+    // Tìm chữ trong danh sách thì không thêm dòng trống.
+    expect((await col('nguoi_yeu_cau', null, 'binh')).map((r) => r.value)).toEqual([
+      'Trần Thị Bình',
+    ]);
+    // Thu hẹp bằng cột khác: chỉ còn hồ sơ có số vi bằng, không còn hồ sơ trống người yêu cầu.
+    const narrowed = await col('nguoi_yeu_cau', { cols: { so_ngay_vi_bang: { b: true } } });
+    expect(narrowed.map((r) => r.value).sort()).toEqual(['Nguyễn Văn Ánh', 'Trần Thị Bình']);
+  });
+
   it('kết hợp nhiều cột là AND; khóa lạ không làm hỏng và không lộ dữ liệu', async () => {
     expect(ids(await cols({ nguoi_yeu_cau: { b: true }, so_ngay_vi_bang: { c: '002' } }))).toEqual(
       want('vb_a2'),
@@ -266,9 +293,9 @@ describe.skipIf(!ADMIN_URL)('DMS lọc theo cột (0131, PostgreSQL)', () => {
 
   it('dms_col_values: đếm giá trị, bỏ chính cột đó khi tính', async () => {
     const all = await col('nguoi_yeu_cau', null);
-    expect(all.map((r) => r.value).sort()).toEqual(['Nguyễn Văn Ánh', 'Trần Thị Bình']);
+    expect(all.map((r) => r.value).sort()).toEqual(['', 'Nguyễn Văn Ánh', 'Trần Thị Bình']);
     const filtered = await col('nguoi_yeu_cau', { cols: { nguoi_yeu_cau: { c: 'binh' } } });
-    expect(filtered).toHaveLength(2);
+    expect(filtered.filter((r) => r.value !== '')).toHaveLength(2);
     expect(await col('nguoi_yeu_cau', null, 'binh')).toHaveLength(1);
     await expect(col('a b', null)).rejects.toThrow();
   });

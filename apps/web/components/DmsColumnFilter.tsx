@@ -29,26 +29,40 @@ export interface DmsListView {
   readonly canHideVoid: boolean;
 }
 
-/** Giá trị có đếm của một cột (ô "chọn nhiều"). Chỉ lấy tập hồ sơ đã ghi sổ của nghiệp vụ; chưa thu hẹp theo bộ lọc khác. */
+/** Số giá trị tối đa máy chủ trả cho một danh sách (và cũng là số giá trị chọn tối đa của một cột). */
+const MAX_VALUES = 50;
+
+/**
+ * Danh sách giá trị đang có trong cột, kiểu "Lọc theo giá trị" của Google Bảng tính: ô tìm trong danh sách, Chọn tất cả / Bỏ chọn,
+ * có số hồ sơ cho từng giá trị và dòng "(Trống)". Số đếm tính theo các bộ lọc KHÁC đang áp (không tính chính cột này), nên khớp với
+ * danh sách. Giá trị đã chọn nhưng không nằm trong 50 giá trị đầu vẫn hiện (ở đầu danh sách) để bỏ chọn được.
+ */
 function ChoiceList({
   officeId,
   domain,
   field,
+  valuesQuery,
   value,
+  blank,
   onChange,
 }: {
   readonly officeId: string;
   readonly domain: string;
   readonly field: ColField;
+  /** Chuỗi truy vấn của danh sách đang xem (bộ lọc khác, năm, hồ sơ hủy); không có thì chỉ lấy hồ sơ đã ghi sổ. */
+  readonly valuesQuery?: string;
   readonly value: readonly string[];
-  readonly onChange: (v: string[]) => void;
+  readonly blank: boolean;
+  readonly onChange: (v: { in: string[]; nul: boolean }) => void;
 }) {
   const [options, setOptions] = useState<{ value: string; n: number }[] | null>(null);
   const [term, setTerm] = useState('');
   useEffect(() => {
     const ctrl = new AbortController();
-    const q = new URLSearchParams({ officeId, domain, status: 'RECORDED', key: field.key });
+    const q = new URLSearchParams(valuesQuery ?? { officeId, domain, status: 'RECORDED' });
+    q.set('key', field.key);
     if (term.trim()) q.set('term', term.trim());
+    else q.delete('term');
     const timer = setTimeout(() => {
       fetch(`/api/dms/case-col-values?${q}`, { signal: ctrl.signal })
         .then((r) => (r.ok ? r.json() : []))
@@ -59,8 +73,26 @@ function ChoiceList({
       clearTimeout(timer);
       ctrl.abort();
     };
-  }, [officeId, domain, field.key, term]);
-  const list = options ?? [];
+  }, [officeId, domain, valuesQuery, field.key, term]);
+  const listed = options ?? [];
+  const blankRow = listed.find((o) => o.value === '');
+  const values = listed.filter((o) => o.value !== '');
+  // Đã chọn mà không có trong danh sách (không nằm trong 50 đầu, hoặc đang tìm chữ khác): giữ ở đầu để còn bỏ chọn.
+  const missing = value.filter((v) => !values.some((o) => o.value === v));
+  const rows: { value: string; n: number | undefined }[] = [
+    ...missing
+      .filter((v) => !term.trim() || plain(v).includes(plain(term.trim())))
+      .map((v) => ({ value: v, n: undefined })),
+    ...values,
+  ];
+  const chosen = value.length + (blank ? 1 : 0);
+  const toggle = (v: string, on: boolean) =>
+    onChange({ in: on ? [...value, v] : value.filter((x) => x !== v), nul: blank });
+  const selectAll = () =>
+    onChange({
+      in: [...new Set([...value, ...values.map((o) => o.value)])].slice(0, MAX_VALUES),
+      nul: blank || blankRow !== undefined,
+    });
   return (
     <div className="grid gap-1.5">
       <Input
@@ -69,34 +101,83 @@ function ChoiceList({
         placeholder="Tìm trong danh sách"
         aria-label={`Tìm giá trị ${field.label}`}
       />
+      <div className="flex items-center justify-between text-xs">
+        <span className="flex gap-3">
+          <button type="button" className="text-accent hover:underline" onClick={selectAll}>
+            Chọn tất cả
+          </button>
+          <button
+            type="button"
+            className="text-accent hover:underline"
+            onClick={() => onChange({ in: [], nul: false })}
+          >
+            Bỏ chọn
+          </button>
+        </span>
+        <span className="text-muted" role="status">
+          {chosen > 0 ? `Đã chọn ${chosen}` : 'Chưa chọn'}
+        </span>
+      </div>
       <ul className="m-0 grid max-h-48 list-none gap-0.5 overflow-auto p-0">
         {options === null ? <li className="text-xs text-muted">Đang tải…</li> : null}
-        {options !== null && list.length === 0 ? (
+        {options !== null && rows.length === 0 && !blankRow ? (
           <li className="text-xs text-muted">Không có giá trị.</li>
         ) : null}
-        {list.map((o) => (
+        {blankRow || blank ? (
+          <li>
+            <label className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-sm hover:bg-accent-soft">
+              <input
+                type="checkbox"
+                checked={blank}
+                onChange={(e) => onChange({ in: [...value], nul: e.target.checked })}
+              />
+              <span className="min-w-0 flex-1 truncate italic text-muted">(Trống)</span>
+              {blankRow ? (
+                <span className="text-xs text-muted">{blankRow.n.toLocaleString('vi-VN')}</span>
+              ) : null}
+            </label>
+          </li>
+        ) : null}
+        {rows.map((o) => (
           <li key={o.value}>
             <label className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-sm hover:bg-accent-soft">
               <input
                 type="checkbox"
                 checked={value.includes(o.value)}
-                onChange={(e) =>
-                  onChange(
-                    e.target.checked ? [...value, o.value] : value.filter((x) => x !== o.value),
-                  )
-                }
+                onChange={(e) => toggle(o.value, e.target.checked)}
               />
               <span className="min-w-0 flex-1 truncate" title={o.value}>
                 {o.value}
               </span>
-              <span className="text-xs text-muted">{o.n.toLocaleString('vi-VN')}</span>
+              {o.n === undefined ? null : (
+                <span className="text-xs text-muted">{o.n.toLocaleString('vi-VN')}</span>
+              )}
             </label>
           </li>
         ))}
       </ul>
+      {values.length >= MAX_VALUES ? (
+        <p className="m-0 text-xs text-muted">
+          Chỉ hiện {MAX_VALUES} giá trị nhiều nhất. Gõ vào ô tìm để thấy thêm.
+        </p>
+      ) : null}
     </div>
   );
 }
+
+/** Bộ lọc của ô có nội dung thật (sau khi bỏ khoảng trắng và giá trị rỗng). */
+const isSet = (f: ColFilter | undefined, type: ColField['type']): boolean => {
+  const c = withCol({}, 'k', f).k;
+  return type === 'date'
+    ? c?.d !== undefined
+    : type === 'bool'
+      ? c?.b !== undefined
+      : !!(c && (c.c || c.in || c.nul));
+};
+
+/** Bỏ dấu, thường hóa: so khớp "gõ không dấu" trong danh sách đã chọn. */
+const plain = (s: string): string =>
+  s.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 
 /**
  * Phễu lọc trên tiêu đề một cột của danh sách: bấm mở popover đúng loại lọc của cột (chữ chứa, khoảng ngày, chọn nhiều,
@@ -108,11 +189,14 @@ export function DmsColumnFilter({
   columnId,
   head,
   listView,
+  valuesQuery,
 }: {
   readonly domain: string;
   readonly officeId: string;
   readonly columnId: string;
   readonly head: ReactNode;
+  /** Chuỗi truy vấn của danh sách đang xem, để số đếm trong danh sách giá trị khớp với danh sách (xem `colValuesQuery`). */
+  readonly valuesQuery?: string;
   /** Cách nhìn của danh sách chính thức (cột STT mang thêm ô "Sắp xếp" và "Hồ sơ đã hủy"). */
   readonly listView?: DmsListView;
 }) {
@@ -125,6 +209,7 @@ export function DmsColumnFilter({
   const [draft, setDraft] = useState<ColFilters>(current);
   const [dSort, setDSort] = useState<string>(listView?.sort ?? '');
   const [dHide, setDHide] = useState<boolean>(listView?.hideVoid ?? false);
+  const [tab, setTab] = useState(0);
   const [pending, startTransition] = useTransition();
   useReportListBusy(pending);
   const isStt = columnId === 'stt' && listView !== undefined;
@@ -188,6 +273,8 @@ export function DmsColumnFilter({
         onOpenChange={(o) => {
           if (o) {
             setDraft(current);
+            // Mở vào ô đang có bộ lọc (nếu cột có nhiều ô lọc), không thì ô đầu.
+            setTab(Math.max(0, fields?.findIndex((f) => current[f.key] !== undefined) ?? 0));
             setDSort(listView?.sort ?? '');
             setDHide(listView?.hideVoid ?? false);
           }
@@ -209,13 +296,53 @@ export function DmsColumnFilter({
           <Popover.Content
             align="start"
             sideOffset={6}
-            className="z-50 grid w-72 gap-3 rounded-xl border border-line bg-surface p-3 text-left font-normal shadow-xl"
+            className="z-50 grid w-80 gap-3 rounded-xl border border-line bg-surface p-3 text-left font-normal shadow-xl"
           >
+            {fields.length > 1 ? (
+              <div role="tablist" aria-label="Chọn ô để lọc" className="flex flex-wrap gap-1">
+                {fields.map((f, i) => (
+                  <button
+                    key={`${f.key}-${f.type}-${i}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={i === tab}
+                    onClick={() => setTab(i)}
+                    className={
+                      i === tab
+                        ? 'rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-white'
+                        : 'rounded-full bg-accent-soft px-2.5 py-1 text-xs text-ink hover:text-accent'
+                    }
+                  >
+                    {f.label}
+                    {isSet(draft[f.key], f.type) ? ' •' : ''}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             {fields.map((f, i) => {
+              if (i !== (fields.length > 1 ? tab : 0)) return null;
               const d = draft[f.key];
               return (
                 <div key={`${f.key}-${f.type}-${i}`} className="grid gap-1.5">
-                  <span className="text-[13px] font-semibold">{f.label}</span>
+                  {fields.length > 1 ? null : (
+                    <span className="text-[13px] font-semibold">{f.label}</span>
+                  )}
+                  {(f.type === 'text' && f.key !== 'stt') || f.type === 'choice' ? (
+                    <ChoiceList
+                      officeId={officeId}
+                      domain={domain}
+                      field={f}
+                      valuesQuery={valuesQuery}
+                      value={d?.in ?? []}
+                      blank={d?.nul === true}
+                      onChange={(v) =>
+                        set(f.key, {
+                          in: v.in.length > 0 ? v.in : undefined,
+                          nul: v.nul ? true : undefined,
+                        })
+                      }
+                    />
+                  ) : null}
                   {f.type === 'text' ? (
                     <Input
                       value={d?.c ?? ''}
@@ -248,15 +375,6 @@ export function DmsColumnFilter({
                         }
                       />
                     </div>
-                  ) : null}
-                  {f.type === 'choice' ? (
-                    <ChoiceList
-                      officeId={officeId}
-                      domain={domain}
-                      field={f}
-                      value={d?.in ?? []}
-                      onChange={(v) => set(f.key, { in: v.length > 0 ? v : undefined })}
-                    />
                   ) : null}
                   {f.type === 'bool' ? (
                     <Select
