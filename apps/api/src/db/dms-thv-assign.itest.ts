@@ -351,6 +351,38 @@ describe.skipIf(!ADMIN_URL)('Gắn THV phụ trách hồ sơ (PostgreSQL)', () =
     expect(after.find((r) => r.case_id === c)).toBeUndefined();
   });
 
+  it('THV bị tạm khóa hoặc nghỉ việc: mất quyền xem ngay, hồ sơ vào danh sách cần chuyển, không chọn được nữa; mở lại thì có lại', async () => {
+    await setMode('AUTO');
+    const c = await mkCase();
+    expect(await assign(U.clerk, c, U.thv1)).toMatchObject({ ok: true });
+    expect(await canGet(U.thv1, c)).toBe(true);
+    const staleOf = async () =>
+      (await call('SELECT * FROM dms_thv_assign_stale($1,$2,$3)', [T, U.adm, OFF])).map(
+        (r) => r.case_id,
+      );
+    const pickable = async () =>
+      (await call('SELECT * FROM dms_list_thv_options($1,$2)', [T, U.clerk])).map((r) => r.user_id);
+    expect(await staleOf()).not.toContain(c);
+    for (const fn of ['ad_member_suspend', 'ad_member_offboard']) {
+      expect(await op(fn, [T, U.adm, OFF, U.thv1, true, 'THV nghỉ, thử cần chuyển'])).toMatchObject(
+        { ok: true },
+      );
+      expect(await canGet(U.thv1, c)).toBe(false);
+      expect(await staleOf()).toContain(c);
+      expect(await pickable()).not.toContain(U.thv1);
+      expect(await assign(U.clerk, await mkCase(), U.thv1)).toMatchObject({
+        ok: false,
+        code: 'THV_NOT_AVAILABLE',
+      });
+      expect(await op(fn, [T, U.adm, OFF, U.thv1, false, 'mở lại, thử cần chuyển'])).toMatchObject({
+        ok: true,
+      });
+      expect(await canGet(U.thv1, c)).toBe(true);
+      expect(await staleOf()).not.toContain(c);
+    }
+    await setMode('MANUAL');
+  });
+
   it('hồ sơ hủy/đã xóa sổ không gắn được; thay đổi ghi nhật ký', async () => {
     const c = await mkCase();
     expect((await op('dms_case_cancel_draft', [T, U.clerk, c, 'nhập nhầm'])).ok).toBe(true);
