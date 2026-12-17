@@ -19,6 +19,7 @@ import {
   type DmsGroup,
 } from '../../lib/permission-model';
 import { Pill } from './Pill';
+import { DropdownSelect } from '../ui/dropdown-select';
 
 type Step = 1 | 2 | 3;
 const STEPS: readonly (readonly [Step, string])[] = [
@@ -308,7 +309,7 @@ export function GroupWizard({
                           )
                         }
                       />
-                      <select
+                      <DropdownSelect
                         aria-label={`Phạm vi: ${label}`}
                         value={scope}
                         disabled={!on}
@@ -316,7 +317,7 @@ export function GroupWizard({
                       >
                         <option value="own">{SCOPE_LABEL.own}</option>
                         <option value="all">{SCOPE_LABEL.all}</option>
-                      </select>
+                      </DropdownSelect>
                       <span>
                         {isSensitivePermission(own) ? <Pill tone="warn">Nhạy cảm</Pill> : null}
                       </span>

@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { messageFor } from '../../lib/messages';
+import { DropdownSelect } from '../ui/dropdown-select';
 
 /** Ghép hồ sơ lao động cũ (chưa gắn tài khoản) với tài khoản này, hoặc gỡ liên kết. Chỉ Admin và Trưởng văn phòng. */
 export function LinkPersonnelForm({
@@ -61,7 +62,7 @@ export function LinkPersonnelForm({
         <form className="flex flex-wrap items-end gap-2" onSubmit={submit}>
           <label className="grid gap-1 text-sm font-semibold">
             Ghép với hồ sơ lao động có sẵn
-            <select name="person" defaultValue="">
+            <DropdownSelect name="person" defaultValue="">
               <option value="" disabled>
                 Chọn hồ sơ
               </option>
@@ -70,7 +71,7 @@ export function LinkPersonnelForm({
                   {o.full_name}
                 </option>
               ))}
-            </select>
+            </DropdownSelect>
           </label>
           <button type="submit" disabled={busy} aria-busy={busy}>
             Ghép

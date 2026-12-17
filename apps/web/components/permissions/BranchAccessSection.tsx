@@ -6,6 +6,7 @@ import type { BranchAccessRow, OfficeBranch } from '../../lib/dms-admin';
 import { messageFor } from '../../lib/messages';
 import { postJson } from '../../lib/post-json';
 import { Pill } from './Pill';
+import { DropdownSelect } from '../ui/dropdown-select';
 
 const branchMessage = (code: string | undefined): string =>
   code === 'NO_CHANGE'
@@ -136,7 +137,7 @@ export function BranchAccessSection({
           {action.kind === 'grant' ? (
             <label>
               Chi nhánh
-              <select name="branch" required defaultValue="">
+              <DropdownSelect name="branch" required defaultValue="">
                 <option value="" disabled>
                   Chọn chi nhánh
                 </option>
@@ -145,7 +146,7 @@ export function BranchAccessSection({
                     {b.name}
                   </option>
                 ))}
-              </select>
+              </DropdownSelect>
             </label>
           ) : (
             <p className="muted">

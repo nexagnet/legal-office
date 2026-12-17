@@ -8,10 +8,18 @@ import { Select } from './ui/field';
 /** Chữ ghi vào sổ khi chọn một THV: "Họ tên (số thẻ: N)" (không có Thẻ thì chỉ họ tên). */
 export const thvLedgerText = (o: DmsThvOption): string => o.ledgerText ?? o.label;
 
-/** Chữ hiện trong danh sách chọn. Chi nhánh chỉ hiện khi văn phòng có từ 2 chi nhánh trở lên, một đoạn ngắn sau tên. */
-export function thvOptionText(o: DmsThvOption): string {
-  const showBranch = (o.officeBranchCount ?? 0) > 1 && Boolean(o.branchNames);
-  return showBranch ? `${thvLedgerText(o)} · ${o.branchNames}` : thvLedgerText(o);
+/** Chi nhánh của THV: dòng phụ nhỏ xám dưới tên trong danh sách, chỉ khi văn phòng có từ 2 chi nhánh trở lên. */
+export function thvBranchHint(o: DmsThvOption): string {
+  return (o.officeBranchCount ?? 0) > 1 && o.branchNames ? o.branchNames : '';
+}
+
+/** Một dòng của danh sách chọn THV: dòng chính là "Họ tên (số thẻ: N)", chi nhánh ở dòng phụ. */
+export function ThvOptionItem({ o }: { readonly o: DmsThvOption }) {
+  return (
+    <option value={o.userId} data-hint={thvBranchHint(o) || undefined}>
+      {thvLedgerText(o)}
+    </option>
+  );
 }
 
 const LEGACY = '__legacy';
@@ -67,9 +75,7 @@ export function ThvSelect({
           <option value={LEGACY}>{defaultValue} (chữ nhập tay cũ)</option>
         ) : null}
         {options.map((o) => (
-          <option key={o.userId} value={o.userId}>
-            {thvOptionText(o)}
-          </option>
+          <ThvOptionItem key={o.userId} o={o} />
         ))}
       </Select>
       <input type="hidden" name={name} value={ledger} />

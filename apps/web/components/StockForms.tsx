@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { messageFor } from '../lib/messages';
 import type { Branch } from '../app/session';
+import { DropdownSelect } from './ui/dropdown-select';
 
 /** Gửi một lệnh JSON, báo lỗi bằng tiếng Việt, làm mới trang khi xong. Quyền do máy chủ kiểm. */
 function useCommand() {
@@ -101,30 +102,34 @@ export function StockMovementForm({ items, branches }: MovementProps) {
       <h2 id="move-t">Nhập, xuất vật tư</h2>
       <label>
         Thao tác
-        <select name="kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+        <DropdownSelect
+          name="kind"
+          value={kind}
+          onChange={(e) => setKind(e.target.value as typeof kind)}
+        >
           <option value="receipts">Nhập kho</option>
           <option value="issues">Xuất kho</option>
-        </select>
+        </DropdownSelect>
       </label>
       <label>
         Vật tư
-        <select name="itemId" required>
+        <DropdownSelect name="itemId" required>
           {items.map((i) => (
             <option key={i.itemId} value={i.itemId}>
               {i.name}
             </option>
           ))}
-        </select>
+        </DropdownSelect>
       </label>
       <label>
         Chi nhánh
-        <select name="branchId" required>
+        <DropdownSelect name="branchId" required>
           {branches.map((b) => (
             <option key={b.id} value={b.id}>
               {b.name}
             </option>
           ))}
-        </select>
+        </DropdownSelect>
       </label>
       <label>
         Số lượng
