@@ -34,7 +34,7 @@ export interface BranchAccessRow {
   readonly branchId: string;
   readonly branchName: string;
   /** DMS: cấp theo mô hình mới, thu hồi được. LEGACY: cấp phát cũ theo vai, chỉ hiển thị. */
-  readonly source: 'DMS' | 'LEGACY';
+  readonly source: 'DMS';
 }
 
 /** Ai đang được xem chi nhánh nào. Lỗi (không đủ quyền...) = danh sách rỗng, trang vẫn dựng được. */

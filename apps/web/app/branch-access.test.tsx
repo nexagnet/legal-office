@@ -31,19 +31,19 @@ const branches = [
 describe('BranchAccessSection (phạm vi theo chi nhánh)', () => {
   const base = { officeId: 'o1', userId: 'u1', branches, canEdit: true, seesAll: false } as const;
 
-  it('liệt kê chi nhánh đã cấp, đánh dấu cấp theo vai cũ và chỉ cho thu hồi nguồn mới', () => {
+  it('liệt kê chi nhánh đã cấp, mỗi chi nhánh có nút thu hồi', () => {
     render(
       <BranchAccessSection
         {...base}
         granted={[
           { userId: 'u1', branchId: 'b1', branchName: 'Chi nhánh 1', source: 'DMS' },
-          { userId: 'u1', branchId: 'b2', branchName: 'Chi nhánh 2', source: 'LEGACY' },
+          { userId: 'u1', branchId: 'b2', branchName: 'Chi nhánh 2', source: 'DMS' },
         ]}
       />,
     );
     expect(screen.getByText('Chi nhánh 1')).toBeTruthy();
-    expect(screen.getByText(/Chi nhánh 2 · cấp theo vai cũ/)).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: 'Thu hồi', hidden: true })).toHaveLength(1); // chỉ nguồn DMS có nút thu hồi
+    expect(screen.getByText('Chi nhánh 2')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Thu hồi', hidden: true })).toHaveLength(2);
     expect(screen.queryByRole('button', { name: 'Cấp chi nhánh' })).toBeNull();
   });
 

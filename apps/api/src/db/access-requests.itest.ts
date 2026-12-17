@@ -218,7 +218,7 @@ describe.skipIf(!ADMIN_URL)('Two-person access changes (HTTP + PostgreSQL)', () 
     const grants = async () =>
       (
         await owner.query(
-          `SELECT g.branch_id FROM branch_grants g JOIN memberships m ON m.id = g.membership_id WHERE m.user_id = $1`,
+          `SELECT a.branch_id FROM dms_branch_access a WHERE a.user_id = $1 AND a.revoked_at IS NULL`,
           [U.clerk],
         )
       ).rows.map((r) => r.branch_id as string);
