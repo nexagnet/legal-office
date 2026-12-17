@@ -138,9 +138,12 @@ describe.skipIf(!ADMIN_URL)('Danh mục quyền và nhóm mẫu (PostgreSQL)', (
     expect(secretary).toContain('vibang.amend_request.own');
 
     const clerk = await perms((await template(OFF, 'Văn thư')).id);
-    expect(clerk).toHaveLength(19);
+    expect(clerk).toHaveLength(20);
+    // Nhóm đang giữ ba sổ Văn thư được cấp sẵn quyền Xuất sổ nghiệp vụ (0171); thừa hành viên, thư ký thì không.
+    expect(clerk).toContain('dms.book.export');
     expect(clerk.filter((p) => /^vt(den|di|nb)\..*\.all$/.test(p))).toHaveLength(15);
     expect(clerk.filter((p) => !/^vt/.test(p)).sort()).toEqual([
+      'dms.book.export',
       'tochuc.read.all',
       'tongdat.read.all',
       'vibang.read.all',
@@ -333,6 +336,7 @@ describe.skipIf(!ADMIN_URL)('Danh mục quyền và nhóm mẫu (PostgreSQL)', (
           .version as number;
 
       expect(await of(drafter)).toEqual([
+        'dms.book.export', // giữ quyền ghi ở sổ Văn thư (vtden.draft.all) nên được cấp sẵn quyền xuất sổ (0171)
         'dms.thv.assign',
         'vibang.amend_request.own',
         'vibang.draft.own',
@@ -342,13 +346,22 @@ describe.skipIf(!ADMIN_URL)('Danh mục quyền và nhóm mẫu (PostgreSQL)', (
       ]);
       expect(await of(manager)).toEqual([
         'dms.amendment.approve',
+        'dms.book.export',
         'dms.permission.approve',
         'dms.permission.propose',
       ]);
       expect(await of(reader)).toEqual(['vibang.read.all']);
-      expect(await version(drafter)).toBe(2);
-      expect(await version(manager)).toBe(2);
+      // Mỗi lần migration bù quyền cho nhóm (0091 rồi 0171 cấp quyền Xuất sổ) tăng phiên bản nhóm một lần.
+      expect(await version(drafter)).toBe(3);
+      expect(await version(manager)).toBe(3);
       expect(await version(reader)).toBe(1);
+      // Nhóm mẫu "Văn thư" của văn phòng có sẵn cũng được bù quyền xuất sổ; nhóm chỉ đọc thì không.
+      const tplClerk = await old.query(
+        `SELECT gp.permission FROM dms_group_permissions gp JOIN dms_permission_groups g ON g.id = gp.group_id
+          WHERE g.office_id = $1 AND g.kind = 'TEMPLATE' AND g.name IN ('Văn thư', 'Văn thư (mẫu)') AND gp.permission = 'dms.book.export'`,
+        [o],
+      );
+      expect(tplClerk.rowCount).toBe(1);
       // Văn phòng có sẵn cũng được gieo nhóm mẫu.
       const tpl = await old.query(
         `SELECT count(*)::int AS n FROM dms_permission_groups WHERE office_id = $1 AND kind = 'TEMPLATE'`,

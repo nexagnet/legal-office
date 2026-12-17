@@ -3,7 +3,9 @@ import { notFound } from 'next/navigation';
 import { AdminBanner } from '../../../../components/admin-banner';
 import { BookPdfViewer } from '../../../../components/BookPdfViewer';
 import { Button } from '../../../../components/ui/button';
-import { currentSession } from '../../../../lib/server';
+import { NO_EXPORT_HINT } from '../../../../lib/permission-model';
+import { canExportBook, loadDmsBookCheck, loadMyDmsPermissions } from '../../../../lib/dms';
+import { currentSession, requestCookie } from '../../../../lib/server';
 import { DropdownSelect } from '../../../../components/ui/dropdown-select';
 
 export const dynamic = 'force-dynamic';
@@ -48,8 +50,19 @@ export default async function DmsBookPage({
   }
   const officeId = session.branches[0]?.officeId ?? session.memberships[0]?.officeId;
   if (!officeId) notFound();
-  const bookUrl = (format: 'csv' | 'pdf' | 'docx') =>
-    `/api/dms/books/${code}?${new URLSearchParams({ officeId, year: String(year), format })}`;
+  const bookUrl = (format: 'csv' | 'pdf' | 'docx', preview = false) =>
+    `/api/dms/books/${code}?${new URLSearchParams({
+      officeId,
+      year: String(year),
+      format,
+      ...(preview ? { preview: '1' } : {}),
+    })}`;
+  const cookie = await requestCookie();
+  const canExport = canExportBook(await loadMyDmsPermissions(cookie, officeId));
+  // Tự kiểm tra: sổ có thiếu dòng không (chỉ người có quyền xuất mới đủ dữ liệu để kiểm).
+  const verdict = canExport ? await loadDmsBookCheck(cookie, officeId, code, year) : null;
+  const check = verdict && verdict !== 'error' && verdict.allowed ? verdict.check : null;
+  const gap = check && !check.complete ? check : null;
   const years = [year - 2, year - 1, year, year + 1].filter((y) => y >= 2000);
   return (
     <section aria-labelledby="t">
@@ -88,17 +101,58 @@ export default async function DmsBookPage({
           </span>
         </form>
       </div>
-      <BookPdfViewer pdfUrl={bookUrl('pdf')} downloadName={`${code}-${year}.pdf`}>
-        <Button asChild variant="secondary">
-          <a className="no-underline" href={bookUrl('csv')}>
-            Xuất Excel
-          </a>
-        </Button>
-        <Button asChild variant="secondary">
-          <a className="no-underline" href={bookUrl('docx')} download={`${code}-${year}.docx`}>
-            Xuất Word
-          </a>
-        </Button>
+      {canExport ? null : (
+        <p
+          role="alert"
+          data-testid="book-incomplete-warning"
+          className="print-hide mb-3 rounded-xl bg-[#fde8e8] px-4 py-2 text-sm font-medium text-[#8a1c1c]"
+        >
+          Sổ này chưa đầy đủ vì bạn không có quyền “Xuất sổ nghiệp vụ”: chỉ hiện các dòng bạn được
+          xem. Không dùng để nộp. Nhờ Admin cấp quyền này (ở Nhóm quyền) nếu bạn phụ trách in sổ.
+        </p>
+      )}
+      {gap ? (
+        <p
+          role="alert"
+          data-testid="book-gap-warning"
+          className="print-hide mb-3 rounded-xl bg-[#fde8e8] px-4 py-2 text-sm font-medium text-[#8a1c1c]"
+        >
+          Sổ có vẻ thiếu dòng: STT cuối là {gap.lastStt} nhưng{' '}
+          {gap.missingCount > 0
+            ? `không thấy STT ${gap.missing.join(', ')}${gap.missingCount > gap.missing.length ? ` và ${gap.missingCount - gap.missing.length} số khác` : ''}`
+            : `chỉ lấy được ${gap.rows}/${gap.expectedRows} dòng`}
+          . Kiểm tra lại trước khi in nộp Sở và báo quản trị nếu vẫn thiếu.
+        </p>
+      ) : null}
+      <BookPdfViewer
+        pdfUrl={bookUrl('pdf', true)}
+        exportUrl={bookUrl('pdf')}
+        canExport={canExport}
+        downloadName={`${code}-${year}.pdf`}
+      >
+        {canExport ? (
+          <>
+            <Button asChild variant="secondary">
+              <a className="no-underline" href={bookUrl('csv')}>
+                Xuất Excel
+              </a>
+            </Button>
+            <Button asChild variant="secondary">
+              <a className="no-underline" href={bookUrl('docx')} download={`${code}-${year}.docx`}>
+                Xuất Word
+              </a>
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button type="button" variant="secondary" disabled title={NO_EXPORT_HINT}>
+              Xuất Excel
+            </Button>
+            <Button type="button" variant="secondary" disabled title={NO_EXPORT_HINT}>
+              Xuất Word
+            </Button>
+          </>
+        )}
       </BookPdfViewer>
       <p className="print-hide mt-3 rounded-xl bg-[#fdf0d5] px-4 py-2 text-sm text-[#5a3d00]">
         Khung trên là file PDF sẽ in (A4 ngang) đúng mẫu Phụ lục I Thông tư 08/2026/TT-BTP; ô chưa

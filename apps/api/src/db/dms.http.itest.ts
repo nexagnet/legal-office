@@ -129,6 +129,7 @@ describe.skipIf(!ADMIN_URL)('DMS HTTP (PostgreSQL + kho tệp)', () => {
       (x) => `vibang.${x}.own`,
     );
     await mk('THV tạo', own, [U.a, U.b]);
+    await mk('Xuất sổ nghiệp vụ', ['dms.book.export'], [U.a]);
     await mk('Đọc hồ sơ', ['vibang.read.all'], [U.approver1, U.approver2]);
     await mk('Người đề xuất', ['dms.permission.propose'], [U.proposer]);
     await mk(
@@ -323,6 +324,15 @@ describe.skipIf(!ADMIN_URL)('DMS HTTP (PostgreSQL + kho tệp)', () => {
     expect(
       (await api('GET', `/dms/books/S-02?officeId=${OFF}&year=${year}`, U.b)).json.rows,
     ).toEqual([]);
+    // Người không có quyền "Xuất sổ nghiệp vụ" không tải được PDF/Word/CSV (chặn ở máy chủ), dù có quyền xem hồ sơ.
+    for (const format of ['csv', 'pdf', 'docx']) {
+      const denied = await fetch(
+        `${base}/dms/books/S-02?officeId=${OFF}&year=${year}&format=${format}`,
+        { headers: { 'x-synthetic-user': U.b, 'x-synthetic-tenant': T } },
+      );
+      expect(denied.status, format).toBe(403);
+      expect(((await denied.json()) as Row).code).toBe('BOOK_EXPORT_FORBIDDEN');
+    }
     expect((await api('GET', `/dms/books/S-03?officeId=${OFF}&year=${year}`, U.a)).status).toBe(
       400,
     );

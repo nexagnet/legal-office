@@ -4,6 +4,7 @@ import {
   Controller,
   Get,
   Headers,
+  ForbiddenException,
   HttpCode,
   HttpException,
   HttpStatus,
@@ -27,7 +28,14 @@ import { recordWithUpload } from '../storage/evidence';
 import { FILE_STORE, type FileStore } from '../storage/file-store';
 import type { RawBody } from '../storage/upload';
 import { VibangRepo } from '../vibang/vibang.repo';
-import { BOOK_CODES, VANTHU_CODES, bookOf, toCsv, type BookRowRaw } from './books';
+import { BOOK_CODES, VANTHU_CODES, bookOf, toCsv, type BookRowRaw, type BookSpec } from './books';
+import {
+  INCOMPLETE_PREVIEW_NOTICE,
+  bookColumnKeys,
+  checkBook,
+  checkLogFilters,
+  type BookCheckDb,
+} from './book-completeness';
 import { BOOK_DOCX_MIME, buildBookDocx } from './book-docx';
 import { BOOK_PDF_MIME, buildBookPdf } from './book-pdf';
 import { mergeBookCaseNumbers, mergeCaseExtras } from './dms-extras';
@@ -154,8 +162,12 @@ export class DmsCasesController {
   }
 
   /**
-   * Dòng sổ của một văn phòng/năm. `format=csv` trả tệp CSV, `format=pdf` trả bản in đúng mẫu (toàn bộ dòng của năm,
-   * không phân trang), `format=docx` trả bản Word để khách tự sửa; mặc định JSON. Chỉ thấy phần mình được quyền đọc.
+   * Dòng sổ của một văn phòng/năm.
+   *  - `format=json` (mặc định): các dòng người gọi được XEM theo quyền xem hồ sơ (dùng cho trang chi tiết hồ sơ), không phải bản xuất.
+   *  - `format=pdf&preview=1`: bản xem trước. Có quyền "Xuất sổ nghiệp vụ" thì ĐỦ mọi dòng của văn phòng (không ghi nhật ký xuất);
+   *    không có quyền thì chỉ các dòng được xem, kèm cảnh báo "chưa đầy đủ, không dùng để nộp" in trên mọi trang.
+   *  - `format=pdf|docx|csv` (không preview): bản XUẤT để in nộp. Bắt buộc có quyền "Xuất sổ nghiệp vụ" (kiểm ở đây, không chỉ ẩn nút),
+   *    luôn ĐỦ mọi dòng của năm, mọi chi nhánh; ghi nhật ký xuất kèm kết quả tự kiểm tra (đủ dòng hay không).
    */
   @Get('books/:book')
   async bookRows(
@@ -173,27 +185,82 @@ export class DmsCasesController {
           officeId: uuid,
           year: z.coerce.number().int().min(2000).max(2100),
           format: z.enum(['json', 'csv', 'pdf', 'docx']).default('json'),
+          preview: z.enum(['1']).optional(),
           limit: z.coerce.number().int().min(1).max(2000).default(500),
           offset: z.coerce.number().int().min(0).default(0),
         })
-        .strict(),
+        .strict()
+        .refine((v) => v.preview === undefined || v.format === 'pdf', {
+          message: 'preview chỉ dùng với format=pdf',
+        }),
       query,
     );
-    if (q.format === 'pdf' || q.format === 'docx') {
+    if (q.format === 'json') {
+      const rows = await mergeBookCaseNumbers(
+        this.repo,
+        a,
+        await this.repo.rows<BookRowRaw & { case_id: string }>(a.tenantId, 'dms_book_rows', [
+          a.tenantId,
+          a.userId,
+          q.officeId,
+          spec.code,
+          q.year,
+          q.limit,
+          q.offset,
+        ]),
+      );
+      return { book: spec, year: q.year, rows };
+    }
+
+    if (q.preview) {
+      // Xem trước: ai cũng xem được phần mình được xem; chỉ người có quyền xuất mới thấy đủ. Không ghi nhật ký xuất.
+      const allowed = await this.canExportBook(a, q.officeId);
       const [rows, officeName] = await Promise.all([
-        this.allBookRows(a, q.officeId, spec.code, q.year),
+        this.allBookRows(a, q.officeId, spec, q.year, allowed),
         this.officeLegalName(a, q.officeId),
       ]);
-      const input = { spec, rows, year: q.year, officeName };
-      const file = q.format === 'pdf' ? await buildBookPdf(input) : await buildBookDocx(input);
-      await logExport(this.repo, a, {
+      const file = await buildBookPdf({
+        spec,
+        rows,
+        year: q.year,
+        officeName,
+        ...(allowed ? {} : { incompleteNotice: INCOMPLETE_PREVIEW_NOTICE }),
+      });
+      res.set({
+        'content-type': BOOK_PDF_MIME,
+        'cache-control': 'private, no-store',
+      });
+      return new StreamableFile(file);
+    }
+
+    // Xuất để in nộp: chặn ở máy chủ khi không có quyền, rồi lấy ĐỦ dòng.
+    const gate = await this.repo.call(a.tenantId, 'dms_book_export_gate', [
+      a.tenantId,
+      a.userId,
+      q.officeId,
+      spec.code,
+    ]);
+    if (!gate.ok) throw new ForbiddenException({ code: gate.code, label: null });
+    const [rows, check] = await Promise.all([
+      this.allBookRows(a, q.officeId, spec, q.year, true),
+      this.bookCheck(a, q.officeId, spec.code, q.year),
+    ]);
+    const verdict = checkBook(rows, check);
+    const logIt = () =>
+      logExport(this.repo, a, {
         kind: 'book',
         officeId: q.officeId,
         book: spec.code,
         year: q.year,
-        format: q.format,
+        format: q.format as 'pdf' | 'docx' | 'csv',
         rows: rows.length,
+        filters: checkLogFilters(verdict),
       });
+    if (q.format === 'pdf' || q.format === 'docx') {
+      const officeName = await this.officeLegalName(a, q.officeId);
+      const input = { spec, rows, year: q.year, officeName };
+      const file = q.format === 'pdf' ? await buildBookPdf(input) : await buildBookDocx(input);
+      await logIt();
       res.set({
         'content-type': q.format === 'pdf' ? BOOK_PDF_MIME : BOOK_DOCX_MIME,
         'content-disposition': `attachment; filename="${spec.form}-${q.year}.${q.format}"`,
@@ -201,56 +268,100 @@ export class DmsCasesController {
       });
       return new StreamableFile(file);
     }
-    const rows = await mergeBookCaseNumbers(
-      this.repo,
-      a,
-      await this.repo.rows<BookRowRaw & { case_id: string }>(a.tenantId, 'dms_book_rows', [
-        a.tenantId,
-        a.userId,
-        q.officeId,
-        spec.code,
-        q.year,
-        q.limit,
-        q.offset,
-      ]),
-    );
-    if (q.format === 'csv') {
-      await logExport(this.repo, a, {
-        kind: 'book',
-        officeId: q.officeId,
-        book: spec.code,
-        year: q.year,
-        format: 'csv',
-        rows: rows.length,
-      });
-      res.set({
-        'content-type': 'text/csv; charset=utf-8',
-        'content-disposition': `attachment; filename="${spec.form}-${q.year}.csv"`,
-        'cache-control': 'private, no-store',
-      });
-      return new StreamableFile(Buffer.from(toCsv(spec, rows), 'utf8'));
-    }
-    return { book: spec, year: q.year, rows };
+    await logIt();
+    res.set({
+      'content-type': 'text/csv; charset=utf-8',
+      'content-disposition': `attachment; filename="${spec.form}-${q.year}.csv"`,
+      'cache-control': 'private, no-store',
+    });
+    return new StreamableFile(Buffer.from(toCsv(spec, rows), 'utf8'));
   }
 
-  /** Mọi dòng sổ của năm, đọc từng lô để một sổ dài không bị cắt ở giới hạn của một lần gọi. */
-  private async allBookRows(a: AuthenticatedActor, officeId: string, code: string, year: number) {
+  /**
+   * Trạng thái xuất sổ để giao diện báo trước khi in: người này có quyền "Xuất sổ nghiệp vụ" không và (nếu có) sổ có đủ dòng không.
+   * Không ghi nhật ký (chỉ đọc). Người không có quyền chỉ nhận `allowed: false`.
+   */
+  @Get('books/:book/check')
+  async bookExportCheck(
+    @CurrentActor() a: AuthenticatedActor,
+    @Param('book') bookCode: string,
+    @Query() query: unknown,
+  ) {
+    const spec = bookOf(bookCode);
+    if (!spec)
+      throw new HttpException({ code: 'INVALID_INPUT', label: null }, HttpStatus.BAD_REQUEST);
+    const q = parse(
+      z.object({ officeId: uuid, year: z.coerce.number().int().min(2000).max(2100) }).strict(),
+      query,
+    );
+    if (!(await this.canExportBook(a, q.officeId))) return { allowed: false, check: null };
+    const [rows, db] = await Promise.all([
+      this.allBookRows(a, q.officeId, spec, q.year, true),
+      this.bookCheck(a, q.officeId, spec.code, q.year),
+    ]);
+    return { allowed: true, check: checkBook(rows, db) };
+  }
+
+  /** Người này có quyền "Xuất sổ nghiệp vụ" ở văn phòng không (Admin mặc nhiên có). Không ghi nhật ký. */
+  private async canExportBook(a: AuthenticatedActor, officeId: string): Promise<boolean> {
+    const r = await this.repo.rows<{ dms_book_export_allowed: boolean }>(
+      a.tenantId,
+      'dms_book_export_allowed',
+      [a.tenantId, a.userId, officeId],
+    );
+    return r[0]?.dms_book_export_allowed === true;
+  }
+
+  private async bookCheck(a: AuthenticatedActor, officeId: string, code: string, year: number) {
+    const r = await this.repo.rows<BookCheckDb>(a.tenantId, 'dms_book_export_check', [
+      a.tenantId,
+      a.userId,
+      officeId,
+      code,
+      year,
+    ]);
+    return r[0];
+  }
+
+  /**
+   * Mọi dòng sổ của năm, đọc từng lô để một sổ dài không bị cắt ở giới hạn của một lần gọi.
+   * `full` (có quyền xuất sổ): ĐỦ mọi dòng của văn phòng, chỉ các cột của sổ. Ngược lại: chỉ dòng người gọi được xem.
+   */
+  private async allBookRows(
+    a: AuthenticatedActor,
+    officeId: string,
+    spec: BookSpec,
+    year: number,
+    full: boolean,
+  ) {
     const batch = 2000;
+    const keys = bookColumnKeys(spec);
     const out: BookRowRaw[] = [];
     for (let offset = 0; offset < MAX_PDF_ROWS; offset += batch) {
-      const rows = await mergeBookCaseNumbers(
-        this.repo,
-        a,
-        await this.repo.rows<BookRowRaw & { case_id: string }>(a.tenantId, 'dms_book_rows', [
-          a.tenantId,
-          a.userId,
-          officeId,
-          code,
-          year,
-          batch,
-          offset,
-        ]),
-      );
+      const rows = full
+        ? await this.repo.rows<BookRowRaw & { case_id: string }>(a.tenantId, 'dms_book_rows_full', [
+            a.tenantId,
+            a.userId,
+            officeId,
+            spec.code,
+            year,
+            batch,
+            offset,
+            keys,
+          ])
+        : await mergeBookCaseNumbers(
+            this.repo,
+            a,
+            await this.repo.rows<BookRowRaw & { case_id: string }>(a.tenantId, 'dms_book_rows', [
+              a.tenantId,
+              a.userId,
+              officeId,
+              spec.code,
+              year,
+              batch,
+              offset,
+            ]),
+          );
       out.push(...rows);
       if (rows.length < batch) return out;
     }

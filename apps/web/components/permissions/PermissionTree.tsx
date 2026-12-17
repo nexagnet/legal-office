@@ -9,6 +9,7 @@ import {
   PERMISSION_SOURCE_LABEL,
   SCOPE_LABEL,
   SCAN_DELETE_WARNING,
+  BOOK_EXPORT_HINT,
   SPECIAL_PERMISSIONS,
   isOverridable,
   parsePermission,
@@ -250,6 +251,11 @@ export function PermissionTree({
                 onToggle={toggle}
                 text={SPECIAL_PERMISSIONS[code]}
               />
+              {code === 'dms.book.export' ? (
+                <p className="mt-1 ml-9 text-sm text-muted" data-testid="book-export-hint">
+                  {BOOK_EXPORT_HINT}
+                </p>
+              ) : null}
               {code === 'dms.scan.delete' && value.has(code) && !baseline.has(code) ? (
                 <p
                   role="status"

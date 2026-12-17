@@ -7,6 +7,7 @@ import {
   PERMISSION_ACTIONS_SHOWN,
   PERMISSION_DOMAINS,
   SCOPE_LABEL,
+  BOOK_EXPORT_HINT,
   SPECIAL_PERMISSIONS,
   groupPermissionSections,
   groupVersion,
@@ -282,6 +283,9 @@ export function GroupWizard({
                     <span>—</span>
                     <span>
                       {isSensitivePermission(code) ? <Pill tone="warn">Nhạy cảm</Pill> : null}
+                      {code === 'dms.book.export' ? (
+                        <span className="block text-sm text-muted">{BOOK_EXPORT_HINT}</span>
+                      ) : null}
                     </span>
                   </div>
                 ))

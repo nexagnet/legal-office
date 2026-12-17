@@ -133,6 +133,7 @@ describe.skipIf(!ADMIN_URL)('C8: xuất 7 sổ, hủy nháp, ma trận quyền, 
     };
     const own = DOMAINS.flatMap((d) => ACTIONS.map((a) => `${d}.${a}.own`));
     await mk('Đủ quyền', own, [U.full, U.other]);
+    await mk('Xuất sổ nghiệp vụ', ['dms.book.export'], [U.full]);
     await mk('Chỉ đọc', ['vibang.read.all'], [U.reader]);
     await mk('Chỉ soạn nháp', ['vibang.read.own', 'vibang.draft.own'], [U.drafter]);
   }, 120_000);
@@ -197,7 +198,18 @@ describe.skipIf(!ADMIN_URL)('C8: xuất 7 sổ, hủy nháp, ma trận quyền, 
           .subarray(0, 2)
           .toString(),
       ).toBe('PK');
-      // Người khác (cùng nhóm .own nhưng không phải người tạo) không thấy dòng của hồ sơ này.
+      // Người khác (cùng nhóm .own nhưng không phải người tạo) không thấy dòng của hồ sơ này, và không tải được sổ (thiếu quyền xuất).
+      for (const format of ['csv', 'pdf', 'docx'])
+        expect(
+          (
+            await call(
+              'GET',
+              `/dms/books/${code}?officeId=${OFF}&year=${year}&format=${format}`,
+              U.other,
+            )
+          ).status,
+          `${code} ${format}`,
+        ).toBe(403);
       const theirs = await api('GET', `/dms/books/${code}?officeId=${OFF}&year=${year}`, U.other);
       expect(
         theirs.json.rows.some((r: Json) => r.case_id === caseId),
