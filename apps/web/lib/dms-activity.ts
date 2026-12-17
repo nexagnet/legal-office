@@ -115,6 +115,10 @@ const ACTION_LABEL: Readonly<Record<string, string>> = {
   'dms.case.set_thv': 'Ghi tên thừa hành viên',
   'dms.case.admin_edit': 'Admin sửa hồ sơ đã ghi sổ',
   'dms.thv.confirm': 'Thừa hành viên xác nhận',
+  'dms.thv.assign': 'Gắn hoặc đổi THV phụ trách hồ sơ',
+  'dms.thv.assign_decide': 'Admin duyệt hoặc từ chối cấp quyền THV phụ trách',
+  'dms.thv.assign_bulk': 'Admin gán THV phụ trách hàng loạt',
+  'dms.thv.assign_mode': 'Đổi công tắc cấp quyền THV (Tự động / Cấp tay)',
   'dms.document.add': 'Thêm tài liệu',
   'dms.document.update_draft': 'Sửa nháp tài liệu',
   'dms.document.admin_edit': 'Admin sửa tài liệu đã ghi sổ',
@@ -361,6 +365,12 @@ export function activityNote(row: Pick<ActivityRow, 'action' | 'detail'>): strin
       return `${typeof d.count === 'number' ? d.count : '?'} hồ sơ → ${str('branch_name') || 'chi nhánh'}`;
     case 'dms.case.set_branch':
       return str('branch_name') ? `Chi nhánh: ${str('branch_name')}` : '';
+    case 'dms.thv.assign':
+    case 'dms.thv.assign_bulk':
+    case 'dms.thv.assign_decide':
+      return str('reason') || str('note') ? `Lý do: ${str('reason') || str('note')}` : '';
+    case 'dms.thv.assign_mode':
+      return [d.mode === 'AUTO' ? 'Tự động' : 'Cấp tay', str('reason')].filter(Boolean).join(' · ');
     case 'dms.case.set_thv':
       return d.thv_user_id === null
         ? `Bỏ tên THV${str('from_thv_name') ? ` (trước đó: ${str('from_thv_name')})` : ''}`

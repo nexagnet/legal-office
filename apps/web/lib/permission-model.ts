@@ -89,6 +89,7 @@ export const SPECIAL_PERMISSIONS: Readonly<Record<string, string>> = {
   'dms.legacy.read': 'Xem tài liệu cũ đã nhập',
   'dms.audit.export': 'Xuất bản sao nhật ký phân quyền',
   'dms.scan.delete': 'Xóa file scan',
+  'dms.thv.assign': 'Gắn THV phụ trách hồ sơ mình tạo',
 };
 
 /**

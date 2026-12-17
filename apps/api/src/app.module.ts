@@ -30,6 +30,7 @@ import { DmsNumbersController } from './dms/dms-numbers.controller';
 import { DmsEthvBatchController } from './dms/dms-ethv-batch.controller';
 import { DmsEthvController } from './dms/dms-ethv.controller';
 import { DmsThvController } from './dms/dms-thv.controller';
+import { DmsThvAssignController } from './dms/dms-thv-assign.controller';
 import { EnforcementCaseController } from './enforcement/enforcement-case.controller';
 import { FormsController } from './forms/forms.controller';
 import { HealthController } from './health.controller';
@@ -103,6 +104,7 @@ export class AppModule {
         DmsPermissionsController,
         DmsNumbersController,
         DmsThvController,
+        DmsThvAssignController,
         DmsEthvController,
         DmsEthvBatchController,
       ],
