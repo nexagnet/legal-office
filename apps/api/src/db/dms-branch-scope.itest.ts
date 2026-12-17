@@ -383,7 +383,7 @@ describe.skipIf(!ADMIN_URL)('DMS phạm vi theo chi nhánh (PostgreSQL)', () => 
     ).toEqual([{ n: '0' }]);
   });
 
-  it('cấp phát cũ theo vai vẫn được tính', async () => {
+  it('ghi theo cách cũ (branch_grants) vẫn được tính, tự sang cách mới', async () => {
     const m = (
       await owner.query(`SELECT id FROM memberships WHERE user_id = $1 AND office_id = $2`, [
         U.legacy,
@@ -415,7 +415,7 @@ describe.skipIf(!ADMIN_URL)('DMS phạm vi theo chi nhánh (PostgreSQL)', () => 
     expect(asAdmin.some((r) => r.user_id === U.b && r.branch_id === B2 && r.source === 'DMS')).toBe(
       true,
     );
-    expect(asAdmin.some((r) => r.user_id === U.legacy && r.source === 'LEGACY')).toBe(true);
+    expect(asAdmin.some((r) => r.user_id === U.legacy && r.source === 'DMS')).toBe(true);
     const asClerk = await call('SELECT * FROM dms_branch_access_list($1,$2,$3)', [T, U.a, OFF]);
     expect(asClerk).toHaveLength(0);
   });

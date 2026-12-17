@@ -19,7 +19,7 @@ type Action =
 /**
  * Chi nhánh được xem (quyết định owner 2026-11-01): người dùng chỉ thấy hồ sơ và bản ghi của chi nhánh được cấp, kể cả Văn thư
  * xem sổ. Nhóm quyền nói "làm được gì", mục này nói "ở đâu". Người có quyền duyệt phân quyền cấp/thu hồi, áp dụng ngay, có lý do
- * và nhật ký; thu hồi không xóa gì. Cấp phát cũ theo vai (LEGACY) vẫn có hiệu lực nhưng chỉ hiển thị ở đây.
+ * và nhật ký; thu hồi không xóa gì. Cấp chi nhánh chỉ còn một cách này (cách cũ theo vai đã được chuyển sang từ 17/12/2026).
  */
 export function BranchAccessSection({
   officeId,
@@ -102,12 +102,9 @@ export function BranchAccessSection({
           ) : (
             <ul className="flex flex-wrap gap-2" aria-label="Chi nhánh đã cấp">
               {granted.map((g) => (
-                <li key={`${g.source}-${g.branchId}`} className="flex items-center gap-2">
-                  <Pill tone="ok">
-                    {g.branchName}
-                    {g.source === 'LEGACY' ? ' · cấp theo vai cũ' : ''}
-                  </Pill>
-                  {canEdit && g.source === 'DMS' ? (
+                <li key={g.branchId} className="flex items-center gap-2">
+                  <Pill tone="ok">{g.branchName}</Pill>
+                  {canEdit ? (
                     <button
                       type="button"
                       className="danger-outline"
