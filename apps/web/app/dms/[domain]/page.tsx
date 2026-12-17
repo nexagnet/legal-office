@@ -33,6 +33,7 @@ import {
   formatTotal,
   loadBookRowsForCases,
   loadDmsFacetCounts,
+  colValuesQuery,
   exportCasesHref,
   pageWindow,
   parseExtraView,
@@ -448,6 +449,7 @@ export default async function DmsDomainPage({
                   : {
                       domain: domain.code,
                       officeId,
+                      valuesQuery: colValuesQuery(search),
                       view: hasVoidRule
                         ? {
                             sort: sortNow,

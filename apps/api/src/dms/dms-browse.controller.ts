@@ -33,7 +33,7 @@ const isoDate = z
   .or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/));
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 /**
- * Lọc theo cột (0131): tham số `cols` là JSON `{"<khoá cột>": {"c": "chữ chứa"} | {"in": [giá trị]} | {"d": {"from","to"}} | {"b": true|false}}`.
+ * Lọc theo cột (0131): tham số `cols` là JSON `{"<khoá cột>": {"c": "chữ chứa"} | {"in": [giá trị]} | {"d": {"from","to"}} | {"b": true|false}, "nul": true (kèm ô trống)}`.
  * Khoá chỉ [a-z0-9_] (DB đối chiếu lại và dựng SQL bằng %L); tối đa 12 cột, 50 giá trị chọn.
  */
 const colKey = z.string().regex(/^[a-z0-9_]{1,40}$/);
@@ -43,6 +43,7 @@ const colFilter = z
     in: z.array(z.string().min(1).max(300)).min(1).max(50).optional(),
     d: z.object({ from: isoDay.optional(), to: isoDay.optional() }).strict().optional(),
     b: z.boolean().optional(),
+    nul: z.boolean().optional(),
   })
   .strict();
 const colsParam = z
