@@ -13,10 +13,32 @@ export interface ColFilter {
   readonly b?: boolean;
   /** Kèm cả ô TRỐNG khi chọn giá trị (`in`); đứng một mình thì chỉ lấy ô trống. */
   readonly nul?: boolean;
+  /** Không chứa / bằng / bắt đầu bằng / kết thúc bằng (không phân biệt hoa thường và dấu). */
+  readonly nc?: string;
+  readonly eq?: string;
+  readonly sw?: string;
+  readonly ew?: string;
+  /** So sánh số: lớn hơn, nhỏ hơn, từ (>=), đến (<=). */
+  readonly n?: {
+    readonly gt?: number;
+    readonly lt?: number;
+    readonly ge?: number;
+    readonly le?: number;
+  };
+  /** Ngày tương đối theo giờ Việt Nam (tính lúc tải danh sách, nên bộ lọc đã lưu luôn mới). */
+  readonly dp?: DatePreset;
 }
+export type DatePreset = 'today' | 'week' | 'month' | 'lastmonth' | 'year';
+export const DATE_PRESETS: Readonly<Record<DatePreset, string>> = {
+  today: 'Hôm nay',
+  week: 'Tuần này',
+  month: 'Tháng này',
+  lastmonth: 'Tháng trước',
+  year: 'Năm nay',
+};
 export type ColFilters = Readonly<Record<string, ColFilter>>;
 
-export type ColFieldType = 'text' | 'date' | 'choice' | 'bool';
+export type ColFieldType = 'text' | 'date' | 'choice' | 'num';
 export interface ColField {
   /** Khóa thuộc tính sổ (hoặc `stt`) trong chỉ mục. */
   readonly key: string;
@@ -37,6 +59,12 @@ const clean = (raw: unknown): ColFilter | undefined => {
     d?: { from?: string; to?: string };
     b?: boolean;
     nul?: boolean;
+    nc?: string;
+    eq?: string;
+    sw?: string;
+    ew?: string;
+    n?: { gt?: number; lt?: number; ge?: number; le?: number };
+    dp?: DatePreset;
   } = {};
   if (typeof r.c === 'string' && r.c.trim()) out.c = r.c.trim().slice(0, 200);
   if (Array.isArray(r.in)) {
@@ -51,6 +79,20 @@ const clean = (raw: unknown): ColFilter | undefined => {
   }
   if (typeof r.b === 'boolean') out.b = r.b;
   if (r.nul === true) out.nul = true;
+  for (const k of ['nc', 'eq', 'sw', 'ew'] as const) {
+    const v = r[k];
+    if (typeof v === 'string' && v.trim()) out[k] = v.trim().slice(0, 200);
+  }
+  if (typeof r.n === 'object' && r.n !== null) {
+    const n = r.n as Record<string, unknown>;
+    const o: { gt?: number; lt?: number; ge?: number; le?: number } = {};
+    for (const k of ['gt', 'lt', 'ge', 'le'] as const) {
+      const v = n[k];
+      if (typeof v === 'number' && Number.isFinite(v)) o[k] = v;
+    }
+    if (Object.keys(o).length > 0) out.n = o;
+  }
+  if (typeof r.dp === 'string' && r.dp in DATE_PRESETS) out.dp = r.dp as DatePreset;
   return Object.keys(out).length > 0 ? out : undefined;
 };
 
@@ -95,6 +137,22 @@ const vnDay = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)
 export function colChipText(label: string, f: ColFilter): string {
   const parts: string[] = [];
   if (f.c) parts.push(`chứa "${f.c}"`);
+  if (f.nc) parts.push(`không chứa "${f.nc}"`);
+  if (f.eq) parts.push(`bằng "${f.eq}"`);
+  if (f.sw) parts.push(`bắt đầu bằng "${f.sw}"`);
+  if (f.ew) parts.push(`kết thúc bằng "${f.ew}"`);
+  if (f.n) {
+    const { gt, lt, ge, le } = f.n;
+    if (ge !== undefined && le !== undefined)
+      parts.push(ge === le ? `= ${ge}` : `từ ${ge} đến ${le}`);
+    else {
+      if (gt !== undefined) parts.push(`> ${gt}`);
+      if (lt !== undefined) parts.push(`< ${lt}`);
+      if (ge !== undefined) parts.push(`≥ ${ge}`);
+      if (le !== undefined) parts.push(`≤ ${le}`);
+    }
+  }
+  if (f.dp) parts.push(DATE_PRESETS[f.dp].toLowerCase());
   if (f.in || f.nul) {
     const n = (f.in?.length ?? 0) + (f.nul ? 1 : 0);
     parts.push(n === 1 ? (f.in ? f.in[0]! : '(Trống)') : `${n} giá trị`);
@@ -114,7 +172,7 @@ export function colChipText(label: string, f: ColFilter): string {
 const t = (key: string, label: string): ColField => ({ key, label, type: 'text' });
 const choice = (key: string, label: string): ColField => ({ key, label, type: 'choice' });
 const date = (key: string, label: string): ColField => ({ key, label, type: 'date' });
-const bool = (key: string, label: string): ColField => ({ key, label, type: 'bool' });
+const num = (key: string, label: string): ColField => ({ key, label, type: 'num' });
 
 /**
  * Cột của danh sách (theo `id` trong `listLayoutFor`) -> các ô sổ lọc được. Cột ghép hai ô (người yêu cầu / người phải THA...)
@@ -139,13 +197,10 @@ export const COLUMN_FILTERS: Readonly<
     phone: [t('so_dien_thoai', 'SĐT khách hàng')],
     loai: [choice('loai_van_ban', 'Loại văn bản')],
     so_ngay: [t('so_ngay_van_ban', 'Số, ngày văn bản'), date('so_ngay_van_ban', 'Ngày văn bản')],
-    toa_an: [t('co_quan_toa_an', 'Tòa án'), bool('co_quan_toa_an', 'Có ghi Tòa án')],
-    thads: [t('co_quan_thads', 'Cơ quan THADS'), bool('co_quan_thads', 'Có ghi Cơ quan THADS')],
-    ksat: [
-      t('co_quan_kiem_sat', 'Cơ quan kiểm sát'),
-      bool('co_quan_kiem_sat', 'Có ghi Cơ quan kiểm sát'),
-    ],
-    ngay: [date('ngay_tong_dat', 'Ngày tống đạt'), bool('ngay_tong_dat', 'Đã có ngày tống đạt')],
+    toa_an: [t('co_quan_toa_an', 'Tòa án')],
+    thads: [t('co_quan_thads', 'Cơ quan THADS')],
+    ksat: [t('co_quan_kiem_sat', 'Cơ quan kiểm sát')],
+    ngay: [date('ngay_tong_dat', 'Ngày tống đạt')],
     hinh_thuc: [choice('hinh_thuc_tong_dat', 'Hình thức')],
     thv: [t('thua_hanh_vien', 'Thừa hành viên')],
     ghi_chu: [t('ghi_chu', 'Ghi chú')],
@@ -190,7 +245,7 @@ export const COLUMN_FILTERS: Readonly<
     ngay_van_ban: [t('ngay_van_ban', 'Ngày, tháng văn bản'), date('ngay_van_ban', 'Ngày văn bản')],
     nguoi_ky: [t('nguoi_ky', 'Người ký')],
     noi_nhan: [t('noi_nhan', 'Nơi nhận văn bản')],
-    so_luong_ban: [t('so_luong_ban', 'Số lượng bản')],
+    so_luong_ban: [num('so_luong_ban', 'Số lượng bản')],
     ngay_chuyen_giao: [date('ngay_chuyen_giao', 'Ngày chuyển giao')],
     ghi_chu: [t('ghi_chu', 'Ghi chú')],
   },
@@ -200,15 +255,53 @@ export const COLUMN_FILTERS: Readonly<
     ngay_van_ban: [t('ngay_van_ban', 'Ngày, tháng văn bản'), date('ngay_van_ban', 'Ngày văn bản')],
     nguoi_ky: [t('nguoi_ky', 'Người ký')],
     noi_nhan: [t('noi_nhan', 'Nơi nhận văn bản')],
-    so_luong_ban: [t('so_luong_ban', 'Số lượng bản')],
+    so_luong_ban: [num('so_luong_ban', 'Số lượng bản')],
     ghi_chu: [t('ghi_chu', 'Ghi chú')],
   },
 };
 
+/** Khóa sắp xếp có hợp lệ không: cố định (`stt`, `moi`...) hoặc ô sổ lọc được đúng kiểu (`.d` ngày, `.n` số, không hậu tố = chữ). */
+export function sortKeyKnown(sort: string, domain?: string): boolean {
+  if (['moi', 'cu', 'stt', '-stt'].includes(sort)) return true;
+  const m = /^-?([a-z0-9_]+)(?:\.([dn]))?$/.exec(sort);
+  if (!m) return false;
+  const want = m[2] === 'd' ? 'date' : m[2] === 'n' ? 'num' : 'text';
+  const lists = domain ? [COLUMN_FILTERS[domain]] : Object.values(COLUMN_FILTERS);
+  for (const cols of lists)
+    for (const fields of Object.values(cols ?? {}))
+      for (const f of fields) {
+        const ft = f.type === 'choice' ? 'text' : f.type;
+        if (f.key === m[1] && ft === want) return true;
+      }
+  return false;
+}
+
+/** Chữ cho chip "Sắp xếp: ..." của một khóa sắp xếp theo cột (`-khóa`, `khóa.d`, `khóa.n`). */
+export function sortChipText(domain: string, sort: string): string {
+  const fixed: Record<string, string> = {
+    stt: 'STT tăng dần',
+    '-stt': 'STT giảm dần',
+    moi: 'mới ghi sổ nhất',
+    cu: 'cũ nhất',
+  };
+  if (fixed[sort]) return fixed[sort]!;
+  const desc = sort.startsWith('-');
+  const m = /^-?([a-z0-9_]+)(?:\.([dn]))?$/.exec(sort);
+  if (!m) return sort;
+  const type: ColFieldType = m[2] === 'd' ? 'date' : m[2] === 'n' ? 'num' : 'text';
+  const words = {
+    text: ['A → Z', 'Z → A'],
+    date: ['cũ → mới', 'mới → cũ'],
+    num: ['nhỏ → lớn', 'lớn → nhỏ'],
+  }[type];
+  return `${colLabel(domain, m[1]!, type)} (${words[desc ? 1 : 0]})`;
+}
+
 /** Nhãn của một ô sổ lọc được (dùng cho chip), theo nghiệp vụ. */
-export function colLabel(domain: string, key: string): string {
+export function colLabel(domain: string, key: string, type?: ColFieldType): string {
   for (const fields of Object.values(COLUMN_FILTERS[domain] ?? {}))
-    for (const f of fields) if (f.key === key) return f.label;
+    for (const f of fields) if (f.key === key && (!type || f.type === type)) return f.label;
+  if (type) return colLabel(domain, key);
   return key === 'stt'
     ? domain === 'vtden'
       ? 'Số đến'

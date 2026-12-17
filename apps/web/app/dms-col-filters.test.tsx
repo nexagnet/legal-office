@@ -272,6 +272,7 @@ const sttView = {
   sortChanged: false,
   hideVoid: true,
   canHideVoid: true,
+  sttSort: true,
 };
 
 describe('cột STT: sắp xếp và ẩn hồ sơ đã hủy', () => {
@@ -325,7 +326,7 @@ describe('cột STT: sắp xếp và ẩn hồ sơ đã hủy', () => {
         listView={sttView}
       />,
     );
-    expect(screen.queryByTestId('stt-sort-arrow')).toBeNull();
+    expect(screen.queryByTestId('sort-arrow')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Lọc cột Người yêu cầu/ }));
     expect(screen.queryByLabelText('Sắp xếp danh sách')).toBeNull();
   });

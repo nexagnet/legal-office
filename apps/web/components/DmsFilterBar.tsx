@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { DmsFacetCounts } from '../lib/dms-browse';
 import { DMS_PERIODS, type DmsDateRange } from '../lib/dms-date-range';
 import { viewHref, type DmsView } from '../lib/dms-filter-params';
-import { colChipText, colLabel, withCol } from '../lib/dms-col-filters';
+import { colChipText, colLabel, sortChipText, withCol } from '../lib/dms-col-filters';
 import { returnedLabels } from '../lib/dms-list-layout';
 import type { DmsFilter } from '../lib/dms';
 import { DmsPopoverDismiss } from './DmsPopoverDismiss';
@@ -355,13 +355,6 @@ export interface DmsActiveChipsProps {
   readonly matchText: string;
 }
 
-const SORT_LABEL: Readonly<Record<string, string>> = {
-  stt: 'STT tăng dần',
-  '-stt': 'STT giảm dần',
-  moi: 'mới ghi sổ nhất',
-  cu: 'cũ nhất',
-};
-
 /** Hàng chip "Đang lọc": mỗi bộ lọc đang bật là một chip có ×, kèm "Xóa tất cả" và số hồ sơ khớp. Không có bộ lọc thì không vẽ. */
 export function DmsActiveChips({
   base,
@@ -437,7 +430,7 @@ export function DmsActiveChips({
   if (recordedView && view.sort)
     chips.push({
       key: 'sx',
-      text: `Sắp xếp: ${SORT_LABEL[view.sort] ?? colLabel(domain, view.sort.replace(/^-/, ''))}`,
+      text: `Sắp xếp: ${sortChipText(domain, view.sort)}`,
       href: without({ sort: undefined }, ['sx']),
     });
   const labelOf = (list: DmsFacetCounts['branch'], v: string) =>

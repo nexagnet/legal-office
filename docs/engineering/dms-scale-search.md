@@ -107,3 +107,10 @@ Căn cứ: tài liệu quyết định "Phương án bộ lọc hồ sơ cho 4 n
 - Ô phễu của mọi cột chữ mở ra danh sách giá trị đang có (kiểu "Lọc theo giá trị" của Google Bảng tính): ô tìm trong danh sách, Chọn tất cả / Bỏ chọn, số hồ sơ từng giá trị, dòng "(Trống)". Số đếm tính trên đúng bộ lọc đang áp của danh sách trừ chính cột đó (năm, hồ sơ hủy, các cột khác), nên khớp với danh sách. Giá trị đã chọn nhưng không còn nằm trong 50 giá trị đầu vẫn hiện ở đầu danh sách để bỏ chọn được.
 - DB: bộ lọc cột nhận thêm `nul: true` (kèm ô trống; đi với `in` là hợp OR, đứng một mình chỉ lấy ô trống); `dms_col_values` thêm một dòng `value = ''` là số hồ sơ có ô trống (chỉ khi không gõ tìm chữ). Chỉ vá hai hàm, không đổi dữ liệu chỉ mục.
 - Cột có nhiều ô lọc (ví dụ "Số, ngày vi bằng" gồm ô chữ và ô ngày) hiện thành các thẻ để đổi qua lại; thẻ đang có bộ lọc có dấu chấm.
+
+## Lọc cột theo điều kiện và sắp theo cột (migration 0169, 17/12/2026)
+
+- Trong phễu của cột, ngoài danh sách giá trị còn có **điều kiện** như Google Bảng tính. Cột chữ: Chứa, Không chứa, Bằng đúng, Bắt đầu bằng, Kết thúc bằng. Cột ngày: Đúng ngày, Từ ngày, Đến ngày, Trong khoảng, và mốc nhanh (Hôm nay, Tuần này từ thứ Hai, Tháng này, Tháng trước, Năm nay; giờ Việt Nam). Cột số: Bằng, Lớn hơn, Nhỏ hơn, Trong khoảng. "Trống / Không trống" đã có ở danh sách giá trị nên bỏ các ô "Có ghi..." trùng.
+- DB: bộ lọc cột nhận thêm `nc` (không chứa), `eq`, `sw`, `ew`, `n` (`gt/lt/ge/le`), `dp` (mốc ngày); hàm `dms_col_cond_sql` dựng điều kiện, so sánh không phân biệt hoa thường và dấu như các ô lọc chữ khác. `dms_ci_order_sql` thêm sắp theo mọi ô sổ: chữ (`khóa`, so không dấu), ngày (`khóa.d`), số (`khóa.n`), thêm `-` đứng trước để giảm dần; ô trống luôn xếp cuối.
+- API/URL: `order` nhận các khóa trên (`sx` trên thanh địa chỉ, chỉ nhận khóa của ô có thật trong nghiệp vụ); sắp theo cột chỉ đi với `offset`. Xuất Excel và bộ lọc đã lưu đi theo cùng tham số; bộ lọc đã lưu cũ mở ra như trước.
+- Web: nút sắp xếp "A → Z / Z → A", "Cũ → mới", "Nhỏ → lớn" ở đầu phễu; mũi tên cạnh tiêu đề cột đang sắp; chip "Sắp xếp: ..." và chip điều kiện (bấm × để bỏ).
