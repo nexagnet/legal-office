@@ -1,6 +1,6 @@
 # Thông báo trong ứng dụng và thư điện tử
 
-Cập nhật 17/12/2026 (migration 0160). Chủ dự án yêu cầu: sự kiện quan trọng phải báo cho người liên quan, trong ứng dụng và qua email.
+Cập nhật 17/12/2026 (migration 0160 đến 0163). Chủ dự án yêu cầu: sự kiện quan trọng phải báo cho người liên quan, trong ứng dụng và qua email.
 
 ## Hai kênh
 
@@ -23,17 +23,38 @@ Nhắc hạn (`office_notifications`, thư tóm tắt 7:30 sáng) là cơ chế 
 - Chưa cấu hình SMTP: thư đến hạn bị bỏ qua (`SKIPPED`, `NO_SMTP`) và ghi log một dòng. Ứng dụng chạy bình thường. Thư bỏ qua không được phát lại khi cấu hình SMTP sau đó (tránh phát ào ạt thư cũ).
 - Thư đã xử lý xong được dọn sau 90 ngày; thông báo trong ứng dụng giữ lại.
 
-## Sự kiện đã nối (PR này)
+## Sự kiện đã nối
 
 | Sự kiện | Người nhận | Loại thư |
 |---|---|---|
 | Tạo tài khoản mới | người đó (tên đăng nhập, nhắc đổi mật khẩu lần đầu) và các Admin khác | security |
-| Tạm khóa / mở khóa tài khoản | người đó và các Admin khác | security |
-| Cho nghỉ việc / khôi phục | người đó và các Admin khác | security |
+| Tạm khóa / mở khóa tài khoản; cho nghỉ việc / khôi phục | người đó và các Admin khác | security |
+| Admin sửa email đăng nhập (0162) | địa chỉ cũ (báo đã đổi), địa chỉ mới (hướng dẫn), các Admin khác | security |
+| Được thêm / bị gỡ khỏi nhóm quyền (0163) | người đó | security |
+| Quyền riêng được cấp, thu hoặc kết thúc (0163) | người đó và các Admin khác | security |
+| Gắn / đổi / gỡ THV phụ trách, yêu cầu chờ duyệt, duyệt / từ chối (0161) | THV, người gắn, Admin | work |
+| Xin quyền sửa hồ sơ đã ghi sổ; duyệt / từ chối / kết thúc (0163) | Admin (khi xin); người xin (khi có kết quả) | work |
+| Xóa hồ sơ đã ghi sổ (0163) | các Admin khác và người tạo hồ sơ (lý do chỉ nằm trong nhật ký, không đưa vào thư) | security / work |
+| Thẻ THV sắp hết hạn (30 ngày) và đã hết hạn (0163) | THV đó và các Admin; mỗi thẻ mỗi giai đoạn báo một lần | security |
+| Ổ đĩa máy chủ gần đầy (từ 85%, 0163) | mọi Admin, tối đa một lần mỗi ngày | security |
 
-Quên mật khẩu vẫn gửi trực tiếp như trước (link dùng một lần, hết hạn nhanh, không đi qua hàng đợi).
+Các sự kiện của 0163 gắn bằng **trigger** (không đổi hàm nghiệp vụ nào). Tạo tài khoản mới bọc `app.notify_quiet` để người vừa được tạo không nhận thêm thư "nhóm quyền đổi".
+
+Quên mật khẩu vẫn gửi trực tiếp như trước (link dùng một lần, hết hạn nhanh, không đi qua hàng đợi). Admin có nút **Gửi lại thư đặt mật khẩu** ở trang chi tiết tài khoản (`POST /auth/users/:id/reset-mail`), dùng đúng luồng này.
 
 Mật khẩu ban đầu do Admin nhập khi tạo tài khoản và đưa riêng cho người dùng; thư chỉ ghi tên đăng nhập và dặn đổi mật khẩu, không có mật khẩu.
+
+## Gộp thư khi quá giới hạn (0163)
+
+Trước mỗi lượt gửi, nếu một người có hơn 10 thư work đang chờ, hoặc văn phòng đã chạm trần giờ và người đó có từ 2 thư chờ, các thư đó chuyển thành `SKIPPED` (`DIGESTED`) và thay bằng **một** thư tóm tắt ("Bạn có N thông báo mới", liệt kê 8 tiêu đề đầu). Thông báo trong ứng dụng vẫn đủ từng dòng. Thư security không bao giờ bị gộp.
+
+## Nhật ký thư cho Admin (0163)
+
+Quản trị > **Nhật ký thư**: thư 7 ngày gần nhất theo trạng thái (đang chờ, đã gửi, lỗi, bỏ qua), số lần thử, lý do (đã bỏ địa chỉ email), nút **Gửi lại** cho thư lỗi hoặc bị bỏ qua. Phía trên là danh sách người **chưa có email** (chỉ nhận thông báo trong ứng dụng). Không hiện nội dung thư.
+
+## Việc định kỳ mỗi giờ (trong API)
+
+Quét thẻ THV sắp/đã hết hạn và kiểm dung lượng ổ đĩa (`DISK_CHECK_PATH`, mặc định `FILE_STORE_DIR` rồi `/`; ngưỡng `DISK_ALERT_PERCENT`, mặc định 85). Cả hai tự khử trùng trong DB nên chạy lặp không báo trùng. Việc giám sát hạ tầng khác (RAM, sao lưu, dịch vụ chết) vẫn do `deploy/scripts/monitor.sh` và webhook cảnh báo lo, không đổi.
 
 ## Cấu hình để bật thư thật
 
@@ -44,11 +65,12 @@ Production hiện **chưa có SMTP** nên chưa gửi được thư. Cần:
 3. Admin vào **Quản trị > Email**, nhập cấu hình, bấm gửi thư thử. Không cần deploy lại.
 4. Đặt `PUBLIC_WEB_URL` đúng tên miền để nút trong thư mở đúng trang (production đã đặt).
 
-Biến môi trường tùy chọn (đều có mặc định, không cần đặt): `MAIL_QUEUE=off` (tắt tiến trình gửi), `MAIL_TENANT_IDS` (mặc định dùng `REMINDER_TENANT_IDS`), `MAIL_MAX_PER_HOUR` (100), `MAIL_MAX_PER_USER_PER_HOUR` (10), `MAIL_MAX_ATTEMPTS` (5), `MAIL_QUEUE_BATCH` (20), `MAIL_KEEP_DAYS` (90).
+Biến môi trường tùy chọn (đều có mặc định, không cần đặt): `MAIL_QUEUE=off` (tắt tiến trình gửi), `MAIL_TENANT_IDS` (mặc định dùng `REMINDER_TENANT_IDS`), `MAIL_MAX_PER_HOUR` (100), `MAIL_MAX_PER_USER_PER_HOUR` (10), `MAIL_MAX_ATTEMPTS` (5), `MAIL_QUEUE_BATCH` (20), `MAIL_KEEP_DAYS` (90), `DISK_ALERT_PERCENT` (85), `DISK_CHECK_PATH`.
 
 ## Cho người viết mã
 
 - Trong SQL: `app_notify(tenant, user, office, kind, title, body, link, case, mail_class)` ghi thông báo và (nếu `mail_class` là `security` hoặc `work`) một dòng hàng đợi. `app_notify_admins(...)` báo cho mọi người có quyền duyệt phân quyền trong văn phòng. Hai hàm này không có đường HTTP.
 - Kiểu bọc hàm để thêm thông báo mà không đổi hành vi cũ: đổi tên hàm cũ thành `*_core`, tạo hàm mới cùng chữ ký gọi hàm lõi rồi `app_notify` (xem cuối 0160).
 - `kind` dạng `nhóm.sự_kiện` (ví dụ `account.created`); `link` là đường dẫn tương đối bắt đầu bằng `/`.
-- Test: `apps/api/src/db/notify-mail-queue.itest.ts` (PostgreSQL thật, mailer giả).
+- Test: `apps/api/src/db/notify-mail-queue.itest.ts` (hàng đợi, mailer giả), `member-email.itest.ts` (0162), `mail-events-digest.itest.ts` (0163: sự kiện, gộp thư, nhật ký).
+- Thêm sự kiện mới: ưu tiên trigger `AFTER INSERT/UPDATE` trên bảng sự kiện; nếu thao tác tự gom nhiều thay đổi (tạo tài khoản) thì bọc `set_config('app.notify_quiet','1',true)` quanh đoạn đó.

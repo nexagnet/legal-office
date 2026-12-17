@@ -7,6 +7,7 @@ import { MemberEmailButton } from '../../../../../components/permissions/MemberE
 import { MemberOffboardButton } from '../../../../../components/permissions/MemberOffboardButton';
 import { MemberSuspendButton } from '../../../../../components/permissions/MemberSuspendButton';
 import { PermissionTabs } from '../../../../../components/permissions/PermissionTabs';
+import { ResendResetMailButton } from '../../../../../components/permissions/ResendResetMailButton';
 import { ResetMemberPasswordButton } from '../../../../../components/permissions/ResetMemberPasswordButton';
 import { LinkPersonnelForm } from '../../../../../components/permissions/LinkPersonnelForm';
 import { PersonnelSheet } from '../../../../../components/PersonnelSheet';
@@ -237,6 +238,9 @@ export default async function EffectivePage({
           ) : null}
           {ctx.canApprove && id !== ctx.userId && person.email ? (
             <ResetMemberPasswordButton userId={id} email={person.email} />
+          ) : null}
+          {ctx.canApprove && id !== ctx.userId && person.email ? (
+            <ResendResetMailButton userId={id} officeId={ctx.officeId} />
           ) : null}
           {ctx.canPropose ? (
             <Link

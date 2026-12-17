@@ -71,14 +71,15 @@ export function DmsAttributesForm({
       });
       const json = (await res.json().catch(() => ({}))) as { code?: string };
       if (!res.ok) return setError(responseText(res.status, json.code));
-      // Đồng bộ THV phụ trách với ô vừa lưu: chọn người mới thì gắn (đã bấm đồng ý ở hộp xác nhận), xóa chọn thì gỡ.
+      // Đồng bộ THV phụ trách với ô vừa lưu: chọn người mới thì gắn (đã bấm đồng ý ở hộp xác nhận), xóa ô đang có giá trị thì gỡ.
+      // Ô vốn trống (THV cũ không còn trong danh sách chọn) thì KHÔNG gỡ ngầm.
       if (canAssignThv && caseId && thvOptions) {
         const picked = String(f.get(`${THV_KEY}__id`) ?? '');
         const text = String(f.get(THV_KEY) ?? '').trim();
         const body =
           picked && picked !== assigneeUserId
             ? { thvUserId: picked, ack: true }
-            : !picked && !text && assigneeUserId
+            : !picked && !text && assigneeUserId && String(current[THV_KEY] ?? '').trim() !== ''
               ? { thvUserId: null, ack: false }
               : null;
         if (body) {

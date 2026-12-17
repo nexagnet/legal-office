@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderNoticeMail } from '../mail/notice';
-import { limitsFromEnv, mailTenantIds, redact } from './mail-queue';
+import { tmpdir } from 'node:os';
+import { diskUsedPercent, limitsFromEnv, mailTenantIds, redact } from './mail-queue';
 
 describe('hàng đợi thư', () => {
   it('đọc giới hạn từ môi trường, giá trị sai thì dùng mặc định', () => {
@@ -41,5 +42,13 @@ describe('hàng đợi thư', () => {
     });
     expect(none.html).not.toContain('Mở trong ứng dụng');
     expect(none.text).toContain('luôn được gửi');
+  });
+
+  it('đo phần trăm ổ đĩa đã dùng; đường dẫn không đọc được thì trả null', async () => {
+    const used = await diskUsedPercent(tmpdir());
+    expect(used).not.toBeNull();
+    expect(used!).toBeGreaterThanOrEqual(0);
+    expect(used!).toBeLessThanOrEqual(100);
+    expect(await diskUsedPercent('/khong/co/duong/dan/nay')).toBeNull();
   });
 });
