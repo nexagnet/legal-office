@@ -126,13 +126,15 @@ describe.skipIf(!ADMIN_URL)('Ghi việc xuất dữ liệu (PostgreSQL)', () => 
     expect(tech).toEqual([{ outcome: 'allow' }]);
   });
 
-  it('xuất sổ CSV/PDF ghi dms.book.export kèm năm và định dạng', async () => {
+  it('xuất sổ CSV/PDF/Word ghi dms.book.export kèm năm và định dạng', async () => {
     expect((await log(U.boss, 'book', 'S-01', 2026, 'pdf', 300, {})).ok).toBe(true);
+    expect((await log(U.boss, 'book', 'S-02', 2026, 'docx', 7, {})).ok).toBe(true);
     expect((await log(U.boss, 'book', 'VT-DEN', 2026, 'csv', 5, {})).ok).toBe(true);
     const rows = await recs('dms.book.export');
     expect(rows.map((r) => [r.detail.book, r.detail.year, r.detail.format, r.detail.rows])).toEqual(
       [
         ['S-01', 2026, 'pdf', 300],
+        ['S-02', 2026, 'docx', 7],
         ['VT-DEN', 2026, 'csv', 5],
       ],
     );

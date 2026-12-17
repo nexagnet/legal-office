@@ -125,7 +125,7 @@ const ACTION_LABEL: Readonly<Record<string, string>> = {
   'dms.file.attach': 'Tải tệp lên',
   'dms.file.download': 'Tải tệp về',
   'dms.ocr.retry': 'Thử lại OCR tệp',
-  'dms.book.export': 'Xuất sổ (CSV/PDF)',
+  'dms.book.export': 'Xuất sổ (CSV/PDF/Word)',
   'dms.case.export': 'Xuất Excel danh sách hồ sơ',
   'dms.legacy.register': 'Tải tài liệu cũ lên',
   'dms.audit.export': 'Xuất nhật ký hoạt động',
@@ -302,7 +302,8 @@ function exportNote(d: Record<string, unknown>): string {
   const parts: string[] = [];
   if (typeof d.book === 'string') parts.push(d.book);
   if (typeof d.year === 'number') parts.push(`năm ${d.year}`);
-  if (typeof d.format === 'string' && d.format !== 'xlsx') parts.push(d.format.toUpperCase());
+  if (typeof d.format === 'string' && d.format !== 'xlsx')
+    parts.push(d.format === 'docx' ? 'Word' : d.format.toUpperCase());
   if (typeof d.rows === 'number') parts.push(`${d.rows} dòng`);
   const f = d.filters;
   if (f && typeof f === 'object') {

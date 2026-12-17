@@ -184,6 +184,19 @@ describe.skipIf(!ADMIN_URL)('C8: xuất 7 sổ, hủy nháp, ma trận quyền, 
           .subarray(0, 5)
           .toString(),
       ).toBe('%PDF-');
+      const docx = await call(
+        'GET',
+        `/dms/books/${code}?officeId=${OFF}&year=${year}&format=docx`,
+        U.full,
+      );
+      expect(docx.status, code).toBe(200);
+      expect(docx.headers.get('content-type')).toContain('wordprocessingml.document');
+      expect(docx.headers.get('content-disposition')).toContain('.docx');
+      expect(
+        Buffer.from(await docx.arrayBuffer())
+          .subarray(0, 2)
+          .toString(),
+      ).toBe('PK');
       // Người khác (cùng nhóm .own nhưng không phải người tạo) không thấy dòng của hồ sơ này.
       const theirs = await api('GET', `/dms/books/${code}?officeId=${OFF}&year=${year}`, U.other);
       expect(

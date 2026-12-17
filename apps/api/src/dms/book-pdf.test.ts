@@ -81,7 +81,7 @@ describe('số trang', () => {
 
 describe('buildBookPdf', () => {
   it.each(BOOK_CODES)(
-    '%s: bìa 1, bìa 2 và một trang ruột chấm chấm khi chưa có dòng nào',
+    '%s: bìa 1, bìa 2 và một trang ruột trắng khi chưa có dòng nào',
     async (code) => {
       const buf = await build(BOOKS[code], 0);
       expect(buf.subarray(0, 5).toString()).toBe('%PDF-');
