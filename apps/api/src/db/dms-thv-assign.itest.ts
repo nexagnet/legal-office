@@ -352,7 +352,6 @@ describe.skipIf(!ADMIN_URL)('Gắn THV phụ trách hồ sơ (PostgreSQL)', () =
   });
 
   it('THV bị tạm khóa hoặc nghỉ việc: mất quyền xem ngay, hồ sơ vào danh sách cần chuyển, không chọn được nữa; mở lại thì có lại', async () => {
-    await setMode('AUTO');
     const c = await mkCase();
     expect(await assign(U.clerk, c, U.thv1)).toMatchObject({ ok: true });
     expect(await canGet(U.thv1, c)).toBe(true);
@@ -380,7 +379,6 @@ describe.skipIf(!ADMIN_URL)('Gắn THV phụ trách hồ sơ (PostgreSQL)', () =
       expect(await canGet(U.thv1, c)).toBe(true);
       expect(await staleOf()).not.toContain(c);
     }
-    await setMode('MANUAL');
   });
 
   it('hồ sơ hủy/đã xóa sổ không gắn được; thay đổi ghi nhật ký', async () => {
