@@ -187,6 +187,7 @@ function ChoiceList({
 const isSet = (f: ColFilter | undefined, type: ColField['type']): boolean => {
   const c = withCol({}, 'k', f).k;
   if (!c) return false;
+  if (c.b !== undefined) return true; // Trống / Không trống áp cho mọi kiểu ô
   if (type === 'date') return c.d !== undefined || c.dp !== undefined;
   if (type === 'num') return c.n !== undefined;
   return !!(c.c || c.nc || c.eq || c.sw || c.ew || c.in || c.nul);
