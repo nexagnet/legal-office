@@ -177,6 +177,23 @@ describe('ô phễu cột: điều kiện, ngày, số, sắp xếp', () => {
     );
   });
 
+  it('lọc "Trống" tự nó cũng làm sáng phễu của cột', async () => {
+    search = `cl=${encodeURIComponent(JSON.stringify({ nguoi_yeu_cau: { b: false } }))}`;
+    render(
+      <DmsColumnFilter
+        domain="vibang"
+        officeId="o"
+        columnId="nguoi_yeu_cau"
+        head="Cột"
+        listView={view}
+        valuesQuery="officeId=o&domain=vibang"
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: /Lọc cột Người yêu cầu/ }).getAttribute('data-active'),
+    ).toBe('true');
+  });
+
   it('ngày tương đối: chọn "Tuần này" ghi dp, không ghi khoảng ngày', async () => {
     await openFilter('so_ngay', /Lọc cột/);
     fireEvent.click(screen.getByRole('tab', { name: 'Ngày vi bằng' }));
