@@ -28,6 +28,7 @@ import { FILE_STORE, type FileStore } from '../storage/file-store';
 import type { RawBody } from '../storage/upload';
 import { VibangRepo } from '../vibang/vibang.repo';
 import { BOOK_CODES, VANTHU_CODES, bookOf, toCsv, type BookRowRaw } from './books';
+import { BOOK_DOCX_MIME, buildBookDocx } from './book-docx';
 import { BOOK_PDF_MIME, buildBookPdf } from './book-pdf';
 import { mergeBookCaseNumbers, mergeCaseExtras } from './dms-extras';
 import { domain, parse, respond, uuid } from './dms-http';
@@ -154,7 +155,7 @@ export class DmsCasesController {
 
   /**
    * Dòng sổ của một văn phòng/năm. `format=csv` trả tệp CSV, `format=pdf` trả bản in đúng mẫu (toàn bộ dòng của năm,
-   * không phân trang); mặc định JSON. Chỉ thấy phần mình được quyền đọc.
+   * không phân trang), `format=docx` trả bản Word để khách tự sửa; mặc định JSON. Chỉ thấy phần mình được quyền đọc.
    */
   @Get('books/:book')
   async bookRows(
@@ -171,33 +172,34 @@ export class DmsCasesController {
         .object({
           officeId: uuid,
           year: z.coerce.number().int().min(2000).max(2100),
-          format: z.enum(['json', 'csv', 'pdf']).default('json'),
+          format: z.enum(['json', 'csv', 'pdf', 'docx']).default('json'),
           limit: z.coerce.number().int().min(1).max(2000).default(500),
           offset: z.coerce.number().int().min(0).default(0),
         })
         .strict(),
       query,
     );
-    if (q.format === 'pdf') {
+    if (q.format === 'pdf' || q.format === 'docx') {
       const [rows, officeName] = await Promise.all([
         this.allBookRows(a, q.officeId, spec.code, q.year),
         this.officeLegalName(a, q.officeId),
       ]);
-      const pdf = await buildBookPdf({ spec, rows, year: q.year, officeName });
+      const input = { spec, rows, year: q.year, officeName };
+      const file = q.format === 'pdf' ? await buildBookPdf(input) : await buildBookDocx(input);
       await logExport(this.repo, a, {
         kind: 'book',
         officeId: q.officeId,
         book: spec.code,
         year: q.year,
-        format: 'pdf',
+        format: q.format,
         rows: rows.length,
       });
       res.set({
-        'content-type': BOOK_PDF_MIME,
-        'content-disposition': `attachment; filename="${spec.form}-${q.year}.pdf"`,
+        'content-type': q.format === 'pdf' ? BOOK_PDF_MIME : BOOK_DOCX_MIME,
+        'content-disposition': `attachment; filename="${spec.form}-${q.year}.${q.format}"`,
         'cache-control': 'private, no-store',
       });
-      return new StreamableFile(pdf);
+      return new StreamableFile(file);
     }
     const rows = await mergeBookCaseNumbers(
       this.repo,

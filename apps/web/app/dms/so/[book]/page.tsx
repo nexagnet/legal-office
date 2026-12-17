@@ -47,7 +47,7 @@ export default async function DmsBookPage({
   }
   const officeId = session.branches[0]?.officeId ?? session.memberships[0]?.officeId;
   if (!officeId) notFound();
-  const bookUrl = (format: 'csv' | 'pdf') =>
+  const bookUrl = (format: 'csv' | 'pdf' | 'docx') =>
     `/api/dms/books/${code}?${new URLSearchParams({ officeId, year: String(year), format })}`;
   const years = [year - 2, year - 1, year, year + 1].filter((y) => y >= 2000);
   return (
@@ -93,10 +93,15 @@ export default async function DmsBookPage({
             Xuất Excel
           </a>
         </Button>
+        <Button asChild variant="secondary">
+          <a className="no-underline" href={bookUrl('docx')} download={`${code}-${year}.docx`}>
+            Xuất Word
+          </a>
+        </Button>
       </BookPdfViewer>
       <p className="print-hide mt-3 rounded-xl bg-[#fdf0d5] px-4 py-2 text-sm text-[#5a3d00]">
         Khung trên là file PDF sẽ in (A4 ngang) đúng mẫu Phụ lục I Thông tư 08/2026/TT-BTP; ô chưa
-        có dữ liệu để trống.
+        có dữ liệu để trống. Muốn tự sửa nội dung (ví dụ gõ lại địa chỉ) thì bấm Xuất Word.
       </p>
     </section>
   );

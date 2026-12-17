@@ -8,7 +8,7 @@ export interface ExportLogInput {
   /** Mã sổ: S-01, S-02, S-04, S-05, VT-DEN, VT-DI, VT-NB. */
   readonly book: string;
   readonly year?: number | null;
-  readonly format: 'xlsx' | 'csv' | 'pdf';
+  readonly format: 'xlsx' | 'csv' | 'pdf' | 'docx';
   readonly rows: number;
   readonly filters?: Readonly<Record<string, string | number | boolean>>;
 }
