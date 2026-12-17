@@ -18,7 +18,7 @@ const withDb = (url: string, db: string) => {
   return u.toString();
 };
 
-describe.skipIf(!ADMIN_URL)('DMS lọc cột theo điều kiện và sắp xếp theo cột (0168)', () => {
+describe.skipIf(!ADMIN_URL)('DMS lọc cột theo điều kiện và sắp xếp theo cột (0169)', () => {
   const admin = new pg.Pool({ connectionString: ADMIN_URL, max: 1 });
   let owner: pg.Pool;
   let app: pg.Pool;

@@ -196,7 +196,7 @@ const isSet = (f: ColFilter | undefined, type: ColField['type']): boolean => {
 const plain = (s: string): string =>
   s.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 
-/** Khóa sắp xếp của một ô: chữ `khóa`, ngày `khóa.d`, số `khóa.n` (xem migration 0168). */
+/** Khóa sắp xếp của một ô: chữ `khóa`, ngày `khóa.d`, số `khóa.n` (xem migration 0169). */
 const sortKeyOf = (f: ColField): string =>
   f.type === 'date' ? `${f.key}.d` : f.type === 'num' ? `${f.key}.n` : f.key;
 const SORT_WORDS: Readonly<Record<ColField['type'], readonly [string, string]>> = {

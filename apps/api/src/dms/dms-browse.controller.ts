@@ -44,7 +44,7 @@ const colFilter = z
     d: z.object({ from: isoDay.optional(), to: isoDay.optional() }).strict().optional(),
     b: z.boolean().optional(),
     nul: z.boolean().optional(),
-    /** Điều kiện chữ (0167): không chứa, bằng, bắt đầu bằng, kết thúc bằng. */
+    /** Điều kiện chữ (0169): không chứa, bằng, bắt đầu bằng, kết thúc bằng. */
     nc: z.string().min(1).max(200).optional(),
     eq: z.string().min(1).max(200).optional(),
     sw: z.string().min(1).max(200).optional(),
@@ -107,7 +107,7 @@ const filterShape = {
   cols: colsParam.optional(),
   /** Bỏ hồ sơ đã hủy khỏi danh sách (0166). Không có = hiện cả hồ sơ đã hủy, như trước. */
   hideVoid: bool.optional(),
-  /** Sắp xếp theo cột (0166, 0168): khóa cột, dấu `-` phía trước = giảm dần (`stt`, `-stt`), hậu tố `.d` sắp theo ngày, `.n` theo số (`-so_ngay_vi_bang.d`). Chỉ đi với `offset` (không dùng `cursor`). */
+  /** Sắp xếp theo cột (0166, 0169): khóa cột, dấu `-` phía trước = giảm dần (`stt`, `-stt`), hậu tố `.d` sắp theo ngày, `.n` theo số (`-so_ngay_vi_bang.d`). Chỉ đi với `offset` (không dùng `cursor`). */
   order: z
     .string()
     .regex(/^-?[a-z0-9_]{1,40}(\.[dn])?$/)

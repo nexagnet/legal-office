@@ -71,12 +71,12 @@ DECLARE
 BEGIN
   SELECT p.oid INTO r FROM pg_proc p JOIN pg_namespace ns ON ns.oid = p.pronamespace
    WHERE ns.nspname = current_schema() AND p.proname = 'dms_ci_where';
-  IF r.oid IS NULL THEN RAISE EXCEPTION '0168: không tìm thấy dms_ci_where'; END IF;
+  IF r.oid IS NULL THEN RAISE EXCEPTION '0169: không tìm thấy dms_ci_where'; END IF;
   def := pg_get_functiondef(r.oid);
   patched := replace(def, $o$        IF jsonb_typeof(cv->'d') = 'object' THEN$o$,
     $n$        w := w || dms_col_cond_sql(ck, cv);
         IF jsonb_typeof(cv->'d') = 'object' THEN$n$);
-  IF patched = def THEN RAISE EXCEPTION '0168: không vá được dms_ci_where'; END IF;
+  IF patched = def THEN RAISE EXCEPTION '0169: không vá được dms_ci_where'; END IF;
   EXECUTE patched;
 END $$;
 
