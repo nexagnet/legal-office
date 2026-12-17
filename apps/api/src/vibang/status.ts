@@ -53,6 +53,7 @@ const NOT_FOUND = new Set([
   'THV_CARD_NOT_FOUND',
 ]);
 const INVALID = new Set([
+  'INVALID_EMAIL',
   'ACK_REQUIRED',
   'THV_NOT_AVAILABLE',
   'BRANCH_REQUIRED',

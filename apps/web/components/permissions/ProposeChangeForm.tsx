@@ -30,6 +30,8 @@ const KIND_HINT: Record<RequestKind, string> = {
 export interface PersonOption {
   readonly userId: string;
   readonly label: string;
+  /** Chi nhánh người này được cấp: hiện gọn sau tên trong danh sách chọn, để phân biệt người cùng tên. */
+  readonly branches?: readonly string[];
 }
 
 const isKind = (v: string | undefined): v is RequestKind => KINDS.some((k) => k === v);
@@ -217,7 +219,9 @@ export function ProposeChangeForm({
                   .filter((p) => !userIds.includes(p.userId))
                   .map((p) => (
                     <option key={p.userId} value={p.userId}>
-                      {p.label}
+                      {p.branches && p.branches.length > 0
+                        ? `${p.label} · ${p.branches.join(', ')}`
+                        : p.label}
                     </option>
                   ))}
               </select>

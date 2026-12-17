@@ -26,7 +26,12 @@ export default async function ProposePage({
     );
   }
   const people = [
-    ...new Map(ctx.members.map((m) => [m.userId, { userId: m.userId, label: m.label }])).values(),
+    ...new Map(
+      ctx.members.map((m) => [
+        m.userId,
+        { userId: m.userId, label: m.label, branches: m.branches },
+      ]),
+    ).values(),
   ];
   return (
     <>

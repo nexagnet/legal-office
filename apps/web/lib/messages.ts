@@ -107,6 +107,7 @@ const MESSAGES: Record<string, string> = {
   REQUEST_FINAL: 'Đề xuất này đã được xử lý, không thay đổi thêm được.',
   ROLE_ALREADY_GRANTED: 'Người này đã có vai trò đó.',
   ROLE_NOT_HELD: 'Người này không có vai trò đó.',
+  INVALID_EMAIL: 'Email chưa đúng định dạng (ví dụ ten@congty.vn).',
   EMAIL_IN_USE: 'Email này đã có tài khoản. Xếp nhóm quyền cho người đó ở mục Phân quyền.',
   SELF_TARGET_NOT_ALLOWED:
     'Bạn không được duyệt đề xuất về chính mình. Cần một Trưởng văn phòng khác duyệt.',
