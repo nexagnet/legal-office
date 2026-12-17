@@ -71,14 +71,12 @@ describe.skipIf(!ADMIN_URL)('Gắn THV phụ trách hồ sơ (PostgreSQL)', () =
     ).label!;
   const assign = (actor: string, c: string, thv: string | null, ack = true, reason?: string) =>
     op('dms_thv_assign', [T, actor, c, thv, ack, reason ?? null]);
-  const setMode = (mode: 'AUTO' | 'MANUAL') =>
-    op('dms_thv_assign_mode_set', [T, U.adm, OFF, mode, 'đổi chế độ thử']);
   const canGet = async (u: string, c: string) =>
     (await call('SELECT * FROM dms_get_case($1,$2,$3)', [T, u, c])).length > 0;
   const openRow = async (c: string) =>
     (
       await owner.query(
-        `SELECT thv_user_id, status FROM dms_case_thv WHERE tenant_id = $1 AND case_id = $2 AND status IN ('PENDING','ACTIVE')`,
+        `SELECT thv_user_id, status FROM dms_case_thv WHERE tenant_id = $1 AND case_id = $2 AND status = 'ACTIVE'`,
         [T, c],
       )
     ).rows as { thv_user_id: string; status: string }[];
@@ -183,47 +181,15 @@ describe.skipIf(!ADMIN_URL)('Gắn THV phụ trách hồ sơ (PostgreSQL)', () =
     );
   });
 
-  it('mặc định Cấp tay: gắn THV thì chờ Admin, THV chưa xem được; Admin được báo', async () => {
-    expect(
-      (await call('SELECT * FROM dms_thv_assign_mode_get($1,$2,$3)', [T, U.clerk, OFF]))[0].mode,
-    ).toBe('MANUAL');
+  it('gắn THV là có quyền ngay: THV xem, tải, thêm bản scan, sửa nháp; không ghi sổ/hủy được; không còn bước duyệt', async () => {
     const c = await mkCase();
     expect(await assign(U.clerk, c, U.thv1, false)).toMatchObject({
       ok: false,
       code: 'ACK_REQUIRED',
     });
-    expect(await assign(U.clerk, c, U.thv1)).toMatchObject({ ok: true, code: 'CASE_THV_PENDING' });
-    expect(await openRow(c)).toEqual([{ thv_user_id: U.thv1, status: 'PENDING' }]);
     expect(await canGet(U.thv1, c)).toBe(false);
-    expect((await inbox(U.adm)).some((n) => n.kind === 'case.thv_pending')).toBe(true);
-    const mails = await owner.query(
-      `SELECT 1 FROM mail_outbox WHERE tenant_id = $1 AND user_id = $2 AND kind = 'case.thv_pending'`,
-      [T, U.adm],
-    );
-    expect(mails.rowCount).toBeGreaterThan(0);
-  });
-
-  it('Admin duyệt thì THV xem, tải, thêm bản scan, sửa nháp; không ghi sổ/hủy được', async () => {
-    const c = await mkCase();
-    await assign(U.clerk, c, U.thv1);
-    const q = await call('SELECT * FROM dms_thv_assign_queue($1,$2,$3,$4)', [
-      T,
-      U.adm,
-      OFF,
-      'PENDING',
-    ]);
-    const row = q.find((r) => r.case_id === c);
-    expect(row).toBeTruthy();
-    // Người không phải Admin không duyệt được.
-    expect(await op('dms_thv_assign_decide', [T, U.clerk, [row.id], true, null])).toMatchObject({
-      ok: false,
-      code: 'ADMIN_ONLY',
-    });
-    expect(await op('dms_thv_assign_decide', [T, U.adm, [row.id], true, null])).toMatchObject({
-      ok: true,
-      code: 'THV_ASSIGN_APPROVED',
-      label: '1:0',
-    });
+    expect(await assign(U.clerk, c, U.thv1)).toMatchObject({ ok: true, code: 'CASE_THV_ASSIGNED' });
+    expect(await openRow(c)).toEqual([{ thv_user_id: U.thv1, status: 'ACTIVE' }]);
     expect(await canGet(U.thv1, c)).toBe(true);
     expect((await call('SELECT * FROM dms_list_documents($1,$2,$3)', [T, U.thv1, c])).length).toBe(
       0,
@@ -238,54 +204,27 @@ describe.skipIf(!ADMIN_URL)('Gắn THV phụ trách hồ sơ (PostgreSQL)', () =
     expect((await op('dms_case_cancel_draft', [T, U.thv1, c, 'x'])).ok).toBe(false);
     // THV khác không thấy.
     expect(await canGet(U.thv2, c)).toBe(false);
-    // Người tạo và THV đều được báo.
+    // THV được báo; không còn thông báo chờ duyệt cho Admin.
     expect((await inbox(U.thv1)).some((n) => n.kind === 'case.thv_assigned')).toBe(true);
-    expect((await inbox(U.clerk)).some((n) => n.kind === 'case.thv_approved')).toBe(true);
-  });
-
-  it('từ chối phải có lý do; người tạo được báo; THV không xem được', async () => {
-    const c = await mkCase();
-    await assign(U.clerk, c, U.thv2);
-    const row = (
-      await call('SELECT * FROM dms_thv_assign_queue($1,$2,$3,$4)', [T, U.adm, OFF, 'PENDING'])
-    ).find((r) => r.case_id === c);
-    expect(await op('dms_thv_assign_decide', [T, U.adm, [row.id], false, '  '])).toMatchObject({
-      ok: false,
-      code: 'REASON_REQUIRED',
-    });
-    expect(
-      await op('dms_thv_assign_decide', [T, U.adm, [row.id], false, 'Không phải THV của vụ này']),
-    ).toMatchObject({ ok: true, code: 'THV_ASSIGN_REJECTED' });
-    expect(await canGet(U.thv2, c)).toBe(false);
-    expect(await openRow(c)).toEqual([]);
-    expect(
-      (await inbox(U.clerk)).some(
-        (n) => n.kind === 'case.thv_rejected' && n.title.includes('không được duyệt'),
-      ),
-    ).toBe(true);
-  });
-
-  it('công tắc Tự động: có quyền ngay, không qua duyệt; đổi công tắc phải có lý do và ghi lịch sử', async () => {
-    expect(await op('dms_thv_assign_mode_set', [T, U.clerk, OFF, 'AUTO', 'thử'])).toMatchObject({
-      ok: false,
-    });
-    expect(await op('dms_thv_assign_mode_set', [T, U.adm, OFF, 'AUTO', ' '])).toMatchObject({
-      ok: false,
-    });
-    expect(await setMode('AUTO')).toMatchObject({ ok: true, code: 'THV_ASSIGN_AUTO' });
-    const c = await mkCase();
-    expect(await assign(U.clerk, c, U.thv1)).toMatchObject({ ok: true, code: 'CASE_THV_ASSIGNED' });
-    expect(await canGet(U.thv1, c)).toBe(true);
-    const modes = await owner.query(
-      `SELECT mode FROM dms_thv_assign_mode WHERE tenant_id = $1 ORDER BY id`,
-      [T],
+    expect((await inbox(U.adm)).some((n) => n.kind === 'case.thv_pending')).toBe(false);
+    const hist = await owner.query(
+      `SELECT status, decided_by FROM dms_case_thv WHERE tenant_id = $1 AND case_id = $2`,
+      [T, c],
     );
-    expect(modes.rows.map((r) => r.mode)).toContain('AUTO');
-    await setMode('MANUAL');
+    expect(hist.rows).toEqual([{ status: 'ACTIVE', decided_by: U.clerk }]);
+  });
+
+  it('Admin gắn thì cũng có quyền ngay; các hàm công tắc và duyệt đã bị xóa', async () => {
+    const c = await mkCase();
+    expect(await assign(U.adm, c, U.thv2)).toMatchObject({ ok: true, code: 'CASE_THV_ASSIGNED' });
+    expect(await canGet(U.thv2, c)).toBe(true);
+    const gone = await owner.query(
+      `SELECT proname FROM pg_proc WHERE proname IN ('dms_thv_assign_mode_get','dms_thv_assign_mode_set','dms_thv_assign_mode_of','dms_thv_assign_decide','dms_thv_assign_queue')`,
+    );
+    expect(gone.rows).toEqual([]);
   });
 
   it('đổi THV thu quyền THV cũ ngay; gỡ THV thu quyền; một hồ sơ chỉ một THV mở', async () => {
-    await setMode('AUTO');
     const c = await mkCase();
     await assign(U.clerk, c, U.thv1);
     expect(await canGet(U.thv1, c)).toBe(true);
@@ -303,7 +242,6 @@ describe.skipIf(!ADMIN_URL)('Gắn THV phụ trách hồ sơ (PostgreSQL)', () =
       [T, c],
     );
     expect(hist.rows.map((r) => r.status)).toEqual(['REPLACED', 'REVOKED']);
-    await setMode('MANUAL');
   });
 
   it('từ chối đúng chỗ: không có quyền gắn, người khác tạo, THV hết hạn/chưa có thẻ', async () => {
@@ -334,7 +272,6 @@ describe.skipIf(!ADMIN_URL)('Gắn THV phụ trách hồ sơ (PostgreSQL)', () =
   });
 
   it('sau ghi sổ: văn thư không đổi được; Admin đổi phải có lý do; THV vẫn thêm bản scan; ghi sổ vẫn bất biến', async () => {
-    await setMode('AUTO');
     const c = await mkCase();
     await assign(U.clerk, c, U.thv1);
     expect((await op('dms_case_record', [T, U.clerk, c])).ok).toBe(true);
@@ -354,11 +291,9 @@ describe.skipIf(!ADMIN_URL)('Gắn THV phụ trách hồ sơ (PostgreSQL)', () =
       replaced_thv: U.thv1,
       reason: 'THV cũ đi vắng',
     });
-    await setMode('MANUAL');
   });
 
   it('THV hết hiệu lực: hồ sơ hiện ở danh sách cần chuyển; Admin chuyển hàng loạt cho nháp, bỏ qua hồ sơ đã ghi sổ', async () => {
-    await setMode('AUTO');
     await owner.query(`UPDATE of_thv_cards SET effective_to = NULL WHERE user_id = $1`, [
       U.thvExpired,
     ]);
@@ -389,7 +324,6 @@ describe.skipIf(!ADMIN_URL)('Gắn THV phụ trách hồ sơ (PostgreSQL)', () =
     expect(await op('dms_thv_assign_bulk', [T, U.clerk, OFF, [draft], U.thv1, null])).toMatchObject(
       { ok: false, code: 'ADMIN_ONLY' },
     );
-    await setMode('MANUAL');
   });
 
   it('hồ sơ nháp chưa có THV: gợi ý ghép theo số thẻ trong chữ cột THV', async () => {
@@ -409,7 +343,6 @@ describe.skipIf(!ADMIN_URL)('Gắn THV phụ trách hồ sơ (PostgreSQL)', () =
     expect(
       await call('SELECT * FROM dms_thv_assign_unassigned($1,$2,$3)', [T, U.clerk, OFF]),
     ).toEqual([]);
-    await setMode('MANUAL');
     expect(await op('dms_thv_assign_bulk', [T, U.adm, OFF, [c], U.thv2, null])).toMatchObject({
       ok: true,
       label: '1:0',
@@ -419,7 +352,6 @@ describe.skipIf(!ADMIN_URL)('Gắn THV phụ trách hồ sơ (PostgreSQL)', () =
   });
 
   it('THV bị tạm khóa hoặc nghỉ việc: mất quyền xem ngay, hồ sơ vào danh sách cần chuyển, không chọn được nữa; mở lại thì có lại', async () => {
-    await setMode('AUTO');
     const c = await mkCase();
     expect(await assign(U.clerk, c, U.thv1)).toMatchObject({ ok: true });
     expect(await canGet(U.thv1, c)).toBe(true);
@@ -447,7 +379,6 @@ describe.skipIf(!ADMIN_URL)('Gắn THV phụ trách hồ sơ (PostgreSQL)', () =
       expect(await canGet(U.thv1, c)).toBe(true);
       expect(await staleOf()).not.toContain(c);
     }
-    await setMode('MANUAL');
   });
 
   it('hồ sơ hủy/đã xóa sổ không gắn được; thay đổi ghi nhật ký', async () => {
@@ -455,7 +386,7 @@ describe.skipIf(!ADMIN_URL)('Gắn THV phụ trách hồ sơ (PostgreSQL)', () =
     expect((await op('dms_case_cancel_draft', [T, U.clerk, c, 'nhập nhầm'])).ok).toBe(true);
     expect(await assign(U.clerk, c, U.thv1)).toMatchObject({ ok: false, code: 'CASE_CANCELLED' });
     const n = await owner.query(
-      `SELECT count(*)::int AS n FROM dms_audit_records WHERE tenant_id = $1 AND action IN ('dms.thv.assign','dms.thv.assign_decide','dms.thv.assign_bulk')`,
+      `SELECT count(*)::int AS n FROM dms_audit_records WHERE tenant_id = $1 AND action IN ('dms.thv.assign','dms.thv.assign_bulk')`,
       [T],
     );
     expect(n.rows[0].n).toBeGreaterThan(5);
@@ -498,11 +429,9 @@ describe.skipIf(!ADMIN_URL)('Gắn THV phụ trách hồ sơ (PostgreSQL)', () =
     const other = (
       await op('dms_case_create_draft', [T, U.clerk, OFF, 'vibang', 'Hồ sơ khác', '{}', b1])
     ).label!;
-    await setMode('AUTO');
     expect(await assign(U.clerk, c, U.thv2)).toMatchObject({ ok: true });
     expect(await canGet(U.thv2, c)).toBe(true);
     expect(await canGet(U.thv2, other)).toBe(false);
     expect((await addScan(U.thv2, c)).ok).toBe(true);
-    await setMode('MANUAL');
   });
 });

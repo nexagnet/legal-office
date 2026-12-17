@@ -22,15 +22,15 @@ const note = z.string().max(1000);
 const officeQuery = z.object({ officeId: uuid }).strict();
 
 /**
- * THV phụ trách hồ sơ (văn thư tạo hộ). Quyền do hàm `dms_thv_assign*` quyết định: người tạo có quyền "gắn THV" hoặc Admin;
- * công tắc Tự động / Cấp tay theo văn phòng; Admin duyệt, chuyển, gán hàng loạt. THV chỉ được quyền hẹp trên hồ sơ được gắn.
+ * THV phụ trách hồ sơ (văn thư tạo hộ). Quyền do hàm `dms_thv_assign*` quyết định: người tạo có quyền "gắn THV" hoặc Admin.
+ * Gắn xong THV có quyền hẹp ngay (không còn bước duyệt); Admin chuyển THV, gán hàng loạt.
  */
 @Controller('dms')
 @UseGuards(ActorGuard)
 export class DmsThvAssignController {
   constructor(@Inject(VibangRepo) private readonly repo: VibangRepo) {}
 
-  /** THV phụ trách hiện tại của một hồ sơ (đang chờ hoặc đang có quyền). null nếu chưa gắn. */
+  /** THV phụ trách hiện tại của một hồ sơ. null nếu chưa gắn. */
   @Get('cases/:id/thv-assignee')
   async current(@CurrentActor() a: AuthenticatedActor, @Param('id', ParseUUIDPipe) id: string) {
     const rows = await this.repo.rows<{
@@ -83,86 +83,6 @@ export class DmsThvAssignController {
         b.thvUserId,
         b.ack,
         b.reason ?? null,
-      ])
-      .then(respond);
-  }
-
-  /** Công tắc Tự động / Cấp tay của văn phòng; mọi thành viên đọc được. */
-  @Get('thv/assign-mode')
-  async mode(@CurrentActor() a: AuthenticatedActor, @Query() query: unknown) {
-    const q = parse(officeQuery, query);
-    const rows = await this.repo.rows<{
-      mode: string;
-      changed_at: string | null;
-      changed_by_label: string | null;
-      reason: string | null;
-    }>(a.tenantId, 'dms_thv_assign_mode_get', [a.tenantId, a.userId, q.officeId]);
-    const r = rows[0];
-    return r
-      ? {
-          mode: r.mode,
-          changedAt: r.changed_at,
-          changedByLabel: r.changed_by_label,
-          reason: r.reason,
-        }
-      : { mode: 'MANUAL', changedAt: null, changedByLabel: null, reason: null };
-  }
-
-  @Put('thv/assign-mode')
-  setMode(@CurrentActor() a: AuthenticatedActor, @Body() body: unknown) {
-    const b = parse(
-      z.object({ officeId: uuid, mode: z.enum(['AUTO', 'MANUAL']), reason: note }).strict(),
-      body,
-    );
-    return this.repo
-      .call(a.tenantId, 'dms_thv_assign_mode_set', [
-        a.tenantId,
-        a.userId,
-        b.officeId,
-        b.mode,
-        b.reason,
-      ])
-      .then(respond);
-  }
-
-  /** Hàng đợi của Admin: PENDING (chờ cấp) hoặc HISTORY (đã xử lý). */
-  @Get('thv/assign-queue')
-  async queue(@CurrentActor() a: AuthenticatedActor, @Query() query: unknown) {
-    const q = parse(
-      z
-        .object({ officeId: uuid, status: z.enum(['PENDING', 'HISTORY']).default('PENDING') })
-        .strict(),
-      query,
-    );
-    const rows = await this.repo.rows(a.tenantId, 'dms_thv_assign_queue', [
-      a.tenantId,
-      a.userId,
-      q.officeId,
-      q.status,
-    ]);
-    return { rows };
-  }
-
-  @Post('thv/assign-decide')
-  @HttpCode(HttpStatus.OK)
-  decide(@CurrentActor() a: AuthenticatedActor, @Body() body: unknown) {
-    const b = parse(
-      z
-        .object({
-          ids: z.array(uuid).min(1).max(200),
-          approve: z.boolean(),
-          note: note.nullish(),
-        })
-        .strict(),
-      body,
-    );
-    return this.repo
-      .call(a.tenantId, 'dms_thv_assign_decide', [
-        a.tenantId,
-        a.userId,
-        b.ids,
-        b.approve,
-        b.note ?? null,
       ])
       .then(respond);
   }

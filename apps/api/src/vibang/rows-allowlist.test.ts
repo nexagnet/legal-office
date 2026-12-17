@@ -40,8 +40,9 @@ describe('danh sách hàm DB cho phép của repo.rows', () => {
     expect(ROWS_FN_ALLOWED.test('dms_legacy_search')).toBe(true);
     expect(ROWS_FN_ALLOWED.test('dms_ocr_boxes_get')).toBe(true);
     expect(ROWS_FN_ALLOWED.test('dms_list_thv_options')).toBe(true);
-    for (const f of ['for', 'queue', 'stale', 'unassigned', 'mode_get'])
+    for (const f of ['for', 'stale', 'unassigned'])
       expect(ROWS_FN_ALLOWED.test(`dms_thv_assign_${f}`)).toBe(true);
-    expect(ROWS_FN_ALLOWED.test('dms_thv_assign_decide')).toBe(false);
+    for (const f of ['decide', 'queue', 'mode_get'])
+      expect(ROWS_FN_ALLOWED.test(`dms_thv_assign_${f}`)).toBe(false);
   });
 });

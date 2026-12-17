@@ -68,14 +68,8 @@ export function DmsThvAssigneePanel({
       {assignee ? (
         <>
           <span>{isMe ? 'Bạn' : (assignee.thvLabel ?? 'Chưa rõ')}</span>
-          <span
-            className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${
-              assignee.status === 'ACTIVE'
-                ? 'bg-[#e3f3e8] text-[#1d6b3a]'
-                : 'bg-[#fdf0d5] text-[#5a3d00]'
-            }`}
-          >
-            {assignee.status === 'ACTIVE' ? 'Đang có quyền' : 'Chờ Admin cấp'}
+          <span className="rounded-full bg-[#e3f3e8] px-2 py-0.5 text-[12px] font-semibold text-[#1d6b3a]">
+            Đang có quyền
           </span>
         </>
       ) : (

@@ -220,10 +220,7 @@ describe('NewDmsCasePage: cột Thừa hành viên chỉ chọn trong danh sách
       officeBranchCount: 2,
     },
   ];
-  const renderThv = (
-    extra: { canAssignThv?: boolean; assignMode?: 'AUTO' | 'MANUAL' } = {},
-    options = OPTIONS,
-  ) =>
+  const renderThv = (extra: { canAssignThv?: boolean } = {}, options = OPTIONS) =>
     render(
       <NewDmsCasePage
         officeId="o1"
@@ -279,24 +276,25 @@ describe('NewDmsCasePage: cột Thừa hành viên chỉ chọn trong danh sách
     expect(assignCalls(spy)).toHaveLength(0);
   });
 
-  it('có quyền gắn THV: hiện hộp xác nhận (Cấp tay: chờ Admin); Quay lại thì không chọn', async () => {
+  it('có quyền gắn THV: hiện hộp xác nhận (có quyền ngay, không còn chờ duyệt); Quay lại thì không chọn', async () => {
     mockApi();
-    renderThv({ canAssignThv: true, assignMode: 'MANUAL' });
+    renderThv({ canAssignThv: true });
     fireEvent.change(thvBox(), { target: { value: 'u1' } });
     const dialog = await screen.findByRole('dialog');
-    expect(dialog.textContent).toContain('tải bản scan lên nếu có quyền');
-    expect(dialog.textContent).toContain('Cấp tay');
+    expect(dialog.textContent).toContain('tải bản scan lên ngay khi bạn lưu');
+    expect(dialog.textContent).not.toContain('Cấp tay');
+    expect(dialog.textContent).not.toContain('Admin duyệt');
     fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(thvBox().value).toBe('');
   });
 
-  it('Tự động: hộp báo có quyền ngay; đồng ý rồi lưu thì tạo nháp và gắn THV với xác nhận', async () => {
+  it('đồng ý rồi lưu thì tạo nháp và gắn THV với xác nhận', async () => {
     const spy = mockApi();
-    renderThv({ canAssignThv: true, assignMode: 'AUTO' });
+    renderThv({ canAssignThv: true });
     fireEvent.change(thvBox(), { target: { value: 'u1' } });
     const dialog = await screen.findByRole('dialog');
-    expect(dialog.textContent).toContain('Tự động');
+    expect(dialog.textContent).toContain('ngay khi bạn lưu');
     fireEvent.click(screen.getByRole('button', { name: 'Đồng ý gắn' }));
     await waitFor(() => expect(thvBox().value).toBe('u1'));
     fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));

@@ -1,18 +1,4 @@
-import type { DmsThvAssignMode } from './dms';
-
 // Kiểu dữ liệu và hàm thuần của trang Gắn THV; dùng được ở cả component client (không kéo theo mã chỉ chạy trên máy chủ).
-export interface ThvPendingRow {
-  readonly id: string;
-  readonly case_id: string;
-  readonly domain: string;
-  readonly case_number: string | null;
-  readonly title: string;
-  readonly thv_label: string | null;
-  readonly assigned_by_label: string | null;
-  readonly assigned_at: string;
-  readonly valid: boolean;
-}
-
 export interface ThvStaleRow {
   readonly id: string;
   readonly case_id: string;
@@ -32,13 +18,6 @@ export interface ThvUnassignedRow {
   readonly ledger_text: string | null;
   readonly suggested_thv: string | null;
   readonly suggested_label: string | null;
-}
-
-export interface ThvAssignMode {
-  readonly mode: DmsThvAssignMode;
-  readonly changedAt: string | null;
-  readonly changedByLabel: string | null;
-  readonly reason: string | null;
 }
 
 const SLUG_OF: Readonly<Record<string, string>> = {
