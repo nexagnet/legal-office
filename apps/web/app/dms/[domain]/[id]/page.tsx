@@ -468,6 +468,10 @@ export default async function DmsCasePage({
           {canDraft(permissions, domain.code) ? (
             <section aria-labelledby="sec-c" className="rounded-2xl bg-surface p-5 shadow-sm">
               <h2 id="sec-c">C. Thông tin khác — không vào sổ</h2>
+              <p className="mt-2 text-[13px]" data-testid="case-branch">
+                <span className="font-semibold">Chi nhánh:</span>{' '}
+                {c.branch_name ?? 'Chưa gắn chi nhánh'}
+              </p>
               <DmsCaseExtrasForm
                 caseId={c.id}
                 title={c.title}

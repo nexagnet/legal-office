@@ -48,3 +48,14 @@ BEGIN
     FROM (SELECT DISTINCT user_id FROM memberships WHERE tenant_id = o.tenant_id AND office_id = o.id) m;
   END LOOP;
 END $do$;
+
+-- Trang chi tiết hồ sơ hiện chi nhánh ở mục C: hàm đọc riêng (không đổi dms_get_case), cùng chốt chặn dms_case_visible.
+CREATE OR REPLACE FUNCTION dms_case_branch(p_tenant uuid, p_actor uuid, p_case uuid)
+RETURNS TABLE (branch_id uuid, branch_name text)
+LANGUAGE sql STABLE AS $$
+  SELECT c.branch_id, b.name
+    FROM dms_case_files c
+    LEFT JOIN branches b ON b.id = c.branch_id AND b.tenant_id = c.tenant_id
+   WHERE c.tenant_id = p_tenant AND c.id = p_case
+     AND dms_case_visible(p_tenant, p_actor, c.office_id, c.domain, c.status, c.created_by, c.branch_id);
+$$;

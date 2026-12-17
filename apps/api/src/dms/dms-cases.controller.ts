@@ -362,7 +362,17 @@ export class DmsCasesController {
       'dms_case_book_slot',
       [a.tenantId, a.userId, id],
     );
-    return { ...merged!, book_slot: slot[0]?.dms_case_book_slot ?? null };
+    const br = await this.repo.rows<{ branch_id: string | null; branch_name: string | null }>(
+      a.tenantId,
+      'dms_case_branch',
+      [a.tenantId, a.userId, id],
+    );
+    return {
+      ...merged!,
+      book_slot: slot[0]?.dms_case_book_slot ?? null,
+      branch_id: br[0]?.branch_id ?? null,
+      branch_name: br[0]?.branch_name ?? null,
+    };
   }
 
   @Post('cases')
