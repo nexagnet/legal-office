@@ -407,6 +407,35 @@ export interface DmsThvOption {
   readonly officeBranchCount?: number;
 }
 
+/** Quyền "Xuất sổ nghiệp vụ" (Admin mặc nhiên có): xem trước và tải ĐỦ dòng sổ. Máy chủ vẫn kiểm lại ở mọi lần tải. */
+export function canExportBook(permissions: readonly string[]): boolean {
+  return permissions.includes('dms.book.export');
+}
+
+/** Kết quả tự kiểm tra một bản xuất sổ (API `books/:book/check`). Người không có quyền xuất nhận `allowed: false`. */
+export interface DmsBookCheck {
+  readonly complete: boolean;
+  readonly rows: number;
+  readonly expectedRows: number;
+  readonly lastStt: number;
+  readonly firstStt: number | null;
+  readonly missingCount: number;
+  readonly missing: number[];
+}
+
+export async function loadDmsBookCheck(
+  cookie: string | null,
+  officeId: string,
+  book: string,
+  year: number,
+): Promise<{ allowed: boolean; check: DmsBookCheck | null } | 'error'> {
+  const q = new URLSearchParams({ officeId, year: String(year) });
+  return getJson<{ allowed: boolean; check: DmsBookCheck | null }>(
+    `/dms/books/${encodeURIComponent(book)}/check?${q}`,
+    cookie,
+  );
+}
+
 /** Quyền gắn THV phụ trách: nhóm có quyền riêng, hoặc Admin (duyệt phân quyền). Máy chủ vẫn kiểm lại. */
 export function canAssignThv(permissions: readonly string[]): boolean {
   return permissions.includes('dms.thv.assign') || permissions.includes('dms.permission.approve');

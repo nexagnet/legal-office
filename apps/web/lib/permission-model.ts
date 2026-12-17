@@ -90,7 +90,20 @@ export const SPECIAL_PERMISSIONS: Readonly<Record<string, string>> = {
   'dms.audit.export': 'Xuất bản sao nhật ký phân quyền',
   'dms.scan.delete': 'Xóa file scan',
   'dms.thv.assign': 'Gắn THV phụ trách hồ sơ mình tạo',
+  'dms.book.export': 'Xuất sổ nghiệp vụ',
 };
+
+/**
+ * Lời giải thích hiện cạnh quyền "Xuất sổ nghiệp vụ": sổ S-0x để in nộp Sở nên phải đủ dòng, không phụ thuộc quyền xem từng hồ sơ.
+ * Quyền này chỉ cho thấy các cột của sổ, không cho xem nội dung hay tệp hồ sơ.
+ */
+/** Lời giải thích hiện cạnh nút in/tải sổ bị mờ khi thiếu quyền. */
+export const NO_EXPORT_HINT = 'Cần quyền “Xuất sổ nghiệp vụ” để in và tải sổ.';
+
+export const BOOK_EXPORT_HINT =
+  'Xem trước và xuất (PDF, Word, Excel) ĐỦ mọi dòng của các sổ S-01, S-02, S-04, S-05 và ba sổ Văn thư của cả văn phòng, mọi chi nhánh, ' +
+  'dù người đó không xem được từng hồ sơ. Chỉ thấy các cột của sổ, không thấy nội dung hay tệp hồ sơ. Người không có quyền này chỉ xem trước ' +
+  'sổ chưa đầy đủ và không tải được.';
 
 /**
  * Quyền chỉ CẤP RIÊNG cho từng tài khoản, không đưa vào nhóm (DB từ chối): xóa file scan (N6, N7). Cấp phải kèm lý do và

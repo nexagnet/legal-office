@@ -41,6 +41,11 @@ export interface BookPdfInput {
   readonly year: number;
   /** Tên pháp lý của văn phòng; `null` thì để chấm chấm như mẫu giấy. */
   readonly officeName: string | null;
+  /**
+   * Bản xem trước KHÔNG đầy đủ (người xem thiếu quyền "Xuất sổ nghiệp vụ"): in dòng cảnh báo đỏ ở đầu và chữ chìm trên MỌI trang
+   * để bản này không bị đem đi nộp nhầm. Bản xuất thật không bao giờ có dòng này.
+   */
+  readonly incompleteNotice?: string;
 }
 
 type Doc = InstanceType<typeof PDFDocument>;
@@ -54,6 +59,25 @@ export function officeHeading(name: string | null): string {
   const n = (name ?? '').trim();
   if (n === '') return `${OFFICE_PREFIX} ${dots(36)}`;
   return n.toLocaleUpperCase('vi-VN');
+}
+
+/** Dòng cảnh báo + chữ chìm "KHÔNG ĐẦY ĐỦ" trên mọi trang đã dựng (gọi sau khi dựng xong, cần `bufferPages`). */
+function stampIncomplete(doc: Doc, notice: string) {
+  const range = doc.bufferedPageRange();
+  for (let i = range.start; i < range.start + range.count; i++) {
+    doc.switchToPage(i);
+    doc.save();
+    doc.font(FONT_BOLD).fontSize(10).fillColor('#b00020');
+    doc.text(notice, 0, 6, { width: PAGE_W, align: 'center', lineBreak: false });
+    doc.fillOpacity(0.1).fontSize(64).fillColor('#b00020');
+    doc.rotate(-25, { origin: [PAGE_W / 2, PAGE_H / 2] });
+    doc.text('KHÔNG ĐẦY ĐỦ', 0, PAGE_H / 2 - 32, {
+      width: PAGE_W,
+      align: 'center',
+      lineBreak: false,
+    });
+    doc.restore();
+  }
 }
 
 const newPage = (doc: Doc) => doc.addPage({ size: [PAGE_W, PAGE_H], margin: 0 });
@@ -449,7 +473,12 @@ function drawVanThuBook(doc: Doc, spec: BookSpec, input: BookPdfInput) {
 /** Dựng PDF của một sổ (`spec`) với các dòng sổ đã lấy từ API. */
 export function buildBookPdf(input: BookPdfInput): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: [PAGE_W, PAGE_H], margin: 0, autoFirstPage: false });
+    const doc = new PDFDocument({
+      size: [PAGE_W, PAGE_H],
+      margin: 0,
+      autoFirstPage: false,
+      bufferPages: input.incompleteNotice !== undefined,
+    });
     const chunks: Buffer[] = [];
     doc.on('data', (c: Buffer) => chunks.push(c));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
@@ -459,6 +488,7 @@ export function buildBookPdf(input: BookPdfInput): Promise<Buffer> {
       if (spec.code in FORM_LAYOUTS) {
         drawFormBook(doc, spec, spec.code as CoverCode, input);
       } else drawVanThuBook(doc, spec, input);
+      if (input.incompleteNotice !== undefined) stampIncomplete(doc, input.incompleteNotice);
       doc.info.Title = `${spec.form} ${input.year}`;
       doc.end();
     } catch (e) {

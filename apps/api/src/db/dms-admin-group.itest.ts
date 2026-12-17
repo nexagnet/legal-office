@@ -135,7 +135,7 @@ describe.skipIf(!ADMIN_URL)('DMS nhóm Admin và quyền riêng (PostgreSQL)', (
         adminGroup,
       ])
     ).rows.map((r) => r.permission as string);
-    expect(perms).toHaveLength(92); // 84 quyền nghiệp vụ + 8 quyền đặc biệt (trừ dms.scan.delete)
+    expect(perms).toHaveLength(93); // 84 quyền nghiệp vụ + 9 quyền đặc biệt (trừ dms.scan.delete)
     expect(perms).not.toContain('dms.scan.delete');
     expect(perms).toContain('dms.permission.approve');
     const n = await owner.query(
