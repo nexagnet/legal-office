@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-// Mỗi văn phòng phải có ít nhất một chi nhánh (0167): văn phòng chưa có thì tự tạo "Trụ sở chính", gắn hồ sơ hiện có,
+// Mỗi văn phòng phải có ít nhất một chi nhánh (0168): văn phòng chưa có thì tự tạo "Trụ sở chính", gắn hồ sơ hiện có,
 // cấp cho thành viên hiện có để không ai mất quyền xem. PostgreSQL thật, dữ liệu giả lập.
 const ADMIN_URL = process.env.DATABASE_URL;
 const DIR = resolve(__dirname, '../../drizzle');
@@ -15,7 +15,7 @@ const MIGRATION = FILES.map((f) => readFileSync(resolve(DIR, f), 'utf8')).join('
 const BACKFILL = readFileSync(
   resolve(
     DIR,
-    FILES.find((f) => f.startsWith('0167_office_default_branch'))!,
+    FILES.find((f) => f.startsWith('0168_office_default_branch'))!,
   ),
   'utf8',
 );
@@ -148,7 +148,7 @@ describe.skipIf(!ADMIN_URL)(
       expect(rows.every((r) => r.branch_id === null)).toBe(true);
     });
 
-    it('chạy 0167: tạo "Trụ sở chính", gắn mọi hồ sơ (cả đã ghi sổ), cấp cho mọi thành viên', async () => {
+    it('chạy 0168: tạo "Trụ sở chính", gắn mọi hồ sơ (cả đã ghi sổ), cấp cho mọi thành viên', async () => {
       await owner.query(BACKFILL);
       const bs = await branchesOf(OFF);
       expect(bs.map((b) => b.name)).toEqual(['Trụ sở chính']);
