@@ -2,12 +2,12 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import type { DmsBookColumn, DmsThvOption } from '../lib/dms';
+import type { DmsBookColumn, DmsThvAssignMode, DmsThvOption } from '../lib/dms';
 import { dateOnly, numberPrefix } from '../lib/dms-number';
 import { Button } from './ui/button';
 import { AttrInput } from './AttrInput';
 import { NumberDateInput } from './NumberDateInput';
-import { ThvCombobox } from './ThvCombobox';
+import { ThvSelect } from './ThvSelect';
 import { failureText, responseText, timedFetch } from '../lib/client-fetch';
 import { useDraftDirty } from '../lib/draft-dirty';
 
@@ -27,6 +27,10 @@ export function DmsAttributesForm({
   domain,
   caseNumber,
   thvOptions,
+  canAssignThv = false,
+  assignMode = 'MANUAL',
+  assigneeUserId = '',
+  caseId,
 }: {
   readonly url: string;
   readonly columns: readonly DmsBookColumn[];
@@ -37,8 +41,13 @@ export function DmsAttributesForm({
   /** Mã nghiệp vụ và số hồ sơ (nếu đã cấp): dùng làm chữ mờ trước ô "số, ngày" của cột tự cấp số. */
   readonly domain?: string;
   readonly caseNumber?: string | null;
-  /** Hồ sơ nháp: gợi ý THV cho ô cột Thừa hành viên (chọn gợi ý hoặc gõ tùy ý, chỉ ghi chữ vào sổ). */
+  /** Hồ sơ nháp: danh sách THV cho ô cột Thừa hành viên (chỉ chọn; chữ ghi vào sổ là "Họ tên (số thẻ: N)"). */
   readonly thvOptions?: readonly DmsThvOption[];
+  /** Người sửa có quyền gắn THV phụ trách; `caseId` và `assigneeUserId` (THV đang gắn) để đồng bộ khi lưu. */
+  readonly canAssignThv?: boolean;
+  readonly assignMode?: DmsThvAssignMode;
+  readonly assigneeUserId?: string;
+  readonly caseId?: string;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -62,6 +71,28 @@ export function DmsAttributesForm({
       });
       const json = (await res.json().catch(() => ({}))) as { code?: string };
       if (!res.ok) return setError(responseText(res.status, json.code));
+      // Đồng bộ THV phụ trách với ô vừa lưu: chọn người mới thì gắn (đã bấm đồng ý ở hộp xác nhận), xóa chọn thì gỡ.
+      if (canAssignThv && caseId && thvOptions) {
+        const picked = String(f.get(`${THV_KEY}__id`) ?? '');
+        const text = String(f.get(THV_KEY) ?? '').trim();
+        const body =
+          picked && picked !== assigneeUserId
+            ? { thvUserId: picked, ack: true }
+            : !picked && !text && assigneeUserId
+              ? { thvUserId: null, ack: false }
+              : null;
+        if (body) {
+          const r = await timedFetch(`/api/dms/cases/${caseId}/thv-assignee`, {
+            method: 'PUT',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          if (!r.ok) {
+            const j = (await r.json().catch(() => ({}))) as { code?: string };
+            setError(`Đã lưu nháp nhưng chưa gắn được THV: ${responseText(r.status, j.code)}`);
+          }
+        }
+      }
       setSaved(true);
       dirty.saved();
       router.refresh();
@@ -93,11 +124,13 @@ export function DmsAttributesForm({
               {c.heading}
             </span>
             {thvOptions && c.key === THV_KEY ? (
-              <ThvCombobox
+              <ThvSelect
                 name={c.key}
-                listId="thv-options"
                 defaultValue={String(current[c.key] ?? '')}
+                defaultUserId={assigneeUserId}
                 options={thvOptions}
+                canAssign={canAssignThv}
+                mode={assignMode}
               />
             ) : c.autoNumber && domain ? (
               <NumberDateInput

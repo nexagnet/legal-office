@@ -7,6 +7,7 @@ import { DmsAdminEdit } from '../../../../components/DmsAdminEdit';
 import { DmsEditGrantPanel, DmsEditGrantRequest } from '../../../../components/DmsEditGrant';
 import { DmsAttributesForm } from '../../../../components/DmsAttributesForm';
 import { DmsThvPicker } from '../../../../components/DmsThvActions';
+import { DmsThvAssigneePanel } from '../../../../components/DmsThvAssigneePanel';
 import {
   DmsDraftActions,
   DmsMultiUpload,
@@ -38,7 +39,10 @@ import {
   loadMyDmsPermissions,
   loadRecordProblems,
   type DmsBookColumn,
+  loadThvAssignee,
+  loadThvAssignMode,
   loadThvOptions,
+  canAssignThv,
 } from '../../../../lib/dms';
 import { withCaseNumber } from '../../../../lib/dms-number';
 import { loadCaseHistory } from '../../../../lib/dms-activity';
@@ -196,16 +200,22 @@ export default async function DmsCasePage({
     );
   }
   const isDraft = c.status === 'DRAFT';
-  const [documents, permissions, books, thvOptions, recordProblems] = await Promise.all([
-    loadDmsDocuments(cookie, id),
-    loadMyDmsPermissions(cookie, c.office_id),
-    loadDmsBooks(cookie, true),
-    isDraft ? loadThvOptions(cookie) : Promise.resolve([]),
-    isDraft && !isVanThu(domain.code) ? loadRecordProblems(cookie, id) : Promise.resolve([]),
-  ]);
+  const [documents, permissions, books, thvOptions, assignee, assignMode, recordProblems] =
+    await Promise.all([
+      loadDmsDocuments(cookie, id),
+      loadMyDmsPermissions(cookie, c.office_id),
+      loadDmsBooks(cookie, true),
+      loadThvOptions(cookie),
+      isVanThu(domain.code) ? Promise.resolve(null) : loadThvAssignee(cookie, id),
+      loadThvAssignMode(cookie, c.office_id),
+      isDraft && !isVanThu(domain.code) ? loadRecordProblems(cookie, id) : Promise.resolve([]),
+    ]);
   // Sau khi ghi sổ chỉ Admin sửa nội dung (N5); nhân viên chỉ tải thêm scan. Máy chủ vẫn kiểm lại (ADMIN_ONLY).
   const isAdmin = permissions.includes('dms.permission.approve');
   const isVoided = c.voided === true;
+  // THV phụ trách đang có quyền: xem, tải, thêm bản scan, sửa nháp hồ sơ được gắn (máy chủ vẫn kiểm lại).
+  const isAssignee = assignee?.status === 'ACTIVE' && assignee.thvUserId === session.userId;
+  const canEditDraft = canDraft(permissions, domain.code) || (isAssignee && isDraft);
   /** Tab "Khai báo eTHV": chỉ hồ sơ vi bằng đã ghi sổ và chưa hủy (mục 12 kế hoạch eTHV). */
   const showEthv = domain.code === 'vibang' && c.status === 'RECORDED' && !isVoided;
   /** Quyền sửa tạm thời: yêu cầu đang mở của hồ sơ này (nếu có), và có phải của chính người đang xem không. */
@@ -232,7 +242,9 @@ export default async function DmsCasePage({
   // Tải lên không phân loại, không giới hạn số tệp (4 nghiệp vụ và 3 sổ Văn thư): mọi tệp vào tài liệu chung "Tài liệu khác"
   // của hồ sơ (tạo ở lần tải đầu tiên), tài liệu này không vào Sổ S-01. Dùng được cả khi hồ sơ đã ghi sổ.
   const canUpload =
-    documents !== 'error' && c.status !== 'CANCELLED' && canAddDocument(permissions, domain.code);
+    documents !== 'error' &&
+    c.status !== 'CANCELLED' &&
+    (canAddDocument(permissions, domain.code) || isAssignee);
   const filesByDoc = await Promise.all(docs.map((d) => loadDmsFiles(cookie, d.id)));
   const fileCount = filesByDoc.reduce((n, f) => n + f.length, 0);
   const docsWithoutScan = docs.filter((_, i) => !filesByDoc[i]!.some((f) => f.is_scan)).length;
@@ -391,7 +403,17 @@ export default async function DmsCasePage({
                 confirmed={c.thv_confirmed}
               />
             ) : null}
-            {book && book.source === 'case' && canDraft(permissions, domain.code) ? (
+            {assignee ? (
+              <DmsThvAssigneePanel
+                caseId={c.id}
+                assignee={assignee}
+                recorded={false}
+                isAdmin={isAdmin}
+                isMe={isAssignee}
+                options={thvOptions}
+              />
+            ) : null}
+            {book && book.source === 'case' && canEditDraft ? (
               <DmsAttributesForm
                 url={`/api/dms/cases/${c.id}/draft`}
                 columns={inputColumns(book)}
@@ -405,6 +427,10 @@ export default async function DmsCasePage({
                     ? thvOptions.filter((o) => !o.officeId || o.officeId === c.office_id)
                     : undefined
                 }
+                canAssignThv={canAssignThv(permissions) && c.created_by === session.userId}
+                assignMode={assignMode}
+                assigneeUserId={assignee?.thvUserId ?? ''}
+                caseId={c.id}
               />
             ) : null}
           </section>
@@ -478,6 +504,16 @@ export default async function DmsCasePage({
 
       {tab === 'chung' && !isDraft ? (
         <>
+          {c.status === 'RECORDED' && !isVoided && !isVanThu(domain.code) ? (
+            <DmsThvAssigneePanel
+              caseId={c.id}
+              assignee={assignee}
+              recorded
+              isAdmin={isAdmin}
+              isMe={isAssignee}
+              options={thvOptions.filter((o) => !o.officeId || o.officeId === c.office_id)}
+            />
+          ) : null}
           <InfoCard title="Thông tin chung" id="info-chung">
             <InfoGrid
               items={[

@@ -4,6 +4,7 @@ import { AdminNav, type AdminSection } from '../../components/AdminNav';
 import { loadRequests } from '../../lib/admin-api';
 import { loadMyDmsPermissions } from '../../lib/dms';
 import { loadPermissionRequests } from '../../lib/dms-admin';
+import { loadThvPendingQueue } from '../../lib/dms-thv-assign';
 import { currentSession, requestCookie } from '../../lib/server';
 
 export const dynamic = 'force-dynamic';
@@ -42,13 +43,14 @@ export default async function AdminLayout({ children }: { readonly children: Rea
       </section>
     );
   }
-  const [groupRequests, legacyRequests] = await Promise.all([
+  const [groupRequests, legacyRequests, thvPending] = await Promise.all([
     officeId && canPermissions
       ? loadPermissionRequests(cookie, officeId)
       : Promise.resolve('error' as const),
     officeId && (isAdmin || isHead)
       ? loadRequests(cookie, officeId)
       : Promise.resolve('error' as const),
+    officeId && isAdmin ? loadThvPendingQueue(cookie, officeId) : Promise.resolve([]),
   ]);
   const pending =
     (groupRequests === 'error' ? 0 : groupRequests.filter((r) => r.status === 'PENDING').length) +
@@ -57,6 +59,7 @@ export default async function AdminLayout({ children }: { readonly children: Rea
     ...(isAdmin ? [{ href: '/quan-tri/nhan-su', label: 'Tài khoản' }] : []),
     { href: '/quan-tri/phan-quyen', label: 'Nhóm quyền', badge: pending },
     ...(isAdmin ? [{ href: '/quan-tri/chi-nhanh', label: 'Chi nhánh' }] : []),
+    ...(isAdmin ? [{ href: '/quan-tri/gan-thv', label: 'Gắn THV', badge: thvPending.length }] : []),
     ...(isAdmin || isHead ? [{ href: '/quan-tri/cai-dat', label: 'Cài đặt văn phòng' }] : []),
     // Chuyển từ menu Công việc; vẫn chỉ Admin.
     ...(isAdmin

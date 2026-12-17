@@ -187,12 +187,31 @@ describe('NewDmsCasePage (Figma "Tạo hồ sơ")', () => {
   });
 });
 
-describe('NewDmsCasePage: cột Thừa hành viên chọn từ danh sách THV của hệ thống', () => {
+describe('NewDmsCasePage: cột Thừa hành viên chỉ chọn trong danh sách THV của văn phòng', () => {
   const THV_COLUMNS = [
     { no: 2, heading: 'Người yêu cầu', key: 'nguoi_yeu_cau' },
     { no: 6, heading: 'Thừa hành viên lập vi bằng (ghi rõ họ tên, số Thẻ)', key: 'thua_hanh_vien' },
   ] as const;
-  const renderThv = () =>
+  const OPTIONS = [
+    {
+      userId: 'u1',
+      label: 'Lê Thu Hà (ha@x.vn)',
+      ledgerText: 'Lê Thu Hà (số thẻ: 12.01.THV)',
+      branchNames: 'Chi nhánh Bắc',
+      officeBranchCount: 2,
+    },
+    {
+      userId: 'u2',
+      label: 'Trần Văn B (b@x.vn)',
+      ledgerText: 'Trần Văn B (số thẻ: 02.THV)',
+      branchNames: '',
+      officeBranchCount: 2,
+    },
+  ];
+  const renderThv = (
+    extra: { canAssignThv?: boolean; assignMode?: 'AUTO' | 'MANUAL' } = {},
+    options = OPTIONS,
+  ) =>
     render(
       <NewDmsCasePage
         officeId="o1"
@@ -203,34 +222,77 @@ describe('NewDmsCasePage: cột Thừa hành viên chọn từ danh sách THV c�
         createdOn="03/11/2026"
         cancelHref="/dms/vi-bang"
         redirectBase="/dms/vi-bang"
-        thvOptions={[
-          {
-            userId: 'u1',
-            label: 'Lê Thu Hà (ha@x.vn)',
-            ledgerText: 'Lê Thu Hà (số thẻ: 12.01.THV)',
-          },
-          { userId: 'u2', label: 'Trần Văn B (b@x.vn)', ledgerText: 'Trần Văn B' },
-        ]}
+        thvOptions={options}
+        {...extra}
       />,
     );
+  const thvBox = () => screen.getByLabelText(/Cột 6: Thừa hành viên/) as HTMLSelectElement;
+  const assignCalls = (spy: { mock: { calls: unknown[][] } }) =>
+    spy.mock.calls.filter((c) => String(c[0]).endsWith('/thv-assignee'));
 
-  it('gợi ý ghi "họ tên, số thẻ" (không phải email); chọn xong lưu vào cột sổ, không gọi ghi tên THV', async () => {
+  it('chỉ chọn (không gõ): hiện họ tên, số thẻ và chi nhánh gọn khi văn phòng có nhiều chi nhánh', () => {
+    mockApi();
+    renderThv();
+    expect(thvBox().tagName).toBe('SELECT');
+    expect(Array.from(thvBox().options).map((o) => o.textContent)).toEqual([
+      '— Chưa chọn —',
+      'Lê Thu Hà (số thẻ: 12.01.THV) · Chi nhánh Bắc',
+      'Trần Văn B (số thẻ: 02.THV)',
+    ]);
+  });
+
+  it('văn phòng chỉ một chi nhánh thì không hiện chi nhánh', () => {
+    mockApi();
+    renderThv({}, [{ ...OPTIONS[0]!, officeBranchCount: 1 }]);
+    expect(Array.from(thvBox().options).map((o) => o.textContent)).toContain(
+      'Lê Thu Hà (số thẻ: 12.01.THV)',
+    );
+  });
+
+  it('không có quyền gắn THV: chọn xong chỉ ghi chữ vào sổ, không hộp xác nhận, không gọi gắn THV', async () => {
     const spy = mockApi();
     renderThv();
-    expect(
-      Array.from(document.querySelectorAll('datalist#thv-new option')).map((o) =>
-        o.getAttribute('value'),
-      ),
-    ).toEqual(['Lê Thu Hà (số thẻ: 12.01.THV)', 'Trần Văn B']);
-    expect(screen.queryByText(/Chờ THV xác nhận/)).toBeNull();
-    fireEvent.change(screen.getByLabelText(/Cột 6: Thừa hành viên/), {
-      target: { value: 'Lê Thu Hà (số thẻ: 12.01.THV)' },
-    });
+    fireEvent.change(thvBox(), { target: { value: 'u1' } });
+    expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/dms/vi-bang/c1'));
     expect(createBodyOf(spy).attributes).toMatchObject({
       thua_hanh_vien: 'Lê Thu Hà (số thẻ: 12.01.THV)',
     });
-    expect(spy.mock.calls.some((c) => String(c[0]).endsWith('/thv'))).toBe(false);
+    expect(assignCalls(spy)).toHaveLength(0);
+  });
+
+  it('có quyền gắn THV: hiện hộp xác nhận (Cấp tay: chờ Admin); Quay lại thì không chọn', async () => {
+    mockApi();
+    renderThv({ canAssignThv: true, assignMode: 'MANUAL' });
+    fireEvent.change(thvBox(), { target: { value: 'u1' } });
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('tải bản scan lên nếu có quyền');
+    expect(dialog.textContent).toContain('Cấp tay');
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(thvBox().value).toBe('');
+  });
+
+  it('Tự động: hộp báo có quyền ngay; đồng ý rồi lưu thì tạo nháp và gắn THV với xác nhận', async () => {
+    const spy = mockApi();
+    renderThv({ canAssignThv: true, assignMode: 'AUTO' });
+    fireEvent.change(thvBox(), { target: { value: 'u1' } });
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('Tự động');
+    fireEvent.click(screen.getByRole('button', { name: 'Đồng ý gắn' }));
+    await waitFor(() => expect(thvBox().value).toBe('u1'));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/dms/vi-bang/c1'));
+    expect(createBodyOf(spy).attributes).toMatchObject({
+      thua_hanh_vien: 'Lê Thu Hà (số thẻ: 12.01.THV)',
+    });
+    const calls = assignCalls(spy);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]![0]).toBe('/api/dms/cases/c1/thv-assignee');
+    expect(JSON.parse((calls[0]![1] as RequestInit).body as string)).toEqual({
+      thvUserId: 'u1',
+      ack: true,
+    });
   });
 });

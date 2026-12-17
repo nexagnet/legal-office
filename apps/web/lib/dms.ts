@@ -400,6 +400,52 @@ export interface DmsThvOption {
   readonly label: string;
   /** Chữ ghi vào cột THV của sổ: "Họ tên (số thẻ: N)". */
   readonly ledgerText?: string;
+  /** Chi nhánh của THV (cách nhau dấu phẩy); chỉ để hiện thêm khi văn phòng có từ 2 chi nhánh trở lên. */
+  readonly branchNames?: string;
+  readonly officeBranchCount?: number;
+}
+
+/** Quyền gắn THV phụ trách: nhóm có quyền riêng, hoặc Admin (duyệt phân quyền). Máy chủ vẫn kiểm lại. */
+export function canAssignThv(permissions: readonly string[]): boolean {
+  return permissions.includes('dms.thv.assign') || permissions.includes('dms.permission.approve');
+}
+
+export interface DmsThvAssignee {
+  readonly assignId: string;
+  /** PENDING: chờ Admin cấp. ACTIVE: đang có quyền. */
+  readonly status: 'PENDING' | 'ACTIVE';
+  readonly thvUserId: string;
+  readonly thvLabel: string | null;
+  readonly assignedByLabel: string | null;
+  readonly assignedAt: string;
+  /** false: Thẻ THV hết hạn/ngừng, nghỉ việc hoặc tài khoản bị khóa: Admin cần chuyển THV khác. */
+  readonly valid: boolean;
+}
+
+/** THV phụ trách hiện tại của hồ sơ (null nếu chưa gắn hoặc không đọc được). */
+export async function loadThvAssignee(
+  cookie: string | null,
+  caseId: string,
+): Promise<DmsThvAssignee | null> {
+  const body = await getJson<{ assignee: DmsThvAssignee | null }>(
+    `/dms/cases/${encodeURIComponent(caseId)}/thv-assignee`,
+    cookie,
+  );
+  return body === 'error' ? null : body.assignee;
+}
+
+export type DmsThvAssignMode = 'AUTO' | 'MANUAL';
+
+/** Công tắc của văn phòng; không đọc được thì coi là Cấp tay (an toàn hơn). */
+export async function loadThvAssignMode(
+  cookie: string | null,
+  officeId: string,
+): Promise<DmsThvAssignMode> {
+  const body = await getJson<{ mode: DmsThvAssignMode }>(
+    `/dms/thv/assign-mode?officeId=${encodeURIComponent(officeId)}`,
+    cookie,
+  );
+  return body === 'error' || body.mode !== 'AUTO' ? 'MANUAL' : 'AUTO';
 }
 
 /** Danh sách thừa hành viên để chọn ghi tên trên bản nháp (vai THV hoặc có Thẻ THV còn hiệu lực). */
