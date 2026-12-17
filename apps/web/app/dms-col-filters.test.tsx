@@ -135,6 +135,137 @@ describe('phễu lọc trên tiêu đề cột', () => {
   });
 });
 
+describe('lọc theo giá trị có sẵn trong cột', () => {
+  const values = [
+    { value: 'Nguyễn Văn Ánh', n: 5 },
+    { value: 'Trần Thị Bình', n: 2 },
+    { value: '', n: 3 },
+  ];
+  function stubValues(list = values) {
+    const urls: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      urls.push(String(input));
+      return { ok: true, json: async () => list } as Response;
+    });
+    return urls;
+  }
+  afterEach(() => vi.restoreAllMocks());
+  /** Ô tích của một giá trị (nhãn gồm cả số hồ sơ bên cạnh nên so theo phần đầu). */
+  const box = (name: string): HTMLInputElement =>
+    screen.getByRole('checkbox', { name: new RegExp(`^${name}`) }) as HTMLInputElement;
+  const open = async (props: Partial<Parameters<typeof DmsColumnFilter>[0]> = {}) => {
+    render(
+      <DmsColumnFilter
+        domain="vibang"
+        officeId="o"
+        columnId="nguoi_yeu_cau"
+        head="Người"
+        {...props}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Lọc cột Người yêu cầu/ }));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 260));
+    });
+  };
+
+  it('xổ danh sách giá trị có số hồ sơ và dòng (Trống); dùng bộ lọc khác của danh sách để đếm', async () => {
+    const urls = stubValues();
+    await open({ valuesQuery: 'officeId=o&domain=vibang&status=RECORDED&year=2026&hideVoid=true' });
+    expect(box('Nguyễn Văn Ánh')).toBeTruthy();
+    expect(box('\\(Trống\\)')).toBeTruthy();
+    expect(screen.getByText('(Trống)').closest('label')!.textContent).toContain('3');
+    const u = new URL(urls[0]!, 'http://x');
+    expect(u.pathname).toBe('/api/dms/case-col-values');
+    expect(u.searchParams.get('key')).toBe('nguoi_yeu_cau');
+    expect(u.searchParams.get('hideVoid')).toBe('true');
+    expect(u.searchParams.get('year')).toBe('2026');
+  });
+
+  it('chọn vài giá trị kèm ô trống rồi Áp dụng: ghi `in` và `nul` lên URL', async () => {
+    stubValues();
+    await open();
+    fireEvent.click(box('Trần Thị Bình'));
+    fireEvent.click(box('\\(Trống\\)'));
+    expect(screen.getByRole('status').textContent).toBe('Đã chọn 2');
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
+    const url = new URL(push.mock.calls[0]![0] as string, 'http://x');
+    expect(parseCols(url.searchParams.get('cl')!)).toEqual({
+      nguoi_yeu_cau: { in: ['Trần Thị Bình'], nul: true },
+    });
+  });
+
+  it('Chọn tất cả lấy mọi giá trị đang hiện (kể cả trống), Bỏ chọn xóa hết', async () => {
+    stubValues();
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn tất cả' }));
+    expect(screen.getByRole('status').textContent).toBe('Đã chọn 3');
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ chọn' }));
+    expect(screen.getByRole('status').textContent).toBe('Chưa chọn');
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn tất cả' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
+    const url = new URL(push.mock.calls[0]![0] as string, 'http://x');
+    expect(parseCols(url.searchParams.get('cl')!).nguoi_yeu_cau).toEqual({
+      in: ['Nguyễn Văn Ánh', 'Trần Thị Bình'],
+      nul: true,
+    });
+  });
+
+  it('sửa lại bộ lọc đã đặt: giá trị đã chọn vẫn tích sẵn, kể cả giá trị không còn trong danh sách', async () => {
+    search = `cl=${encodeURIComponent(JSON.stringify({ nguoi_yeu_cau: { in: ['Giá trị cũ', 'Trần Thị Bình'], nul: true } }))}`;
+    stubValues();
+    await open();
+    expect((box('Trần Thị Bình') as HTMLInputElement).checked).toBe(true);
+    expect((box('Giá trị cũ') as HTMLInputElement).checked).toBe(true);
+    expect((box('\\(Trống\\)') as HTMLInputElement).checked).toBe(true);
+    expect(box('Nguyễn Văn Ánh').checked).toBe(false);
+    fireEvent.click(box('Giá trị cũ'));
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
+    const url = new URL(push.mock.calls[0]![0] as string, 'http://x');
+    expect(parseCols(url.searchParams.get('cl')!).nguoi_yeu_cau).toEqual({
+      in: ['Trần Thị Bình'],
+      nul: true,
+    });
+  });
+
+  it('gõ vào ô tìm trong danh sách gửi `term` lên máy chủ và không có dòng (Trống) thừa', async () => {
+    const urls = stubValues([{ value: 'Trần Thị Bình', n: 2 }]);
+    await open();
+    fireEvent.change(screen.getByLabelText('Tìm giá trị Người yêu cầu'), {
+      target: { value: 'binh' },
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 260));
+    });
+    expect(urls.at(-1)).toContain('term=binh');
+    expect(screen.queryByText('(Trống)')).toBeNull();
+  });
+
+  it('cột có nhiều ô lọc: chuyển ô bằng thẻ, ô đang lọc có dấu chấm; ô ngày không có danh sách', async () => {
+    stubValues();
+    search = `cl=${encodeURIComponent(JSON.stringify({ so_ngay_vi_bang: { c: '001' } }))}`;
+    render(<DmsColumnFilter domain="vibang" officeId="o" columnId="so_ngay" head="Số, ngày" />);
+    fireEvent.click(screen.getByRole('button', { name: /Lọc cột/ }));
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map((t) => t.textContent)).toEqual(['Số, ngày vi bằng •', 'Ngày vi bằng']);
+    expect((screen.getByLabelText('Số, ngày vi bằng chứa') as HTMLInputElement).value).toBe('001');
+    fireEvent.click(tabs[1]!);
+    expect(screen.getByLabelText('Ngày vi bằng từ ngày')).toBeTruthy();
+    expect(screen.queryByLabelText('Số, ngày vi bằng chứa')).toBeNull();
+  });
+
+  it('cột STT không có danh sách giá trị; chip ghi giá trị trống', () => {
+    stubValues();
+    render(<DmsColumnFilter domain="vibang" officeId="o" columnId="stt" head="STT" />);
+    fireEvent.click(screen.getByRole('button', { name: /Lọc cột Mã hồ sơ/ }));
+    expect(screen.queryByLabelText('Tìm giá trị Mã hồ sơ')).toBeNull();
+    expect(colChipText('Người yêu cầu', { nul: true })).toBe('Người yêu cầu: (Trống)');
+    expect(colChipText('Người yêu cầu', { in: ['A'], nul: true })).toBe('Người yêu cầu: 2 giá trị');
+    expect(parseCols(JSON.stringify({ x: { nul: true } }))).toEqual({ x: { nul: true } });
+    expect(parseCols(JSON.stringify({ x: { nul: false } }))).toEqual({});
+  });
+});
+
 const sttView = {
   sort: 'stt',
   sortDefault: 'stt',

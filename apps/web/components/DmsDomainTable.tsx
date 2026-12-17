@@ -33,7 +33,12 @@ const headFont = (c: ListColumn): string | undefined => (inBook(c) ? 'font-so' :
 const headOf = (
   c: ListColumn,
   sttLabel: string,
-  ctx?: { readonly domain: string; readonly officeId: string; readonly view?: DmsListView },
+  ctx?: {
+    readonly domain: string;
+    readonly officeId: string;
+    readonly view?: DmsListView;
+    readonly valuesQuery?: string;
+  },
 ): ReactNode =>
   ctx ? (
     <DmsColumnFilter
@@ -41,6 +46,7 @@ const headOf = (
       officeId={ctx.officeId}
       columnId={c.id}
       listView={c.special === 'stt' ? ctx.view : undefined}
+      valuesQuery={ctx.valuesQuery}
       head={headText(c, sttLabel)}
     />
   ) : (
@@ -126,6 +132,7 @@ export function DmsDomainTable({
     readonly domain: string;
     readonly officeId: string;
     readonly view?: DmsListView;
+    readonly valuesQuery?: string;
   };
   /** Chế độ Nháp / Đã hủy (Figma 420:1420): chưa có STT, không có dòng sổ, thao tác riêng. */
   readonly draft?: { readonly kind: 'nhap' | 'da-huy'; readonly userId: string | undefined };
