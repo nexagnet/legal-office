@@ -47,7 +47,9 @@ export default async function BranchesPage() {
       />
       <UnassignedCasesSection
         officeId={officeId}
-        branches={session.branches.map((b) => ({ id: b.id, name: b.name }))}
+        branches={session.branches
+          .filter((b) => !b.inactive)
+          .map((b) => ({ id: b.id, name: b.name }))}
         cases={unassigned.rows}
         total={unassigned.total}
       />

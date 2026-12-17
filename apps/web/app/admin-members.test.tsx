@@ -233,6 +233,37 @@ describe('BranchManager', () => {
     expect(bodyOf(spy, 1)).toEqual({ officeId: 'o1', name: 'Hải Phòng' });
   });
 
+  it('deactivates a branch with a reason and reopens an inactive one', async () => {
+    const spy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(() => reply(200, { code: 'BRANCH_DEACTIVATED', label: 'b1' }));
+    render(<BranchManager officeId="o1" branches={branches} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ngưng' }));
+    fireEvent.change(screen.getByLabelText(/^Lý do ngưng /), { target: { value: 'Đóng cửa' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ngưng địa điểm' }));
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+    expect(spy.mock.calls[0]![0]).toBe('/api/admin/branches/b1/active');
+    expect(bodyOf(spy)).toEqual({ officeId: 'o1', active: false, reason: 'Đóng cửa' });
+  });
+
+  it('shows the inactive badge and sends active:true to reopen', async () => {
+    const spy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(() => reply(200, { code: 'BRANCH_REOPENED', label: 'b1' }));
+    render(
+      <BranchManager
+        officeId="o1"
+        branches={[{ id: 'b1', name: 'Bắc Ninh', officeId: 'o1', inactive: true }]}
+      />,
+    );
+    expect(screen.getByText('Đã ngưng')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Mở lại' }));
+    fireEvent.change(screen.getByLabelText(/^Lý do mở lại /), { target: { value: 'Mở lại' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Mở lại địa điểm' }));
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+    expect(bodyOf(spy)).toEqual({ officeId: 'o1', active: true, reason: 'Mở lại' });
+  });
+
   it('shows the duplicate-name message', async () => {
     HTMLDialogElement.prototype.showModal = vi.fn();
     vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
