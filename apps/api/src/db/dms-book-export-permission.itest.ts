@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bookColumnKeys, checkBook } from '../dms/book-completeness';
 import { BOOKS } from '../dms/books';
 
-// Quyền "Xuất sổ nghiệp vụ" (0170): sổ để in nộp Sở không phụ thuộc quyền xem của người xuất. PostgreSQL thật, dữ liệu giả lập.
+// Quyền "Xuất sổ nghiệp vụ" (0171): sổ để in nộp Sở không phụ thuộc quyền xem của người xuất. PostgreSQL thật, dữ liệu giả lập.
 const ADMIN_URL = process.env.DATABASE_URL;
 const DIR = resolve(__dirname, '../../drizzle');
 const MIGRATION = readdirSync(DIR)

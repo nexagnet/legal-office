@@ -59,7 +59,7 @@ BEGIN
      WHERE n.nspname = current_schema() AND p.proname = edits[i][1];
     def := pg_get_functiondef(r.oid);
     patched := replace(def, edits[i][2], edits[i][3]);
-    IF patched = def THEN RAISE EXCEPTION '0170: % không có gì để vá (%)', edits[i][1], edits[i][2]; END IF;
+    IF patched = def THEN RAISE EXCEPTION '0171: % không có gì để vá (%)', edits[i][1], edits[i][2]; END IF;
     EXECUTE patched;
   END LOOP;
 END $do$;

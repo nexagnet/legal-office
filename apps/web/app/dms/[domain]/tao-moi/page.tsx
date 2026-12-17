@@ -10,7 +10,6 @@ import {
   isVanThu,
   loadDmsBooks,
   loadMyDmsPermissions,
-  loadThvAssignMode,
   loadThvOptions,
   canAssignThv,
 } from '../../../../lib/dms';
@@ -58,11 +57,10 @@ export default async function NewDmsCaseRoute({ params }: { params: Promise<{ do
     );
   }
   const cookie = await requestCookie();
-  const [permissions, books, thvOptions, assignMode] = await Promise.all([
+  const [permissions, books, thvOptions] = await Promise.all([
     loadMyDmsPermissions(cookie, officeId),
     loadDmsBooks(cookie),
     loadThvOptions(cookie),
-    loadThvAssignMode(cookie, officeId),
   ]);
   const bookCode = BOOK_OF_DOMAIN[domain.code] ?? '';
   const book = books === 'error' ? undefined : books.find((b) => b.code === bookCode);
@@ -92,7 +90,6 @@ export default async function NewDmsCaseRoute({ params }: { params: Promise<{ do
           redirectBase={base}
           thvOptions={thvOptions.filter((o) => !o.officeId || o.officeId === officeId)}
           canAssignThv={canAssignThv(permissions)}
-          assignMode={assignMode}
         />
       ) : (
         <div className="state" role="alert">

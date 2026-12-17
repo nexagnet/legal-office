@@ -4,13 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import type { DmsThvOption } from '../lib/dms';
-import {
-  caseHref,
-  type ThvAssignMode,
-  type ThvPendingRow,
-  type ThvStaleRow,
-  type ThvUnassignedRow,
-} from '../lib/thv-assign-view';
+import { caseHref, type ThvStaleRow, type ThvUnassignedRow } from '../lib/thv-assign-view';
 import { messageFor } from '../lib/messages';
 import { Button } from './ui/button';
 import { ConfirmModal } from './ui/confirm-modal';
@@ -27,13 +21,6 @@ async function send(method: 'PUT' | 'POST', path: string, body: unknown) {
   return { ok: res.ok, code: json.code, label: json.label };
 }
 
-const fmt = new Intl.DateTimeFormat('vi-VN', {
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-  timeZone: 'Asia/Ho_Chi_Minh',
-});
-
 /** "đã làm:bỏ qua" của máy chủ → câu cho người dùng. */
 function doneText(label: string | null | undefined, verb: string): string {
   const [done, skipped] = (label ?? '').split(':').map((n) => Number(n));
@@ -42,20 +29,16 @@ function doneText(label: string | null | undefined, verb: string): string {
 }
 
 /**
- * Trang Quản trị "Gắn THV": công tắc Tự động / Cấp tay, hàng chờ cấp quyền, hồ sơ cần chuyển THV (thẻ hết hạn, nghỉ việc, khóa)
+ * Trang Quản trị "Gắn THV": hồ sơ cần chuyển THV (thẻ hết hạn, nghỉ việc, khóa)
  * và hồ sơ nháp chưa có THV phụ trách (có gợi ý ghép theo số thẻ). Hồ sơ đã ghi sổ không đổi qua đây (mở hồ sơ để Admin đổi kèm lý do).
  */
 export function ThvAssignAdmin({
   officeId,
-  mode,
-  pending,
   stale,
   unassigned,
   options,
 }: {
   readonly officeId: string;
-  readonly mode: ThvAssignMode;
-  readonly pending: readonly ThvPendingRow[];
   readonly stale: readonly ThvStaleRow[];
   readonly unassigned: readonly ThvUnassignedRow[];
   readonly options: readonly DmsThvOption[];
@@ -93,7 +76,6 @@ export function ThvAssignAdmin({
 
   return (
     <div className="grid gap-4">
-      <ModeCard officeId={officeId} mode={mode} run={run} busy={busy} />
       {msg ? (
         <p role="status" className="m-0 text-sm">
           {msg}
@@ -104,7 +86,6 @@ export function ThvAssignAdmin({
           {err}
         </p>
       ) : null}
-      <PendingCard rows={pending} run={run} busy={busy} />
       <StaleCard officeId={officeId} rows={stale} options={options} run={run} busy={busy} />
       <UnassignedCard
         officeId={officeId}
@@ -120,62 +101,6 @@ export function ThvAssignAdmin({
 type Run = (method: 'PUT' | 'POST', path: string, body: unknown, verb: string) => Promise<boolean>;
 
 const card = 'rounded-2xl bg-surface p-5 shadow-sm';
-
-function ModeCard({
-  officeId,
-  mode,
-  run,
-  busy,
-}: {
-  readonly officeId: string;
-  readonly mode: ThvAssignMode;
-  readonly run: Run;
-  readonly busy: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const next = mode.mode === 'AUTO' ? 'MANUAL' : 'AUTO';
-  return (
-    <section aria-labelledby="mode-h" className={card}>
-      <h2 id="mode-h" className="mt-0 text-base">
-        Cách cấp quyền cho thừa hành viên
-      </h2>
-      <p className="m-0 text-sm">
-        Đang để: <strong>{mode.mode === 'AUTO' ? 'Tự động' : 'Cấp tay'}</strong>.{' '}
-        {mode.mode === 'AUTO'
-          ? 'Văn thư gắn THV là THV có quyền ngay (xem, tải tệp, tải bản scan lên).'
-          : 'Văn thư gắn THV thì chờ Admin duyệt ở mục "Chờ cấp quyền" bên dưới.'}
-      </p>
-      {mode.changedAt ? (
-        <p className="m-0 mt-1 text-[13px] text-muted">
-          Đổi lần cuối {fmt.format(new Date(mode.changedAt))}
-          {mode.changedByLabel ? ` bởi ${mode.changedByLabel}` : ''}
-          {mode.reason ? ` · ${mode.reason}` : ''}
-        </p>
-      ) : null}
-      <Button className="mt-3" type="button" variant="secondary" onClick={() => setOpen(true)}>
-        {next === 'AUTO' ? 'Chuyển sang Tự động' : 'Chuyển sang Cấp tay'}
-      </Button>
-      <ConfirmModal
-        open={open}
-        onOpenChange={setOpen}
-        title={next === 'AUTO' ? 'Chuyển sang Tự động' : 'Chuyển sang Cấp tay'}
-        description={
-          next === 'AUTO'
-            ? 'Từ giờ THV được gắn có quyền ngay, không qua Admin duyệt. Yêu cầu đang chờ vẫn giữ nguyên.'
-            : 'Từ giờ THV được gắn phải chờ Admin duyệt mới có quyền.'
-        }
-        confirmLabel="Chuyển"
-        reasonLabel="Lý do (bắt buộc)"
-        busy={busy}
-        onConfirm={(reason) =>
-          void run('PUT', '/dms/thv/assign-mode', { officeId, mode: next, reason }, 'Đã đổi').then(
-            (ok) => ok && setOpen(false),
-          )
-        }
-      />
-    </section>
-  );
-}
 
 function useSelection(ids: readonly string[]) {
   const [sel, setSel] = useState<ReadonlySet<string>>(new Set());
@@ -197,123 +122,6 @@ function useSelection(ids: readonly string[]) {
 
 const caseName = (domain: string, number: string | null, title?: string) =>
   [number, title].filter(Boolean).join(' · ') || domain;
-
-function PendingCard({
-  rows,
-  run,
-  busy,
-}: {
-  readonly rows: readonly ThvPendingRow[];
-  readonly run: Run;
-  readonly busy: boolean;
-}) {
-  const s = useSelection(rows.map((r) => r.id));
-  const [rejecting, setRejecting] = useState(false);
-  const ids = [...s.sel];
-  return (
-    <section aria-labelledby="pending-h" className={card}>
-      <h2 id="pending-h" className="mt-0 text-base">
-        Chờ cấp quyền ({rows.length})
-      </h2>
-      {rows.length === 0 ? (
-        <p className="m-0 text-sm text-muted">Không có yêu cầu nào đang chờ.</p>
-      ) : (
-        <>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-muted">
-                <th className="w-8 py-1">
-                  <input
-                    type="checkbox"
-                    aria-label="Chọn tất cả yêu cầu"
-                    checked={s.all}
-                    onChange={s.toggleAll}
-                  />
-                </th>
-                <th>Hồ sơ</th>
-                <th>Thừa hành viên</th>
-                <th>Người gắn</th>
-                <th>Lúc</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className="border-t border-line">
-                  <td className="py-1">
-                    <input
-                      type="checkbox"
-                      aria-label={`Chọn ${caseName(r.domain, r.case_number)}`}
-                      checked={s.sel.has(r.id)}
-                      onChange={() => s.toggle(r.id)}
-                    />
-                  </td>
-                  <td>
-                    <Link href={caseHref(r.domain, r.case_id)}>
-                      {caseName(r.domain, r.case_number, r.title)}
-                    </Link>
-                  </td>
-                  <td>
-                    {r.thv_label ?? '—'}
-                    {r.valid ? null : <span className="text-[#b3261e]"> · không còn hợp lệ</span>}
-                  </td>
-                  <td>{r.assigned_by_label ?? '—'}</td>
-                  <td>{fmt.format(new Date(r.assigned_at))}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="mt-3 flex gap-2">
-            <Button
-              type="button"
-              disabled={ids.length === 0 || busy}
-              onClick={() =>
-                void run(
-                  'POST',
-                  '/dms/thv/assign-decide',
-                  { ids, approve: true },
-                  'Đã cấp quyền cho',
-                ).then((ok) => ok && s.clear())
-              }
-            >
-              Cấp quyền ({ids.length})
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={ids.length === 0 || busy}
-              onClick={() => setRejecting(true)}
-            >
-              Từ chối ({ids.length})
-            </Button>
-          </div>
-          <ConfirmModal
-            open={rejecting}
-            onOpenChange={setRejecting}
-            title="Từ chối cấp quyền"
-            description="Người tạo và thừa hành viên được báo. Lý do được ghi vào nhật ký."
-            confirmLabel="Từ chối"
-            danger
-            reasonLabel="Lý do (bắt buộc)"
-            busy={busy}
-            onConfirm={(note) =>
-              void run(
-                'POST',
-                '/dms/thv/assign-decide',
-                { ids, approve: false, note },
-                'Đã từ chối',
-              ).then((ok) => {
-                if (ok) {
-                  setRejecting(false);
-                  s.clear();
-                }
-              })
-            }
-          />
-        </>
-      )}
-    </section>
-  );
-}
 
 function ThvPickSelect({
   value,

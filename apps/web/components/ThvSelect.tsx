@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { DmsThvAssignMode, DmsThvOption } from '../lib/dms';
+import type { DmsThvOption } from '../lib/dms';
 import { ConfirmModal } from './ui/confirm-modal';
 import { Select } from './ui/field';
 
@@ -27,7 +27,7 @@ const LEGACY = '__legacy';
 /**
  * Cột "Thừa hành viên" của sổ: CHỈ CHỌN trong danh sách THV có Thẻ còn hiệu lực của văn phòng (mọi chi nhánh), không gõ lại.
  * Chữ ghi vào cột sổ là "Họ tên (số thẻ: N)". Nếu người dùng có quyền gắn THV phụ trách thì chọn xong hiện hộp xác nhận
- * báo THV sẽ vào tải bản scan lên nếu có quyền; đồng ý mới đổi. Hồ sơ cũ có chữ gõ tay thì giữ nguyên chữ đó đến khi chọn lại.
+ * báo THV sẽ có quyền ngay (xem, tải tệp, tải bản scan lên); đồng ý mới đổi. Hồ sơ cũ có chữ gõ tay thì giữ nguyên chữ đó đến khi chọn lại.
  * Giá trị gửi đi: ô ẩn `name` (chữ vào sổ) và `name__id` (mã THV; rỗng nếu không chọn hoặc là chữ cũ).
  */
 export function ThvSelect({
@@ -36,7 +36,6 @@ export function ThvSelect({
   defaultUserId = '',
   options,
   canAssign = false,
-  mode = 'MANUAL',
 }: {
   readonly name: string;
   readonly defaultValue?: string;
@@ -44,7 +43,6 @@ export function ThvSelect({
   readonly defaultUserId?: string;
   readonly options: readonly DmsThvOption[];
   readonly canAssign?: boolean;
-  readonly mode?: DmsThvAssignMode;
 }) {
   const initial = (() => {
     const byId = options.find((o) => o.userId === defaultUserId);
@@ -94,12 +92,8 @@ export function ThvSelect({
         }}
       >
         <p className="m-0 text-sm">
-          Thừa hành viên này sẽ vào xem hồ sơ, tải tệp và tải bản scan lên nếu có quyền.
-        </p>
-        <p className="m-0 rounded-lg bg-[#eef3fb] px-3 py-2 text-[13px]">
-          {mode === 'AUTO'
-            ? 'Văn phòng đang để chế độ Tự động: quyền có hiệu lực ngay khi bạn lưu.'
-            : 'Văn phòng đang để chế độ Cấp tay: Admin duyệt xong thừa hành viên mới có quyền. Hồ sơ vẫn lưu và ghi sổ bình thường.'}
+          Thừa hành viên này sẽ xem được hồ sơ, tải tệp xuống và tải bản scan lên ngay khi bạn lưu.
+          Không ghi sổ và không hủy được.
         </p>
       </ConfirmModal>
     </>

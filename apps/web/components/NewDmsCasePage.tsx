@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
-import type { DmsBookColumn, DmsThvAssignMode, DmsThvOption } from '../lib/dms';
+import type { DmsBookColumn, DmsThvOption } from '../lib/dms';
 import { caseNumberExample, numberPrefix } from '../lib/dms-number';
 import { NumberDateInput } from './NumberDateInput';
 import { autoCaseTitle } from '../lib/dms-case-title';
@@ -32,7 +32,6 @@ export function NewDmsCasePage({
   redirectBase,
   thvOptions = [],
   canAssignThv = false,
-  assignMode = 'MANUAL',
 }: {
   readonly officeId: string;
   readonly domainCode: string;
@@ -50,8 +49,6 @@ export function NewDmsCasePage({
   readonly thvOptions?: readonly DmsThvOption[];
   /** Người tạo có quyền gắn THV phụ trách: chọn THV thì hiện hộp xác nhận và gắn ngay sau khi tạo nháp. */
   readonly canAssignThv?: boolean;
-  /** Công tắc của văn phòng: Tự động (có quyền ngay) hoặc Cấp tay (chờ Admin). */
-  readonly assignMode?: DmsThvAssignMode;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -194,12 +191,7 @@ export function NewDmsCasePage({
                   prefix={numberPrefix(domainCode, new Date().getFullYear())}
                 />
               ) : c.key === 'thua_hanh_vien' ? (
-                <ThvSelect
-                  name={c.key}
-                  options={thvOptions}
-                  canAssign={canAssignThv}
-                  mode={assignMode}
-                />
+                <ThvSelect name={c.key} options={thvOptions} canAssign={canAssignThv} />
               ) : (
                 <AttrInput
                   name={c.key}

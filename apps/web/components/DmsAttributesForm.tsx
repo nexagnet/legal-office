@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import type { DmsBookColumn, DmsThvAssignMode, DmsThvOption } from '../lib/dms';
+import type { DmsBookColumn, DmsThvOption } from '../lib/dms';
 import { dateOnly, numberPrefix } from '../lib/dms-number';
 import { Button } from './ui/button';
 import { AttrInput } from './AttrInput';
@@ -28,7 +28,6 @@ export function DmsAttributesForm({
   caseNumber,
   thvOptions,
   canAssignThv = false,
-  assignMode = 'MANUAL',
   assigneeUserId = '',
   caseId,
 }: {
@@ -45,7 +44,6 @@ export function DmsAttributesForm({
   readonly thvOptions?: readonly DmsThvOption[];
   /** Người sửa có quyền gắn THV phụ trách; `caseId` và `assigneeUserId` (THV đang gắn) để đồng bộ khi lưu. */
   readonly canAssignThv?: boolean;
-  readonly assignMode?: DmsThvAssignMode;
   readonly assigneeUserId?: string;
   readonly caseId?: string;
 }) {
@@ -131,7 +129,6 @@ export function DmsAttributesForm({
                 defaultUserId={assigneeUserId}
                 options={thvOptions}
                 canAssign={canAssignThv}
-                mode={assignMode}
               />
             ) : c.autoNumber && domain ? (
               <NumberDateInput

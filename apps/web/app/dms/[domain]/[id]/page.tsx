@@ -40,7 +40,6 @@ import {
   loadRecordProblems,
   type DmsBookColumn,
   loadThvAssignee,
-  loadThvAssignMode,
   loadThvOptions,
   canAssignThv,
 } from '../../../../lib/dms';
@@ -200,16 +199,14 @@ export default async function DmsCasePage({
     );
   }
   const isDraft = c.status === 'DRAFT';
-  const [documents, permissions, books, thvOptions, assignee, assignMode, recordProblems] =
-    await Promise.all([
-      loadDmsDocuments(cookie, id),
-      loadMyDmsPermissions(cookie, c.office_id),
-      loadDmsBooks(cookie, true),
-      loadThvOptions(cookie),
-      isVanThu(domain.code) ? Promise.resolve(null) : loadThvAssignee(cookie, id),
-      loadThvAssignMode(cookie, c.office_id),
-      isDraft && !isVanThu(domain.code) ? loadRecordProblems(cookie, id) : Promise.resolve([]),
-    ]);
+  const [documents, permissions, books, thvOptions, assignee, recordProblems] = await Promise.all([
+    loadDmsDocuments(cookie, id),
+    loadMyDmsPermissions(cookie, c.office_id),
+    loadDmsBooks(cookie, true),
+    loadThvOptions(cookie),
+    isVanThu(domain.code) ? Promise.resolve(null) : loadThvAssignee(cookie, id),
+    isDraft && !isVanThu(domain.code) ? loadRecordProblems(cookie, id) : Promise.resolve([]),
+  ]);
   // Sau khi ghi sổ chỉ Admin sửa nội dung (N5); nhân viên chỉ tải thêm scan. Máy chủ vẫn kiểm lại (ADMIN_ONLY).
   const isAdmin = permissions.includes('dms.permission.approve');
   const isVoided = c.voided === true;
@@ -428,7 +425,6 @@ export default async function DmsCasePage({
                     : undefined
                 }
                 canAssignThv={canAssignThv(permissions) && c.created_by === session.userId}
-                assignMode={assignMode}
                 assigneeUserId={assignee?.thvUserId ?? ''}
                 caseId={c.id}
               />

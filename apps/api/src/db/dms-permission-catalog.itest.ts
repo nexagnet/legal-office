@@ -139,7 +139,7 @@ describe.skipIf(!ADMIN_URL)('Danh mục quyền và nhóm mẫu (PostgreSQL)', (
 
     const clerk = await perms((await template(OFF, 'Văn thư')).id);
     expect(clerk).toHaveLength(20);
-    // Nhóm đang giữ ba sổ Văn thư được cấp sẵn quyền Xuất sổ nghiệp vụ (0170); thừa hành viên, thư ký thì không.
+    // Nhóm đang giữ ba sổ Văn thư được cấp sẵn quyền Xuất sổ nghiệp vụ (0171); thừa hành viên, thư ký thì không.
     expect(clerk).toContain('dms.book.export');
     expect(clerk.filter((p) => /^vt(den|di|nb)\..*\.all$/.test(p))).toHaveLength(15);
     expect(clerk.filter((p) => !/^vt/.test(p)).sort()).toEqual([
@@ -336,7 +336,7 @@ describe.skipIf(!ADMIN_URL)('Danh mục quyền và nhóm mẫu (PostgreSQL)', (
           .version as number;
 
       expect(await of(drafter)).toEqual([
-        'dms.book.export', // giữ quyền ghi ở sổ Văn thư (vtden.draft.all) nên được cấp sẵn quyền xuất sổ (0170)
+        'dms.book.export', // giữ quyền ghi ở sổ Văn thư (vtden.draft.all) nên được cấp sẵn quyền xuất sổ (0171)
         'dms.thv.assign',
         'vibang.amend_request.own',
         'vibang.draft.own',
@@ -351,7 +351,7 @@ describe.skipIf(!ADMIN_URL)('Danh mục quyền và nhóm mẫu (PostgreSQL)', (
         'dms.permission.propose',
       ]);
       expect(await of(reader)).toEqual(['vibang.read.all']);
-      // Mỗi lần migration bù quyền cho nhóm (0091 rồi 0170 cấp quyền Xuất sổ) tăng phiên bản nhóm một lần.
+      // Mỗi lần migration bù quyền cho nhóm (0091 rồi 0171 cấp quyền Xuất sổ) tăng phiên bản nhóm một lần.
       expect(await version(drafter)).toBe(3);
       expect(await version(manager)).toBe(3);
       expect(await version(reader)).toBe(1);

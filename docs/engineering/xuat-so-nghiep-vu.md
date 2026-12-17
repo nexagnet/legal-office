@@ -1,6 +1,6 @@
 # Xuất sổ nghiệp vụ (S-01, S-02, S-04, S-05 và ba sổ Văn thư)
 
-Sổ được in nộp Sở, nên **nội dung sổ không được phụ thuộc quyền của người xuất**. Chủ dự án chốt ngày 17/12/2026; làm ở migration `0170`.
+Sổ được in nộp Sở, nên **nội dung sổ không được phụ thuộc quyền của người xuất**. Chủ dự án chốt ngày 17/12/2026; làm ở migration `0171`.
 
 ## Quy tắc
 
