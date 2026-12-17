@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
-import type { DmsBookColumn, DmsThvOption } from '../lib/dms';
+import type { DmsBookColumn, DmsThvAssignMode, DmsThvOption } from '../lib/dms';
 import { caseNumberExample, numberPrefix } from '../lib/dms-number';
 import { NumberDateInput } from './NumberDateInput';
 import { autoCaseTitle } from '../lib/dms-case-title';
@@ -12,7 +12,7 @@ import { useDraftDirty } from '../lib/draft-dirty';
 import { uploadUnclassified } from './DmsCaseActions';
 import { Button } from './ui/button';
 import { AttrInput } from './AttrInput';
-import { ThvCombobox } from './ThvCombobox';
+import { ThvSelect } from './ThvSelect';
 import { Input } from './ui/field';
 
 /**
@@ -31,6 +31,8 @@ export function NewDmsCasePage({
   cancelHref,
   redirectBase,
   thvOptions = [],
+  canAssignThv = false,
+  assignMode = 'MANUAL',
 }: {
   readonly officeId: string;
   readonly domainCode: string;
@@ -44,8 +46,12 @@ export function NewDmsCasePage({
   readonly createdOn: string;
   readonly cancelHref: string;
   readonly redirectBase: string;
-  /** Thừa hành viên của văn phòng: gợi ý cho ô cột THV; chọn gợi ý thì ô tự điền "Họ tên (số thẻ: N)". */
+  /** Thừa hành viên của văn phòng (mọi chi nhánh): ô cột THV chỉ chọn trong danh sách này, chữ ghi sổ "Họ tên (số thẻ: N)". */
   readonly thvOptions?: readonly DmsThvOption[];
+  /** Người tạo có quyền gắn THV phụ trách: chọn THV thì hiện hộp xác nhận và gắn ngay sau khi tạo nháp. */
+  readonly canAssignThv?: boolean;
+  /** Công tắc của văn phòng: Tự động (có quyền ngay) hoặc Cấp tay (chờ Admin). */
+  readonly assignMode?: DmsThvAssignMode;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -106,6 +112,7 @@ export function NewDmsCasePage({
     const title = text('title') || autoCaseTitle(domainLabel, columns, attributes, createdOn);
     const picked = form.elements.namedItem('files');
     const files = picked instanceof HTMLInputElement ? [...(picked.files ?? [])] : [];
+    const thvUserId = text('thua_hanh_vien__id');
     if (text('note')) attributes.note = text('note');
     // SĐT khách hàng (N1): chỉ gửi khi có nhập; không vào sổ.
     if (text('phone')) attributes.so_dien_thoai = text('phone');
@@ -132,6 +139,14 @@ export function NewDmsCasePage({
         );
       dirty.saved();
       if (!json.label) return router.push(cancelHref);
+      // Gắn THV phụ trách (người chọn đã bấm đồng ý ở hộp xác nhận). Lỗi gắn không làm mất bản nháp: trang hồ sơ hiện tình trạng.
+      if (canAssignThv && thvUserId) {
+        await timedFetch(`/api/dms/cases/${json.label}/thv-assignee`, {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ thvUserId, ack: true }),
+        }).catch(() => undefined);
+      }
       // Bản nháp đã có: tải tệp đã chọn. Tải lỗi vẫn vào hồ sơ (tab Tài liệu) để tải lại, không mất bản nháp.
       const up = files.length > 0 ? await uploadUnclassified(json.label, files) : null;
       if (up && up.failed.length > 0) {
@@ -194,7 +209,12 @@ export function NewDmsCasePage({
                   prefix={numberPrefix(domainCode, new Date().getFullYear())}
                 />
               ) : c.key === 'thua_hanh_vien' ? (
-                <ThvCombobox name={c.key} listId="thv-new" options={thvOptions} />
+                <ThvSelect
+                  name={c.key}
+                  options={thvOptions}
+                  canAssign={canAssignThv}
+                  mode={assignMode}
+                />
               ) : (
                 <AttrInput
                   name={c.key}
