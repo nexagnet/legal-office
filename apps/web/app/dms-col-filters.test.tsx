@@ -135,6 +135,92 @@ describe('phễu lọc trên tiêu đề cột', () => {
   });
 });
 
+const sttView = {
+  sort: 'stt',
+  sortDefault: 'stt',
+  sortChanged: false,
+  hideVoid: true,
+  canHideVoid: true,
+};
+
+describe('cột STT: sắp xếp và ẩn hồ sơ đã hủy', () => {
+  it('cách nhìn mặc định không ghi gì lên URL; đổi sang khác mặc định thì ghi hv/sx', () => {
+    render(
+      <DmsColumnFilter domain="vibang" officeId="o" columnId="stt" head="STT" listView={sttView} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Lọc cột Mã hồ sơ/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
+    let url = new URL(push.mock.calls[0]![0] as string, 'http://x');
+    expect(url.searchParams.get('sx')).toBeNull();
+    expect(url.searchParams.get('hv')).toBeNull();
+    push.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: /Lọc cột Mã hồ sơ/ }));
+    fireEvent.change(screen.getByLabelText('Sắp xếp danh sách'), { target: { value: '-stt' } });
+    fireEvent.click(screen.getByLabelText('Ẩn hồ sơ đã hủy'));
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
+    url = new URL(push.mock.calls[0]![0] as string, 'http://x');
+    expect(url.searchParams.get('sx')).toBe('-stt');
+    expect(url.searchParams.get('hv')).toBe('1');
+    expect(url.searchParams.get('p')).toBeNull();
+  });
+
+  it('"Xóa lọc cột" đưa STT về mặc định (hiện lại mặc định ẩn hủy, STT tăng dần)', () => {
+    search = 'sx=cu&hv=1&p=2';
+    render(
+      <DmsColumnFilter
+        domain="vibang"
+        officeId="o"
+        columnId="stt"
+        head="STT"
+        listView={{ ...sttView, sort: 'cu', sortChanged: true, hideVoid: false }}
+      />,
+    );
+    const trigger = screen.getByRole('button', { name: /Lọc cột Mã hồ sơ/ });
+    expect(trigger.getAttribute('data-active')).toBe('true');
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa lọc cột' }));
+    const url = new URL(push.mock.calls[0]![0] as string, 'http://x');
+    expect(url.searchParams.get('sx')).toBeNull();
+    expect(url.searchParams.get('hv')).toBeNull();
+  });
+
+  it('mũi tên cho biết đang sắp theo STT; cột khác không có ô sắp xếp', () => {
+    render(
+      <DmsColumnFilter
+        domain="vibang"
+        officeId="o"
+        columnId="nguoi_yeu_cau"
+        head="Người"
+        listView={sttView}
+      />,
+    );
+    expect(screen.queryByTestId('stt-sort-arrow')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Lọc cột Người yêu cầu/ }));
+    expect(screen.queryByLabelText('Sắp xếp danh sách')).toBeNull();
+  });
+
+  it('URL và bộ lọc đã lưu: hv/sx đi theo, bộ lọc đã lưu cũ vẫn ẩn hồ sơ hủy', () => {
+    const view = { filter: 'chinh-thuc' as const, showVoid: true, sort: '-stt' };
+    const qs = viewToQuery(view);
+    expect(qs.get('hv')).toBe('1');
+    expect(qs.get('sx')).toBe('-stt');
+    expect(parseExtraView({ hv: '1', sx: '-stt' })).toMatchObject({ showVoid: true, sort: '-stt' });
+    expect(parseExtraView({ hv: '0', sx: 'a b' })).toMatchObject({
+      showVoid: undefined,
+      sort: undefined,
+    });
+    expect(parseExtraView({ sx: 'abc' }).sort).toBeUndefined();
+    const saved = viewToSavedParams(view);
+    expect(saved).toMatchObject({ hideVoid: 'false', order: '-stt' });
+    const href = savedParamsToHref('/dms/vi-bang', saved);
+    expect(new URLSearchParams(href.split('?')[1]).get('hv')).toBe('1');
+    expect(new URLSearchParams(href.split('?')[1]).get('sx')).toBe('-stt');
+    const mac = savedParamsToHref('/dms/vi-bang', { status: 'RECORDED' } as never);
+    expect(mac).not.toContain('hv=');
+    expect(viewToSavedParams({ filter: 'chinh-thuc' })).not.toHaveProperty('hideVoid');
+  });
+});
+
 describe('lọc theo cột: báo đang tải', () => {
   function Reporter({ pending }: { readonly pending: boolean }) {
     useReportListBusy(pending);

@@ -17,6 +17,18 @@ import { Button } from './ui/button';
 import { Input, Select } from './ui/field';
 import { useReportListBusy } from './DmsListBusy';
 
+/** Cách nhìn của danh sách chính thức mà cột STT điều khiển (sắp xếp, hồ sơ đã hủy). */
+export interface DmsListView {
+  /** Cách sắp xếp đang dùng (đã tính mặc định): `stt`, `-stt`, `moi`, `cu`, hoặc khóa cột. */
+  readonly sort: string;
+  /** Cách sắp xếp mặc định của danh sách này (không ghi lên URL). */
+  readonly sortDefault: string;
+  readonly sortChanged: boolean;
+  /** Đang ẩn hồ sơ đã hủy; undefined khi nghiệp vụ không có hồ sơ hủy (Văn thư). */
+  readonly hideVoid: boolean | undefined;
+  readonly canHideVoid: boolean;
+}
+
 /** Giá trị có đếm của một cột (ô "chọn nhiều"). Chỉ lấy tập hồ sơ đã ghi sổ của nghiệp vụ; chưa thu hẹp theo bộ lọc khác. */
 function ChoiceList({
   officeId,
@@ -95,11 +107,14 @@ export function DmsColumnFilter({
   officeId,
   columnId,
   head,
+  listView,
 }: {
   readonly domain: string;
   readonly officeId: string;
   readonly columnId: string;
   readonly head: ReactNode;
+  /** Cách nhìn của danh sách chính thức (cột STT mang thêm ô "Sắp xếp" và "Hồ sơ đã hủy"). */
+  readonly listView?: DmsListView;
 }) {
   const fields = COLUMN_FILTERS[domain]?.[columnId];
   const router = useRouter();
@@ -108,14 +123,20 @@ export function DmsColumnFilter({
   const current = parseCols(sp.get('cl') ?? undefined);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<ColFilters>(current);
+  const [dSort, setDSort] = useState<string>(listView?.sort ?? '');
+  const [dHide, setDHide] = useState<boolean>(listView?.hideVoid ?? false);
   const [pending, startTransition] = useTransition();
   useReportListBusy(pending);
+  const isStt = columnId === 'stt' && listView !== undefined;
   if (!fields) return <>{head}</>;
-  const active = fields.some((f) => current[f.key] !== undefined);
+  const sortedHere = isStt && (listView?.sort === 'stt' || listView?.sort === '-stt');
+  const active =
+    fields.some((f) => current[f.key] !== undefined) ||
+    (isStt && (listView?.sortChanged || listView?.hideVoid === false));
   const set = (key: string, patch: Partial<ColFilter>) =>
     setDraft((d) => ({ ...d, [key]: { ...(d[key] ?? {}), ...patch } }));
 
-  function go(raw: ColFilters) {
+  function go(raw: ColFilters, over?: { sort: string; hide: boolean }) {
     // Bản nháp giữ nguyên chữ đang gõ (kể cả dấu cách); chỉ khi áp dụng mới cắt khoảng trắng đầu/cuối và bỏ ô rỗng.
     let next: ColFilters = {};
     for (const [k, v] of Object.entries(raw)) next = withCol(next, k, v);
@@ -123,6 +144,17 @@ export function DmsColumnFilter({
     const v = colsToParam(next);
     if (v) params.set('cl', v);
     else params.delete('cl');
+    if (isStt && listView) {
+      // Mặc định không ghi lên URL: sắp theo mặc định của danh sách (`sortDefault`) và ẩn hồ sơ đã hủy.
+      const sortNow = over ? over.sort : dSort;
+      const hideNow = over ? over.hide : dHide;
+      if (sortNow === '' || sortNow === listView.sortDefault) params.delete('sx');
+      else params.set('sx', sortNow);
+      if (listView.canHideVoid) {
+        if (hideNow) params.delete('hv');
+        else params.set('hv', '1');
+      }
+    }
     params.delete('p');
     const qs = params.toString();
     setOpen(false);
@@ -131,16 +163,34 @@ export function DmsColumnFilter({
   function clearHere() {
     let next = current;
     for (const f of fields!) next = withCol(next, f.key, undefined);
-    go(next);
+    if (isStt && listView) {
+      // "Xóa lọc cột" đưa cột STT về mặc định: sắp theo mặc định và ẩn hồ sơ đã hủy.
+      setDSort(listView.sortDefault);
+      go(next, { sort: listView.sortDefault, hide: true });
+    } else go(next);
   }
 
   return (
     <span className="group/h relative inline-block max-w-full pr-3">
       {head}
+      {sortedHere ? (
+        <span
+          className="ml-1 text-accent"
+          role="img"
+          aria-label={listView?.sort === 'stt' ? 'Sắp xếp tăng dần' : 'Sắp xếp giảm dần'}
+          data-testid="stt-sort-arrow"
+        >
+          {listView?.sort === 'stt' ? '↑' : '↓'}
+        </span>
+      ) : null}
       <Popover.Root
         open={open}
         onOpenChange={(o) => {
-          if (o) setDraft(current);
+          if (o) {
+            setDraft(current);
+            setDSort(listView?.sort ?? '');
+            setDHide(listView?.hideVoid ?? false);
+          }
           setOpen(o);
         }}
       >
@@ -226,6 +276,31 @@ export function DmsColumnFilter({
                 </div>
               );
             })}
+            {isStt && listView ? (
+              <div className="grid gap-1.5">
+                <span className="text-[13px] font-semibold">Sắp xếp</span>
+                <Select
+                  value={dSort || listView.sortDefault}
+                  aria-label="Sắp xếp danh sách"
+                  onChange={(e) => setDSort(e.target.value)}
+                >
+                  <option value="stt">STT tăng dần (như sổ)</option>
+                  <option value="-stt">STT giảm dần</option>
+                  <option value="moi">Mới ghi sổ nhất</option>
+                  <option value="cu">Cũ nhất</option>
+                </Select>
+                {listView.canHideVoid ? (
+                  <label className="flex cursor-pointer items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={dHide}
+                      onChange={(e) => setDHide(e.target.checked)}
+                    />
+                    Ẩn hồ sơ đã hủy
+                  </label>
+                ) : null}
+              </div>
+            ) : null}
             <div className="flex justify-between gap-2">
               <Button type="button" variant="secondary" onClick={clearHere}>
                 Xóa lọc cột
