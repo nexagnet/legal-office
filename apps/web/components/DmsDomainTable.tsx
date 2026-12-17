@@ -7,7 +7,7 @@ import { bookGetter, sttRange, type ListColumn } from '../lib/dms-list-layout';
 import { returnedLabels } from '../lib/dms-list-layout';
 import { EditGrantBadge } from './DmsEditGrant';
 import { ReturnedToggle } from './ReturnedToggle';
-import { DmsColumnFilter } from './DmsColumnFilter';
+import { DmsColumnFilter, type DmsListView } from './DmsColumnFilter';
 import { DataTable } from './ui/data-table';
 
 const headText = (c: ListColumn, sttLabel: string): ReactNode =>
@@ -33,13 +33,14 @@ const headFont = (c: ListColumn): string | undefined => (inBook(c) ? 'font-so' :
 const headOf = (
   c: ListColumn,
   sttLabel: string,
-  ctx?: { readonly domain: string; readonly officeId: string },
+  ctx?: { readonly domain: string; readonly officeId: string; readonly view?: DmsListView },
 ): ReactNode =>
   ctx ? (
     <DmsColumnFilter
       domain={ctx.domain}
       officeId={ctx.officeId}
       columnId={c.id}
+      listView={c.special === 'stt' ? ctx.view : undefined}
       head={headText(c, sttLabel)}
     />
   ) : (
@@ -121,7 +122,11 @@ export function DmsDomainTable({
   /** Có quyền tích "Đã trả kết quả" (thêm tài liệu) ở miền này; máy chủ vẫn kiểm lại. */
   readonly canMarkReturned?: boolean;
   /** Có thì tiêu đề các cột lọc được hiện phễu lọc theo cột (chỉ danh sách chính thức của 4 nghiệp vụ). */
-  readonly filterCtx?: { readonly domain: string; readonly officeId: string };
+  readonly filterCtx?: {
+    readonly domain: string;
+    readonly officeId: string;
+    readonly view?: DmsListView;
+  };
   /** Chế độ Nháp / Đã hủy (Figma 420:1420): chưa có STT, không có dòng sổ, thao tác riêng. */
   readonly draft?: { readonly kind: 'nhap' | 'da-huy'; readonly userId: string | undefined };
   readonly rows: readonly DmsSearchCase[];

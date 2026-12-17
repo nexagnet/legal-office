@@ -130,4 +130,66 @@ describe('trang danh sách hồ sơ DMS dùng lọc và phân trang ở cơ sở
     expect(screen.queryByText('Việc còn dở')).toBeNull();
     expect(screen.getByText(/Chính thức/)).toBeTruthy();
   });
+
+  it('mặc định ẩn hồ sơ đã hủy và sắp theo STT tăng dần; có lối hiện lại hồ sơ hủy', async () => {
+    const urls = stubApi(2);
+    render(
+      await DmsDomainPage({
+        params: Promise.resolve({ domain: 'vi-bang' }),
+        searchParams: Promise.resolve({}),
+      }),
+    );
+    const page = urls.find((u) => u.includes('case-search') && u.includes('limit=10'))!;
+    expect(page).toContain('hideVoid=true');
+    expect(page).toContain('order=stt');
+    expect(urls.find((u) => u.includes('case-facet-counts'))).toContain('hideVoid=true');
+    // Số hồ sơ khớp ở chip trạng thái không bị ảnh hưởng (đếm cả hồ sơ ghi sổ).
+    expect(
+      urls
+        .filter((u) => u.includes('case-search') && u.includes('limit=1&'))
+        .every((u) => !u.includes('hideVoid')),
+    ).toBe(true);
+    expect(screen.getByText(/Đang ẩn hồ sơ đã hủy/)).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'Hiện cả hồ sơ đã hủy' }).getAttribute('href'),
+    ).toContain('hv=1');
+    expect(screen.getByTestId('stt-sort-arrow').textContent).toBe('↑');
+    // Chưa đổi gì so với mặc định thì không có chip "Đang lọc".
+    expect(screen.queryByRole('group', { name: 'Đang lọc' })).toBeNull();
+    const exp = screen.getByRole('link', { name: 'Xuất Excel (đang lọc)' }).getAttribute('href')!;
+    expect(exp).toContain('hideVoid=true');
+    expect(exp).toContain('order=stt');
+    expect(exp).not.toContain('sort=');
+  });
+
+  it('hv=1 hiện hồ sơ hủy, sx đổi cách sắp; có chip và nút bỏ', async () => {
+    const urls = stubApi(2);
+    render(
+      await DmsDomainPage({
+        params: Promise.resolve({ domain: 'vi-bang' }),
+        searchParams: Promise.resolve({ hv: '1', sx: 'cu' }),
+      }),
+    );
+    const page = urls.find((u) => u.includes('case-search') && u.includes('limit=10'))!;
+    expect(page).toContain('hideVoid=false');
+    expect(page).not.toContain('order=');
+    expect(page).toContain('sort=oldest');
+    expect(screen.getByRole('link', { name: 'Bỏ bộ lọc Hiện cả hồ sơ đã hủy' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Bỏ bộ lọc Sắp xếp: cũ nhất' })).toBeTruthy();
+    expect(screen.queryByText(/Đang ẩn hồ sơ đã hủy/)).toBeNull();
+    expect(screen.queryByTestId('stt-sort-arrow')).toBeNull();
+  });
+
+  it('Văn thư và danh sách nháp không bị ép ẩn hồ sơ hủy hay sắp theo STT', async () => {
+    const urls = stubApi(2);
+    render(
+      await DmsDomainPage({
+        params: Promise.resolve({ domain: 'van-ban-den' }),
+        searchParams: Promise.resolve({}),
+      }),
+    );
+    const page = urls.find((u) => u.includes('case-search') && u.includes('limit=10'))!;
+    expect(page).not.toContain('hideVoid');
+    expect(page).not.toContain('order=');
+  });
 });

@@ -87,6 +87,13 @@ const filterShape = {
   fb: z.string().min(1).max(200).optional(),
   /** Lọc theo cột (0131), xem `colsParam`. */
   cols: colsParam.optional(),
+  /** Bỏ hồ sơ đã hủy khỏi danh sách (0164). Không có = hiện cả hồ sơ đã hủy, như trước. */
+  hideVoid: bool.optional(),
+  /** Sắp xếp theo cột (0164): khóa cột, thêm dấu `-` phía trước để giảm dần, ví dụ `stt` hoặc `-stt`. Chỉ đi với `offset` (không dùng `cursor`). */
+  order: z
+    .string()
+    .regex(/^-?[a-z0-9_]{1,40}$/)
+    .optional(),
 };
 
 export type CaseFilters = z.infer<z.ZodObject<typeof filterShape>>;
@@ -116,6 +123,9 @@ export const extraArg = (f: CaseFilters): string | null => {
   if (f.fa) e.fa = f.fa;
   if (f.fb) e.fb = f.fb;
   if (f.cols && Object.keys(f.cols).length > 0) e.cols = f.cols;
+  if (f.hideVoid !== undefined) e.hide_void = f.hideVoid;
+  if (f.order)
+    e.order = { k: f.order.replace(/^-/, ''), d: f.order.startsWith('-') ? 'desc' : 'asc' };
   return Object.keys(e).length > 0 ? JSON.stringify(e) : null;
 };
 
@@ -168,6 +178,8 @@ export class DmsBrowseController {
         .strict(),
       query,
     );
+    if (q.cursor !== undefined && q.order)
+      return { rows: [], nextCursor: null, total: 0, totalCapped: false, invalidCursor: true };
     if (q.cursor !== undefined && !/^\d{4}-\d{2}-\d{2}T[\d:.]+\+00\|[0-9a-f-]{36}$/.test(q.cursor))
       return { rows: [], nextCursor: null, total: 0, totalCapped: false, invalidCursor: true };
     const rows = await this.repo.rows<SearchRow>(a.tenantId, 'dms_search_cases', [

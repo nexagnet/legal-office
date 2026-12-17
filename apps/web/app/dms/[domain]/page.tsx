@@ -85,6 +85,8 @@ export default async function DmsDomainPage({
     mo?: string;
     tra?: string;
     ky?: string;
+    hv?: string;
+    sx?: string;
   }>;
 }) {
   const domain = domainBySlug((await params).domain);
@@ -132,7 +134,16 @@ export default async function DmsDomainPage({
   const hasRange = Boolean(range.from || range.to);
   // Thừa hành viên, việc còn dở, đã trả chỉ áp cho bốn nghiệp vụ; hai bộ sau chỉ ở danh sách chính thức (nháp không có).
   const recordedView = filter !== 'nhap' && filter !== 'da-huy';
+  // Danh sách chính thức của 4 nghiệp vụ mặc định ẨN hồ sơ đã hủy và sắp theo STT tăng dần như sổ (chủ dự án chốt 17/12/2026);
+  // người dùng đổi được ở ô phễu của cột STT (`hv=1` hiện hồ sơ hủy, `sx` đổi cách sắp). Văn thư giữ "mới ghi sổ trước".
+  const hasVoidRule = recordedView && !vanThu;
+  const sortDefault = hasVoidRule ? 'stt' : 'moi';
+  const sortNow = extra.sort ?? sortDefault;
+  const hideVoid = hasVoidRule ? !extra.showVoid : undefined;
   const search = {
+    hideVoid,
+    order: sortNow === 'moi' || sortNow === 'cu' ? undefined : sortNow,
+    sort: sortNow === 'cu' ? ('oldest' as const) : undefined,
     from: range.from,
     to: range.to,
     thv: vanThu ? undefined : extra.thv,
@@ -245,6 +256,8 @@ export default async function DmsDomainPage({
     fa: search.fa,
     fb: search.fb,
     cols: search.cols,
+    showVoid: hasVoidRule ? extra.showVoid : undefined,
+    sort: extra.sort && extra.sort !== sortDefault ? extra.sort : undefined,
     tu: range.tu,
     den: range.den,
     ky: range.ky,
@@ -346,6 +359,8 @@ export default async function DmsDomainPage({
             {colsToParam(search.cols) ? (
               <input type="hidden" name="cl" value={colsToParam(search.cols)} />
             ) : null}
+            {view.showVoid ? <input type="hidden" name="hv" value="1" /> : null}
+            {view.sort ? <input type="hidden" name="sx" value={view.sort} /> : null}
             <DmsFilterFields
               view={view}
               range={range}
@@ -427,7 +442,23 @@ export default async function DmsDomainPage({
               sttLabel={sttLabel}
               draft={draftKind ? { kind: draftKind, userId } : undefined}
               canMarkReturned={canAddDocument(permissions, domain.code)}
-              filterCtx={draftKind ? undefined : { domain: domain.code, officeId }}
+              filterCtx={
+                draftKind
+                  ? undefined
+                  : {
+                      domain: domain.code,
+                      officeId,
+                      view: hasVoidRule
+                        ? {
+                            sort: sortNow,
+                            sortDefault,
+                            sortChanged: sortNow !== sortDefault,
+                            hideVoid,
+                            canHideVoid: true,
+                          }
+                        : undefined,
+                    }
+              }
               tableKey={`DmsDomainTable-${domain.code}${draftKind ? '-nhap' : ''}`}
             />
           </DmsListBusy>
@@ -470,6 +501,13 @@ export default async function DmsDomainPage({
                   : `chính thức năm ${year}`
             }.`}
             {footNote ? ` ${footNote}` : null}
+            {hideVoid ? (
+              <>
+                {' '}
+                Đang ẩn hồ sơ đã hủy.{' '}
+                <Link href={viewHref(base, { ...view, showVoid: true })}>Hiện cả hồ sơ đã hủy</Link>
+              </>
+            ) : null}
           </p>
           {pageCount > 1 ? (
             <nav aria-label="Phân trang" className="dms-pager">

@@ -220,6 +220,57 @@ describe.skipIf(!ADMIN_URL)('DMS duyệt/lọc hồ sơ qua HTTP (PostgreSQL)', 
     expect(seen.size).toBe(25);
   });
 
+  it('ẩn hồ sơ đã hủy và sắp theo STT: qua HTTP, đếm khớp, order không đi với cursor, tham số lạ bị từ chối', async () => {
+    for (const [n, voided] of [
+      ['010', false],
+      ['002', true],
+      ['002', false],
+    ] as const) {
+      const r = await owner.query(
+        `INSERT INTO dms_case_files (tenant_id, office_id, domain, title, attributes, status, created_by, created_at, recorded_by, recorded_at, branch_id, case_number)
+         VALUES ($1,$2,'xacminh',$3,'{}','RECORDED',$4,now(),$4,now(),$5,$6) RETURNING id`,
+        [T, OFF, `XM ${n}${voided ? ' hủy' : ''}`, U.admin, B1, `${n}/2026/XM-TPL`],
+      );
+      if (voided)
+        await owner.query(
+          `INSERT INTO dms_case_voids (tenant_id, case_id, voided_by, reason) VALUES ($1,$2,$3,'thử')`,
+          [T, r.rows[0].id, U.admin],
+        );
+    }
+    const base_ = { domain: 'xacminh', status: 'RECORDED' };
+    const all = await api('GET', `/dms/case-search?${q(base_)}`, U.admin);
+    expect(all.json.total).toBe(3);
+    const r = await api(
+      'GET',
+      `/dms/case-search?${q({ ...base_, hideVoid: true, order: 'stt' })}`,
+      U.admin,
+    );
+    expect(r.status).toBe(200);
+    expect(r.json.total).toBe(2);
+    expect(r.json.rows.map((x: Json) => x.case_number)).toEqual([
+      '002/2026/XM-TPL',
+      '010/2026/XM-TPL',
+    ]);
+    const d = await api('GET', `/dms/case-search?${q({ ...base_, order: '-stt' })}`, U.admin);
+    expect(d.json.rows.map((x: Json) => x.case_number)[0]).toBe('010/2026/XM-TPL');
+    const withCursor = await api(
+      'GET',
+      `/dms/case-search?${q({ ...base_, order: 'stt', cursor: '2026-01-01T00:00:00.000000+00|' + id() })}`,
+      U.admin,
+    );
+    expect(withCursor.json).toMatchObject({ rows: [], invalidCursor: true });
+    expect(
+      (await api('GET', `/dms/case-search?${q({ ...base_, order: 'A b' })}`, U.admin)).status,
+    ).toBe(400);
+    // Facet đếm cùng bộ lọc: hồ sơ hủy không được tính khi ẩn.
+    const f = await api(
+      'GET',
+      `/dms/case-facet-counts?${q({ ...base_, hideVoid: true })}`,
+      U.admin,
+    );
+    expect(f.json.creator).toEqual([{ value: U.admin, label: 'Người admin', n: 2 }]);
+  });
+
   it('tham số sai bị từ chối; con trỏ lạ trả rỗng; người không quyền không thấy gì', async () => {
     expect((await api('GET', `/dms/case-search?${q({ scan: 'bogus' })}`, U.reader)).status).toBe(
       400,

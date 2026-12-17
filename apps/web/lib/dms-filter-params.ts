@@ -45,6 +45,15 @@ export interface DmsView {
   readonly fb?: string;
   /** Lọc theo cột (migration 0131): khóa ô sổ -> bộ lọc; trên URL là `cl` (JSON). */
   readonly cols?: ColFilters;
+  /**
+   * Hiện cả hồ sơ đã hủy (migration 0164). Mặc định (không có) là ẨN hồ sơ đã hủy ở danh sách chính thức; trên URL là `hv=1`.
+   */
+  readonly showVoid?: boolean;
+  /**
+   * Cách sắp xếp người dùng đã chọn (URL `sx`): khóa cột, thêm `-` phía trước để giảm dần (`stt`, `-stt`), hoặc `moi` / `cu`
+   * (ghi sổ mới / cũ nhất). Không có = mặc định của danh sách (4 nghiệp vụ: theo STT tăng dần như sổ; Văn thư: mới ghi sổ trước).
+   */
+  readonly sort?: string;
   /** Khoảng ngày giờ tự chọn (`YYYY-MM-DDTHH:mm`, giờ Việt Nam). */
   readonly tu?: string;
   readonly den?: string;
@@ -72,6 +81,8 @@ export function parseExtraView(sp: Readonly<Record<string, string | string[] | u
   fa?: string;
   fb?: string;
   cols: ColFilters;
+  showVoid?: boolean;
+  sort?: string;
 } {
   const raw = sp.thv === undefined ? [] : Array.isArray(sp.thv) ? sp.thv : sp.thv.split(',');
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -90,7 +101,15 @@ export function parseExtraView(sp: Readonly<Record<string, string | string[] | u
     fa: text(sp.fa),
     fb: text(sp.fb),
     cols: parseCols(sp.cl),
+    showVoid: sp.hv === '1' ? true : undefined,
+    sort: parseSort(sp.sx),
   };
+}
+
+/** Cách sắp xếp hợp lệ: `moi`, `cu` hoặc khóa cột (có thể có `-` phía trước); lạ thì bỏ (về mặc định). */
+export function parseSort(raw: string | string[] | undefined): string | undefined {
+  const x = Array.isArray(raw) ? raw[0] : raw;
+  return x && /^(moi|cu|-?[a-z0-9_]{1,40})$/.test(x) ? x : undefined;
 }
 
 /** Cách nhìn -> chuỗi truy vấn của trang (mọi bộ lọc, kể cả trang `p`). `drop` bỏ một vài khóa (chip ×). */
@@ -115,6 +134,8 @@ export function viewToQuery(
   put('fa', v.fa);
   put('fb', v.fb);
   if (!drop.has('cl')) put('cl', colsToParam(v.cols));
+  if (v.showVoid && !drop.has('hv')) qs.set('hv', '1');
+  if (!drop.has('sx')) put('sx', v.sort);
   if (v.ky) put('ky', v.ky);
   else {
     put('tu', v.tu);
@@ -153,6 +174,9 @@ export function viewToSavedParams(v: DmsView): DmsSavedParams {
   if (v.fb) out.fb = v.fb;
   const cols = colsToParam(v.cols);
   if (cols) out.cols = cols;
+  // Mặc định là ẩn hồ sơ đã hủy: chỉ lưu khi người dùng chọn hiện (bộ lọc đã lưu từ trước không có khóa này vẫn ẩn).
+  if (v.showVoid) out.hideVoid = 'false';
+  if (v.sort) out.order = v.sort;
   if (v.ky) out.ky = v.ky;
   else {
     if (v.tu) out.tu = v.tu;
@@ -199,6 +223,8 @@ export function savedParamsToHref(base: string, p: DmsSavedParams): string {
     fa: typeof p.fa === 'string' ? p.fa : undefined,
     fb: typeof p.fb === 'string' ? p.fb : undefined,
     cols: asCols(p.cols),
+    showVoid: asBool(p.hideVoid) === false ? true : undefined,
+    sort: parseSort(asText(p.order)),
     ky: asText(p.ky),
     tu: asText(p.tu),
     den: asText(p.den),
