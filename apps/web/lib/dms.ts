@@ -210,6 +210,8 @@ export interface DmsCaseDetail extends DmsCaseRow {
   readonly edit_grant?: DmsEditGrant | null;
   /** Vị trí dòng sổ khi xem chi tiết: `newest` | `middle` (chưa xóa), `noted` | `removed` | `replaced` (đã xóa). */
   readonly book_slot?: string | null;
+  /** Chi nhánh của hồ sơ (null: chưa gắn, chỉ còn ở dữ liệu cũ). */
+  readonly branch_name?: string | null;
 }
 
 export interface DmsDocumentRow {

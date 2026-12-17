@@ -127,6 +127,18 @@ describe('NewDmsCasePage (Figma "Tạo hồ sơ")', () => {
     expect(createBodyOf(spy).branchId).toBe('b2');
   });
 
+  it('một chi nhánh: không có ô chọn, vẫn hiện tên chi nhánh ở mục C và không gửi branchId', async () => {
+    const spy = mockApi([{ id: 'b1', name: 'Trụ sở chính' }]);
+    view();
+    const line = await screen.findByTestId('single-branch');
+    expect(line.textContent).toContain('Trụ sở chính');
+    expect(screen.queryByLabelText('Chi nhánh')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Tên hồ sơ'), { target: { value: 'A' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(createBodyOf(spy).branchId).toBeUndefined();
+  });
+
   it('lỗi từ máy chủ hiện bằng tiếng Việt và không chuyển trang', async () => {
     mockApi([], 400, {});
     view();
