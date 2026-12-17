@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { AdminBanner } from '../../components/admin-banner';
+import { InboxList } from '../../components/InboxList';
 import { NotificationList } from '../../components/NotificationList';
 import { TabNav } from '../../components/ui/tab-nav';
 import {
@@ -8,6 +9,7 @@ import {
   loadNotifications,
   parseTab,
 } from '../../lib/notifications';
+import { loadInbox, loadMailPrefs } from '../../lib/inbox';
 import { currentSession, requestCookie } from '../../lib/server';
 
 export const dynamic = 'force-dynamic';
@@ -33,13 +35,29 @@ export default async function NotificationsPage({
   }
   const tab = parseTab((await searchParams).tab);
   const officeId = session.branches[0]?.officeId ?? session.memberships[0]?.officeId;
-  const all = officeId ? await loadNotifications(await requestCookie(), officeId) : [];
+  const cookie = await requestCookie();
+  const [all, inbox, prefs] = await Promise.all([
+    officeId ? loadNotifications(cookie, officeId) : Promise.resolve([] as const),
+    officeId ? loadInbox(cookie, officeId) : Promise.resolve('error' as const),
+    officeId ? loadMailPrefs(cookie, officeId) : Promise.resolve(null),
+  ]);
   return (
     <section aria-labelledby="t">
-      <AdminBanner title="Thông báo" sub="Nhắc hạn từ các hồ sơ bạn được xem." />
+      <AdminBanner title="Thông báo" sub="Việc được giao, duyệt, thay đổi tài khoản và nhắc hạn." />
       <h1 id="t" className="sr-only">
         Thông báo
       </h1>
+      {officeId ? (
+        inbox === 'error' ? (
+          <div className="state" role="alert">
+            <h2>Không tải được thông báo</h2>
+            <p>Vui lòng thử lại sau.</p>
+          </div>
+        ) : (
+          <InboxList items={inbox.items} officeId={officeId} prefs={prefs} />
+        )
+      ) : null}
+      <h2 className="mt-6">Nhắc hạn</h2>
       {all === 'error' || !officeId ? (
         <div className="state" role="alert">
           <h2>Không tải được thông báo</h2>

@@ -43,6 +43,8 @@ interface Props {
   readonly signedIn?: boolean;
   /** Số hiện ở huy hiệu cạnh mục menu, theo `slug`; thiếu hoặc 0 thì không hiện. */
   readonly badges?: Readonly<Record<string, number>>;
+  /** Số thông báo trong ứng dụng chưa đọc (chấm trên chuông). */
+  readonly unreadNotifications?: number;
   /** Có giá trị thì huy hiệu Hộp duyệt được nạp ở trình duyệt sau khi trang đã hiện, không chặn khung. */
   /** Vai hiển thị ở thẻ người dùng cuối thanh bên (không phải nguồn quyền). */
   readonly roleLabel?: string | null;
@@ -380,6 +382,7 @@ export function AppShell({
   tenantName,
   signedIn = false,
   badges: initialBadges = {},
+  unreadNotifications = 0,
   roleLabel = null,
   userName = null,
   userId = null,
@@ -529,10 +532,14 @@ export function AppShell({
               <Link
                 href="/thong-bao"
                 className="appbar-icon"
-                aria-label={badges['dms-trinh-duyet'] ? 'Thông báo: có việc đang chờ' : 'Thông báo'}
+                aria-label={
+                  badges['dms-trinh-duyet'] || unreadNotifications
+                    ? 'Thông báo: có việc đang chờ'
+                    : 'Thông báo'
+                }
               >
                 <Bell aria-hidden="true" />
-                {badges['dms-trinh-duyet'] ? (
+                {badges['dms-trinh-duyet'] || unreadNotifications ? (
                   <span className="appbar-dot" aria-hidden="true" />
                 ) : null}
               </Link>

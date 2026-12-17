@@ -17,6 +17,7 @@ import './admin-figma.css';
 import { ROLE_LABEL, visibleNav } from './nav';
 import { loadMyDmsPermissions } from '../lib/dms';
 import { loadPendingSubmissionCount } from '../lib/dms-submissions';
+import { loadInboxUnread } from '../lib/inbox';
 import { loadOfficeName } from '../lib/office-name';
 import { currentSession, requestCookie } from '../lib/server';
 import { EthvBridge } from '../components/EthvBridge';
@@ -49,7 +50,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // Ba lần hỏi API dưới đây không phụ thuộc nhau nên chạy song song (trước đây nối đuôi: mỗi lần tải trang chờ cộng dồn).
   // Huy hiệu "Trình / Duyệt" chỉ có nghĩa với Admin (người duyệt); lỗi tải thì coi như 0, không làm hỏng khung trang.
   // Tên văn phòng lấy từ Cài đặt văn phòng (không dùng biến môi trường), để đổi tên là thấy ngay.
-  const [myPermissions, pendingSubmissions, officeName] = await Promise.all([
+  const [myPermissions, pendingSubmissions, officeName, unreadNotifications] = await Promise.all([
     officeId && needsPermissions
       ? loadMyDmsPermissions(cookie, officeId)
       : Promise.resolve([] as string[]),
@@ -59,6 +60,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     officeId && session.status === 'authenticated'
       ? loadOfficeName(cookie, officeId)
       : Promise.resolve(null),
+    officeId && session.status === 'authenticated'
+      ? loadInboxUnread(cookie, officeId)
+      : Promise.resolve(0),
   ]);
   const allItems =
     session.status === 'authenticated'
@@ -95,6 +99,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           }
           officeId={officeId ?? null}
           badges={pendingSubmissions ? { 'dms-trinh-duyet': pendingSubmissions } : undefined}
+          unreadNotifications={unreadNotifications}
           logo={session.status === 'authenticated' ? (session.logo ?? null) : null}
           signedIn={session.status === 'authenticated'}
           userName={session.status === 'authenticated' ? (session.displayName ?? null) : null}

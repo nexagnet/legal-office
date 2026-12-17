@@ -39,6 +39,7 @@ import { ServiceOfDocumentsController } from './service-of-documents/service-of-
 import { OfficeController } from './office/office.controller';
 import { ThvCardsController } from './office/thv-cards.controller';
 import { MailSettingsController } from './reminders/mail-settings.controller';
+import { NotifyController } from './notify/notify.controller';
 import { VerificationController } from './verification/verification.controller';
 import { VibangIntakeController } from './vibang/vibang-intake.controller';
 import { FILE_STORE, type FileStore } from './storage/file-store';
@@ -88,6 +89,7 @@ export class AppModule {
         OfficeController,
         ThvCardsController,
         MailSettingsController,
+        NotifyController,
         FormsController,
         DmsAmendmentsController,
         DmsActivityController,
