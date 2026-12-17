@@ -102,7 +102,7 @@ Căn cứ: tài liệu quyết định "Phương án bộ lọc hồ sơ cho 4 n
 - API: `/dms/case-search` (và các điểm dùng `filterShape`) nhận `hideVoid=true|false` và `order=stt|-stt`; không có hai tham số này thì hành vi như cũ.
 - Web: URL `hv=1` hiện cả hồ sơ đã hủy, `sx=-stt|moi|cu` đổi cách sắp (không có = mặc định); đổi ở phễu của cột STT. Bộ lọc đã lưu từ trước không có khóa mới nên mở ra vẫn ở mặc định. Chip trạng thái (Chính thức/Nháp/Đã hủy) vẫn đếm đủ hồ sơ ghi sổ, không trừ hồ sơ hủy.
 
-## Lọc cột theo giá trị có sẵn (migration 0166, 17/12/2026)
+## Lọc cột theo giá trị có sẵn (migration 0167, 17/12/2026)
 
 - Ô phễu của mọi cột chữ mở ra danh sách giá trị đang có (kiểu "Lọc theo giá trị" của Google Bảng tính): ô tìm trong danh sách, Chọn tất cả / Bỏ chọn, số hồ sơ từng giá trị, dòng "(Trống)". Số đếm tính trên đúng bộ lọc đang áp của danh sách trừ chính cột đó (năm, hồ sơ hủy, các cột khác), nên khớp với danh sách. Giá trị đã chọn nhưng không còn nằm trong 50 giá trị đầu vẫn hiện ở đầu danh sách để bỏ chọn được.
 - DB: bộ lọc cột nhận thêm `nul: true` (kèm ô trống; đi với `in` là hợp OR, đứng một mình chỉ lấy ô trống); `dms_col_values` thêm một dòng `value = ''` là số hồ sơ có ô trống (chỉ khi không gõ tìm chữ). Chỉ vá hai hàm, không đổi dữ liệu chỉ mục.

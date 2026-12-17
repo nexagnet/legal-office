@@ -11,7 +11,7 @@ DECLARE
 BEGIN
   SELECT p.oid INTO r FROM pg_proc p JOIN pg_namespace ns ON ns.oid = p.pronamespace
    WHERE ns.nspname = current_schema() AND p.proname = 'dms_ci_where';
-  IF r.oid IS NULL THEN RAISE EXCEPTION '0165: không tìm thấy dms_ci_where'; END IF;
+  IF r.oid IS NULL THEN RAISE EXCEPTION '0167: không tìm thấy dms_ci_where'; END IF;
   def := pg_get_functiondef(r.oid);
   patched := replace(def, $o$        IF jsonb_typeof(cv->'in') = 'array' AND jsonb_array_length(cv->'in') > 0 THEN
           w := w || format(' AND ci.cols->>%L = ANY(%L::text[])', ck, ARRAY(SELECT jsonb_array_elements_text(cv->'in')));
@@ -21,7 +21,7 @@ BEGIN
                            ARRAY(SELECT jsonb_array_elements_text(CASE WHEN jsonb_typeof(cv->'in') = 'array' THEN cv->'in' ELSE '[]'::jsonb END)),
                            CASE WHEN cv->'nul' = 'true'::jsonb THEN format(' OR btrim(coalesce(ci.cols->>%L, '''')) = ''''', ck) ELSE '' END);
         END IF;$n$);
-  IF patched = def THEN RAISE EXCEPTION '0165: không vá được dms_ci_where'; END IF;
+  IF patched = def THEN RAISE EXCEPTION '0167: không vá được dms_ci_where'; END IF;
   EXECUTE patched;
 END $$;
 
