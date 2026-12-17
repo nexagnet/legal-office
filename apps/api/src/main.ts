@@ -6,6 +6,7 @@ import { resolverFromEnv } from './http/actor';
 import { fileStoreFromEnv } from './storage/file-store';
 import { loadEthvSigner } from './dms/ethv-ticket';
 import { startReminderSchedule } from './reminders/reminder-schedule';
+import { startMailQueue } from './notify/mail-queue';
 import { startScanPurgeSchedule } from './dms/scan-purge';
 import { rateLimit, rateRulesFromEnv, securityHeaders } from './http/hardening';
 
@@ -45,6 +46,12 @@ async function bootstrap(): Promise<void> {
     const stop = startReminderSchedule(pool, process.env, console);
     process.once('SIGTERM', stop);
     process.once('SIGINT', stop);
+  }
+  // Hàng đợi thư (thông báo tài khoản, việc hồ sơ). Mặc định bật; chưa có SMTP thì chỉ bỏ qua thư và ghi log.
+  if (process.env.MAIL_QUEUE !== 'off') {
+    const stopMail = startMailQueue(pool, process.env, console);
+    process.once('SIGTERM', stopMail);
+    process.once('SIGINT', stopMail);
   }
   // Dọn file scan đã xóa quá 30 ngày khỏi kho (N6). Cần kho tệp; thiếu thì không bật được.
   if (process.env.SCAN_PURGE_SCHEDULE === 'on') {
