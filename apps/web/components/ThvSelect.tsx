@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { DmsThvAssignMode, DmsThvOption } from '../lib/dms';
 import { ConfirmModal } from './ui/confirm-modal';
+import { Select } from './ui/field';
 
 /** Chữ ghi vào sổ khi chọn một THV: "Họ tên (số thẻ: N)" (không có Thẻ thì chỉ họ tên). */
 export const thvLedgerText = (o: DmsThvOption): string => o.ledgerText ?? o.label;
@@ -60,7 +61,7 @@ export function ThvSelect({
 
   return (
     <>
-      <select value={value} onChange={(e) => change(e.target.value)} className="font-so">
+      <Select value={value} onChange={(e) => change(e.target.value)} className="font-so">
         <option value="">— Chưa chọn —</option>
         {initial === LEGACY ? (
           <option value={LEGACY}>{defaultValue} (chữ nhập tay cũ)</option>
@@ -70,7 +71,7 @@ export function ThvSelect({
             {thvOptionText(o)}
           </option>
         ))}
-      </select>
+      </Select>
       <input type="hidden" name={name} value={ledger} />
       <input type="hidden" name={`${name}__id`} value={picked?.userId ?? ''} />
       <ConfirmModal
