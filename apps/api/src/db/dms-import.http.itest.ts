@@ -120,6 +120,10 @@ describe.skipIf(!ADMIN_URL)('Nhập Tống đạt từ Excel (PostgreSQL)', () =
         `INSERT INTO dms_group_permissions (tenant_id, group_id, permission) VALUES ($1,$2,$3)`,
         [T, g, `tongdat.${x}.own`],
       );
+    await owner.query(
+      `INSERT INTO dms_group_permissions (tenant_id, group_id, permission) VALUES ($1,$2,'dms.book.export')`,
+      [T, g],
+    );
     // `other` chỉ được nhập Vi bằng: không có quyền tạo hồ sơ Tống đạt.
     const g2 = (
       await owner.query(

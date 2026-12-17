@@ -257,9 +257,11 @@ Tab **Lịch sử hồ sơ** liệt kê, mới nhất trước: thời gian, ng�
 ## 10. Xuất sổ nghiệp vụ
 
 - Vào **Xuất sổ nghiệp vụ** (thanh bên) hoặc bấm **Xuất sổ S-0x** ở danh sách.
-- Chọn sổ, năm; xem trước PDF theo đúng mẫu Phụ lục I (bìa, trang ruột) hoặc tải CSV/Excel.
+- Chọn sổ, năm; xem trước PDF theo đúng mẫu Phụ lục I (bìa, trang ruột) hoặc tải CSV/Excel/Word.
 - Sổ điện tử vẫn **phải in hằng tháng, đóng quyển, giáp lai** theo TT 08/2026 (Điều 37). Mẫu sổ mới bắt buộc từ 01/01/2027.
-- Sổ chỉ gồm hồ sơ **đã ghi sổ** trong phạm vi chi nhánh bạn được xem.
+- Sổ chỉ gồm hồ sơ **đã ghi sổ**. Người có quyền **Xuất sổ nghiệp vụ** (mặc định: Admin, nhóm Văn thư) thấy và tải **đủ mọi dòng** của cả văn phòng, mọi chi nhánh, vì sổ để in nộp Sở. Hồ sơ hủy giữa sổ vẫn hiện một dòng ghi "hủy".
+- Nếu sổ thiếu dòng (thiếu STT), trang xem trước báo đỏ kèm các STT thiếu; kiểm tra lại trước khi in nộp.
+- Bạn **không có** quyền Xuất sổ nghiệp vụ: chỉ xem trước các dòng bạn được xem, có dòng cảnh báo "chưa đầy đủ, không dùng để nộp", các nút in/tải bị mờ. Nhờ Admin cấp quyền ở **Nhóm quyền** nếu bạn phụ trách in sổ.
 
 ## 11. Trình / Duyệt
 

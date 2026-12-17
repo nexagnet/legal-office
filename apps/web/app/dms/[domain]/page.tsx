@@ -12,6 +12,7 @@ import { NewDmsCaseButton } from '../../../components/NewDmsCaseButton';
 import { PdfPrintButton } from '../../../components/PdfPrintButton';
 import { Button } from '../../../components/ui/button';
 import { TabNav } from '../../../components/ui/tab-nav';
+import { NO_EXPORT_HINT } from '../../../lib/permission-model';
 import {
   BOOK_OF_DOMAIN,
   VAN_THU_DOMAINS,
@@ -19,6 +20,7 @@ import {
   DMS_TAB_LABEL,
   activeDmsFilter,
   canAddDocument,
+  canExportBook,
   canDraft,
   domainBySlug,
   type DmsBookRow as BookRowT,
@@ -291,10 +293,16 @@ export default async function DmsDomainPage({
         </nav>
         <div className="dms-title-actions">
           {vanThu ? (
-            <PdfPrintButton
-              variant="secondary"
-              url={`/api/dms/books/${bookCode}?officeId=${officeId}&year=${year}&format=pdf`}
-            />
+            canExportBook(permissions) ? (
+              <PdfPrintButton
+                variant="secondary"
+                url={`/api/dms/books/${bookCode}?officeId=${officeId}&year=${year}&format=pdf`}
+              />
+            ) : (
+              <Button type="button" variant="secondary" disabled title={NO_EXPORT_HINT}>
+                Xuất PDF để in
+              </Button>
+            )
           ) : (
             <Button asChild variant="secondary" className="min-h-10 px-4 font-semibold">
               <Link className="no-underline" href={`/dms/so/${bookCode.toLowerCase()}`}>
@@ -400,11 +408,17 @@ export default async function DmsDomainPage({
               </summary>
               <div className="dms-pop-body dms-menu">
                 {vanThu ? (
-                  <a
-                    href={`/api/dms/books/${bookCode}?officeId=${officeId}&year=${year}&format=csv`}
-                  >
-                    Xuất sổ {bookCode} (CSV)
-                  </a>
+                  canExportBook(permissions) ? (
+                    <a
+                      href={`/api/dms/books/${bookCode}?officeId=${officeId}&year=${year}&format=csv`}
+                    >
+                      Xuất sổ {bookCode} (CSV)
+                    </a>
+                  ) : (
+                    <span aria-disabled="true" title={NO_EXPORT_HINT} className="opacity-50">
+                      Xuất sổ {bookCode} (CSV): {NO_EXPORT_HINT}
+                    </span>
+                  )
                 ) : (
                   <Link href={`/dms/so/${bookCode.toLowerCase()}`}>Xuất {bookCode}</Link>
                 )}

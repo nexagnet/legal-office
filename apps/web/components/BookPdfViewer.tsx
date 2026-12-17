@@ -2,6 +2,7 @@
 
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { NO_EXPORT_HINT } from '../lib/permission-model';
 import { fetchPdfBlob, printPdfBlob } from '../lib/print-pdf';
 import { Button } from './ui/button';
 
@@ -84,17 +85,24 @@ function PdfPage({
 }
 
 /**
- * Khung xem trước sổ = chính file PDF sẽ in: dựng bằng pdf.js từ API nên bìa 1, bìa 2 và bảng
- * giống hệt bản in (A4 ngang, không thanh cuộn ngang). Nút in dùng cùng blob đã tải.
+ * Khung xem trước sổ: dựng bằng pdf.js từ `pdfUrl` (bản xem trước, không ghi nhật ký xuất) nên bìa 1, bìa 2 và bảng
+ * giống bản in (A4 ngang, không thanh cuộn ngang). In và tải dùng `exportUrl` (bản XUẤT, ghi nhật ký, luôn đủ dòng).
+ * Không có quyền xuất (`canExport` = false): hai nút in/tải mờ kèm lời giải thích; máy chủ cũng chặn hẳn các đường tải đó.
  */
 export function BookPdfViewer({
   pdfUrl,
+  exportUrl,
+  canExport,
   downloadName,
   children,
 }: {
+  /** Bản xem trước (`format=pdf&preview=1`). */
   readonly pdfUrl: string;
+  /** Bản xuất để in và tải (`format=pdf`). */
+  readonly exportUrl: string;
+  readonly canExport: boolean;
   readonly downloadName: string;
-  /** Nút bổ sung đặt cạnh nút in và tải (vd. Xuất Excel). */
+  /** Nút bổ sung đặt cạnh nút in và tải (vd. Xuất Excel); trang tự làm mờ khi thiếu quyền. */
   readonly children?: React.ReactNode;
 }) {
   const [blob, setBlob] = useState<Blob | null>(null);
@@ -139,23 +147,53 @@ export function BookPdfViewer({
     };
   }, [pdfUrl, attempt]);
 
-  const print = useCallback(() => {
-    if (blob) printPdfBlob(blob);
-  }, [blob]);
+  const [printing, setPrinting] = useState<'idle' | 'busy' | 'error'>('idle');
+  const print = useCallback(async () => {
+    setPrinting('busy');
+    try {
+      // In bản xuất thật (đủ dòng, có ghi nhật ký), không in bản xem trước.
+      printPdfBlob(await fetchPdfBlob(exportUrl));
+      setPrinting('idle');
+    } catch {
+      setPrinting('error');
+    }
+  }, [exportUrl]);
 
   return (
     <div>
       <div className="print-hide mb-3 flex flex-wrap items-center justify-end gap-2">
         {children}
-        <Button type="button" variant="primary" disabled={!blob} onClick={print}>
-          Xuất PDF để in
+        <Button
+          type="button"
+          variant="primary"
+          disabled={!canExport || !blob || printing === 'busy'}
+          title={canExport ? undefined : NO_EXPORT_HINT}
+          onClick={() => void print()}
+        >
+          {printing === 'busy' ? 'Đang dựng PDF…' : 'Xuất PDF để in'}
         </Button>
-        <Button asChild variant="secondary">
-          <a className="no-underline" href={pdfUrl} download={downloadName}>
+        {canExport ? (
+          <Button asChild variant="secondary">
+            <a className="no-underline" href={exportUrl} download={downloadName}>
+              Tải PDF
+            </a>
+          </Button>
+        ) : (
+          <Button type="button" variant="secondary" disabled title={NO_EXPORT_HINT}>
             Tải PDF
-          </a>
-        </Button>
+          </Button>
+        )}
       </div>
+      {!canExport ? (
+        <p className="print-hide mb-3 text-right text-sm text-muted" role="note">
+          {NO_EXPORT_HINT}
+        </p>
+      ) : null}
+      {printing === 'error' ? (
+        <p role="alert" className="print-hide mb-3 text-right text-sm text-danger">
+          Không dựng được PDF để in. Thử lại.
+        </p>
+      ) : null}
       {failed ? (
         <div className="state" role="alert">
           <h2>Không dựng được bản xem trước</h2>

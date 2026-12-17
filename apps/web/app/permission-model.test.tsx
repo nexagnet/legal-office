@@ -85,9 +85,9 @@ describe('nhãn quyền', () => {
     );
   });
 
-  it('danh mục gán được gồm 7 nghiệp vụ × 5 hành động × 2 phạm vi + quyền quản trị', () => {
+  it('danh mục gán được gồm 7 nghiệp vụ × 6 hành động × 2 phạm vi + 9 quyền quản trị', () => {
     const all = allPermissionCodes();
-    expect(all).toHaveLength(7 * 6 * 2 + 8);
+    expect(all).toHaveLength(7 * 6 * 2 + 9);
     expect(new Set(all).size).toBe(all.length);
   });
 
