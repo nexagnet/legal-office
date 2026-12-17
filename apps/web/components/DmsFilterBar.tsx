@@ -355,6 +355,13 @@ export interface DmsActiveChipsProps {
   readonly matchText: string;
 }
 
+const SORT_LABEL: Readonly<Record<string, string>> = {
+  stt: 'STT tăng dần',
+  '-stt': 'STT giảm dần',
+  moi: 'mới ghi sổ nhất',
+  cu: 'cũ nhất',
+};
+
 /** Hàng chip "Đang lọc": mỗi bộ lọc đang bật là một chip có ×, kèm "Xóa tất cả" và số hồ sơ khớp. Không có bộ lọc thì không vẽ. */
 export function DmsActiveChips({
   base,
@@ -420,6 +427,18 @@ export function DmsActiveChips({
       key: `cl-${key}`,
       text: colChipText(colLabel(domain, key), f),
       href: without({ cols: withCol(view.cols, key, undefined) }),
+    });
+  if (recordedView && view.showVoid)
+    chips.push({
+      key: 'hv',
+      text: 'Hiện cả hồ sơ đã hủy',
+      href: without({ showVoid: undefined }, ['hv']),
+    });
+  if (recordedView && view.sort)
+    chips.push({
+      key: 'sx',
+      text: `Sắp xếp: ${SORT_LABEL[view.sort] ?? colLabel(domain, view.sort.replace(/^-/, ''))}`,
+      href: without({ sort: undefined }, ['sx']),
     });
   const labelOf = (list: DmsFacetCounts['branch'], v: string) =>
     list.find((o) => o.value === v)?.label ?? v;

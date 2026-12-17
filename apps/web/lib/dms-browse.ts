@@ -63,6 +63,12 @@ export interface DmsCaseSearchParams {
   readonly fb?: string;
   /** Lọc theo cột (0131). */
   readonly cols?: ColFilters;
+  /** Bỏ hồ sơ đã hủy khỏi danh sách (0166). */
+  readonly hideVoid?: boolean;
+  /** Sắp xếp theo khóa cột (`stt`, `-stt` giảm dần); không có thì theo ghi sổ (xem `sort`). */
+  readonly order?: string;
+  /** Thứ tự ghi sổ khi không sắp theo cột: mặc định mới nhất trước. */
+  readonly sort?: 'newest' | 'oldest';
   readonly limit?: number;
   readonly offset?: number;
   readonly total?: boolean;
@@ -93,6 +99,8 @@ function searchQuery(p: DmsCaseSearchParams): URLSearchParams {
   if (p.fb) q.set('fb', p.fb);
   const cols = colsToParam(p.cols);
   if (cols) q.set('cols', cols);
+  if (p.hideVoid !== undefined) q.set('hideVoid', String(p.hideVoid));
+  if (p.order) q.set('order', p.order);
   if (p.from || p.to) {
     // Khoảng ngày giờ có thể trải qua nhiều năm nên thay cho ô "Năm", không chồng lên nhau.
     q.delete('year');
@@ -132,6 +140,7 @@ export async function searchDmsCases(
   q.set('limit', String(p.limit ?? 10));
   q.set('offset', String(p.offset ?? 0));
   q.set('total', String(p.total ?? true));
+  if (p.sort) q.set('sort', p.sort);
   const body = await getJson<{
     rows: DmsSearchCase[];
     total: number | null;
