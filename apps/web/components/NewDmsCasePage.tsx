@@ -13,7 +13,7 @@ import { uploadUnclassified } from './DmsCaseActions';
 import { Button } from './ui/button';
 import { AttrInput } from './AttrInput';
 import { ThvSelect } from './ThvSelect';
-import { Input } from './ui/field';
+import { Input, Select } from './ui/field';
 
 /**
  * Trang tạo hồ sơ theo Figma "Tạo hồ sơ". A chỉ gồm đúng các cột của sổ S-0x (không thêm ô nào khác); B tải tài liệu không
@@ -181,21 +181,6 @@ export function NewDmsCasePage({
           A. Thông tin {domainLabel} — phục vụ Sổ {bookCode}
         </h2>
         <div className="mt-3 grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
-          {branches.length > 1 ? (
-            <label className="flex flex-col gap-1 text-[13px] font-semibold">
-              <span className="grow">Chi nhánh</span>
-              <select name="branch" required defaultValue="">
-                <option value="" disabled>
-                  Chọn chi nhánh
-                </option>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
           {columns.map((c) => (
             <label key={c.key} className="flex flex-col gap-1 text-[13px] font-semibold">
               {/* grow: nhãn dài ngắn khác nhau thì các ô nhập trong cùng hàng vẫn thẳng nhau. */}
@@ -261,6 +246,21 @@ export function NewDmsCasePage({
           C. Thông tin khác — không vào sổ
         </h2>
         <div className="mt-3 grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+          {branches.length > 1 ? (
+            <label className="flex flex-col gap-1 text-[13px] font-semibold sm:col-span-2">
+              Chi nhánh
+              <Select name="branch" required defaultValue="">
+                <option value="" disabled>
+                  Chọn chi nhánh
+                </option>
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          ) : null}
           <label className="flex flex-col gap-1 text-[13px] font-semibold sm:col-span-2">
             Tên hồ sơ
             <Input name="title" maxLength={500} placeholder="Bỏ trống: hệ thống tự đặt" />
