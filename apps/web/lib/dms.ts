@@ -414,8 +414,8 @@ export function canAssignThv(permissions: readonly string[]): boolean {
 
 export interface DmsThvAssignee {
   readonly assignId: string;
-  /** PENDING: chờ Admin cấp. ACTIVE: đang có quyền. */
-  readonly status: 'PENDING' | 'ACTIVE';
+  /** Luôn ACTIVE: gắn xong THV có quyền ngay (không còn bước duyệt). */
+  readonly status: 'ACTIVE';
   readonly thvUserId: string;
   readonly thvLabel: string | null;
   readonly assignedByLabel: string | null;
@@ -434,20 +434,6 @@ export async function loadThvAssignee(
     cookie,
   );
   return body === 'error' ? null : body.assignee;
-}
-
-export type DmsThvAssignMode = 'AUTO' | 'MANUAL';
-
-/** Công tắc của văn phòng; không đọc được thì coi là Cấp tay (an toàn hơn). */
-export async function loadThvAssignMode(
-  cookie: string | null,
-  officeId: string,
-): Promise<DmsThvAssignMode> {
-  const body = await getJson<{ mode: DmsThvAssignMode }>(
-    `/dms/thv/assign-mode?officeId=${encodeURIComponent(officeId)}`,
-    cookie,
-  );
-  return body === 'error' || body.mode !== 'AUTO' ? 'MANUAL' : 'AUTO';
 }
 
 /** Danh sách thừa hành viên để chọn ghi tên trên bản nháp (vai THV hoặc có Thẻ THV còn hiệu lực). */

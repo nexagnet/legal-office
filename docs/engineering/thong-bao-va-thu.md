@@ -33,7 +33,7 @@ Nhắc hạn (`office_notifications`, thư tóm tắt 7:30 sáng) là cơ chế 
 | Admin sửa email đăng nhập (0162) | địa chỉ cũ (báo đã đổi), địa chỉ mới (hướng dẫn), các Admin khác | security |
 | Được thêm / bị gỡ khỏi nhóm quyền (0163) | người đó | security |
 | Quyền riêng được cấp, thu hoặc kết thúc (0163) | người đó và các Admin khác | security |
-| Gắn / đổi / gỡ THV phụ trách, yêu cầu chờ duyệt, duyệt / từ chối (0161) | THV, người gắn, Admin | work |
+| Gắn / đổi / gỡ THV phụ trách (0161; từ 0170 không còn bước duyệt: gắn xong THV có quyền ngay) | THV được gắn hoặc bị gỡ | work |
 | Xin quyền sửa hồ sơ đã ghi sổ; duyệt / từ chối / kết thúc (0163) | Admin (khi xin); người xin (khi có kết quả) | work |
 | Xóa hồ sơ đã ghi sổ (0163) | các Admin khác và người tạo hồ sơ (lý do chỉ nằm trong nhật ký, không đưa vào thư) | security / work |
 | Thẻ THV sắp hết hạn (30 ngày) và đã hết hạn (0163) | THV đó và các Admin; mỗi thẻ mỗi giai đoạn báo một lần | security |

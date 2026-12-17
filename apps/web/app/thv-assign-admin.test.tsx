@@ -29,7 +29,6 @@ const options = [
     officeBranchCount: 2,
   },
 ];
-const mode = { mode: 'MANUAL' as const, changedAt: null, changedByLabel: null, reason: null };
 
 function stub(label = '1:0') {
   const calls: { method: string; url: string; body: Record<string, unknown> }[] = [];
@@ -44,83 +43,14 @@ function stub(label = '1:0') {
   return calls;
 }
 
-const pending = [
-  {
-    id: 'p1',
-    case_id: 'c1',
-    domain: 'vibang',
-    case_number: null,
-    title: 'Hồ sơ nháp 1',
-    thv_label: 'Nguyễn A',
-    assigned_by_label: 'Văn thư X',
-    assigned_at: '2026-12-17T01:00:00Z',
-    valid: true,
-  },
-];
-
 describe('Quản trị > Gắn THV', () => {
-  it('Cấp tay: duyệt yêu cầu đã chọn gọi một lần với danh sách mã', async () => {
-    const calls = stub();
-    render(
-      <ThvAssignAdmin
-        officeId="o1"
-        mode={mode}
-        pending={pending}
-        stale={[]}
-        unassigned={[]}
-        options={options}
-      />,
-    );
-    expect(screen.getByText(/Đang để:/).textContent).toContain('Cấp tay');
-    fireEvent.click(screen.getByLabelText('Chọn tất cả yêu cầu'));
-    fireEvent.click(screen.getByRole('button', { name: 'Cấp quyền (1)' }));
-    await waitFor(() => expect(calls).toHaveLength(1));
-    expect(calls[0]).toMatchObject({ method: 'POST', url: '/api/dms/thv/assign-decide' });
-    expect(calls[0]!.body).toEqual({ ids: ['p1'], approve: true });
-  });
-
-  it('từ chối bắt buộc nhập lý do', async () => {
-    const calls = stub();
-    render(
-      <ThvAssignAdmin
-        officeId="o1"
-        mode={mode}
-        pending={pending}
-        stale={[]}
-        unassigned={[]}
-        options={options}
-      />,
-    );
-    fireEvent.click(screen.getByLabelText('Chọn tất cả yêu cầu'));
-    fireEvent.click(screen.getByRole('button', { name: 'Từ chối (1)' }));
-    const dialog = await screen.findByRole('dialog');
-    const confirm = screen.getByRole('button', { name: 'Từ chối' });
-    expect((confirm as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(dialog.querySelector('input')!, { target: { value: 'Sai THV' } });
-    fireEvent.click(confirm);
-    await waitFor(() => expect(calls).toHaveLength(1));
-    expect(calls[0]!.body).toEqual({ ids: ['p1'], approve: false, note: 'Sai THV' });
-  });
-
-  it('đổi công tắc phải có lý do và gửi đúng chế độ mới', async () => {
-    const calls = stub();
-    render(
-      <ThvAssignAdmin
-        officeId="o1"
-        mode={mode}
-        pending={[]}
-        stale={[]}
-        unassigned={[]}
-        options={options}
-      />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Chuyển sang Tự động' }));
-    const dialog = await screen.findByRole('dialog');
-    fireEvent.change(dialog.querySelector('input')!, { target: { value: 'Văn phòng nhỏ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Chuyển' }));
-    await waitFor(() => expect(calls).toHaveLength(1));
-    expect(calls[0]).toMatchObject({ method: 'PUT', url: '/api/dms/thv/assign-mode' });
-    expect(calls[0]!.body).toEqual({ officeId: 'o1', mode: 'AUTO', reason: 'Văn phòng nhỏ' });
+  it('không còn công tắc Tự động / Cấp tay và hàng chờ duyệt', () => {
+    stub();
+    render(<ThvAssignAdmin officeId="o1" stale={[]} unassigned={[]} options={options} />);
+    expect(screen.queryByText(/Cấp tay/)).toBeNull();
+    expect(screen.queryByText(/Chờ cấp quyền/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Chuyển sang/ })).toBeNull();
+    expect(screen.getByText(/Cần chuyển THV/)).toBeTruthy();
   });
 
   it('bản nháp chưa có THV: gán theo gợi ý gom theo từng THV; chi nhánh hiện ngắn trong danh sách chọn', async () => {
@@ -147,16 +77,7 @@ describe('Quản trị > Gắn THV', () => {
         suggested_label: null,
       },
     ];
-    render(
-      <ThvAssignAdmin
-        officeId="o1"
-        mode={mode}
-        pending={[]}
-        stale={[]}
-        unassigned={unassigned}
-        options={options}
-      />,
-    );
+    render(<ThvAssignAdmin officeId="o1" stale={[]} unassigned={unassigned} options={options} />);
     const opt = screen.getByRole('option', { name: 'Nguyễn A (số thẻ: 01)' });
     expect(opt.getAttribute('data-hint')).toBe('Bắc');
     fireEvent.click(screen.getByLabelText('Chọn tất cả bản nháp'));
@@ -179,14 +100,14 @@ describe('THV phụ trách trên hồ sơ', () => {
     render(
       <DmsThvAssigneePanel
         caseId="c1"
-        assignee={{ ...base, status: 'PENDING', valid: false }}
+        assignee={{ ...base, status: 'ACTIVE', valid: false }}
         recorded={false}
         isAdmin={false}
         isMe={false}
         options={options}
       />,
     );
-    expect(screen.getByText('Chờ Admin cấp')).toBeTruthy();
+    expect(screen.getByText('Đang có quyền')).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toContain('Nhờ Admin chuyển');
     expect(screen.queryByRole('button', { name: 'Đổi THV' })).toBeNull();
   });
