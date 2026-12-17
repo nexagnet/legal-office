@@ -3,6 +3,7 @@ import { AdminBanner } from '../../../../../components/admin-banner';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { BranchAccessSection } from '../../../../../components/permissions/BranchAccessSection';
+import { MemberEmailButton } from '../../../../../components/permissions/MemberEmailButton';
 import { MemberOffboardButton } from '../../../../../components/permissions/MemberOffboardButton';
 import { MemberSuspendButton } from '../../../../../components/permissions/MemberSuspendButton';
 import { PermissionTabs } from '../../../../../components/permissions/PermissionTabs';
@@ -230,6 +231,9 @@ export default async function EffectivePage({
               officeId={ctx.officeId}
               offboarded={person.offboarded}
             />
+          ) : null}
+          {ctx.canApprove && id !== ctx.userId && person.email ? (
+            <MemberEmailButton userId={id} officeId={ctx.officeId} email={person.email} />
           ) : null}
           {ctx.canApprove && id !== ctx.userId && person.email ? (
             <ResetMemberPasswordButton userId={id} email={person.email} />

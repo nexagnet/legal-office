@@ -9,6 +9,7 @@ import {
   Param,
   ParseUUIDPipe,
   Patch,
+  Put,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -52,6 +53,13 @@ const suspendBody = z
   .strict();
 const offboardBody = z
   .object({ officeId: uuid, offboarded: z.boolean(), reason: z.string().trim().min(1).max(1000) })
+  .strict();
+const emailBody = z
+  .object({
+    officeId: uuid,
+    email: z.string().trim().min(3).max(254),
+    reason: z.string().trim().min(1).max(1000),
+  })
   .strict();
 const branchBody = z.object({ officeId: uuid, name: z.string().trim().min(1).max(100) }).strict();
 
@@ -129,6 +137,20 @@ export class MembersController {
   ) {
     const b = parse(nameBody, body);
     return this.run(a, 'ad_member_set_name', [b.officeId, id, b.fullName]);
+  }
+
+  /**
+   * Admin sửa email đăng nhập của một thành viên: kiểm định dạng và không trùng, có lý do, ghi nhật ký (từ ... sang ...), thu hồi phiên cũ,
+   * gửi thư báo vào địa chỉ cũ và hướng dẫn vào địa chỉ mới. Không đổi được email của chính mình (tránh tự khóa mình ra ngoài).
+   */
+  @Put('members/:id/email')
+  setEmail(
+    @CurrentActor() a: AuthenticatedActor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: unknown,
+  ) {
+    const b = parse(emailBody, body);
+    return this.run(a, 'ad_member_email_set', [b.officeId, id, b.email, b.reason]);
   }
 
   /** Tạm khóa / mở khóa tài khoản: thu hồi phiên và quyền hiệu lực, giữ nguyên lịch sử. Admin áp dụng ngay, có lý do và nhật ký. */
