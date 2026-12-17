@@ -50,7 +50,8 @@ test('đăng nhập, đổi mật khẩu lần đầu, tạo nháp Vi bằng, gh
   await page.locator('input[name=noi_dung_yeu_cau]').fill('Ghi nhận hiện trạng');
   await page.locator('input[name=so_ngay_vi_bang]').fill('13/11/2026');
   await page.locator('input[name=dia_chi_noi_lap]').fill('Ba Đình, Hà Nội');
-  await page.locator('input[name=thua_hanh_vien]').fill('Trần B');
+  // Cột Thừa hành viên chỉ chọn trong danh sách THV có thẻ còn hiệu lực (văn phòng thử chưa có THV nên để trống, không bắt buộc).
+  await expect(page.locator('label', { hasText: 'Thừa hành viên' }).locator('select')).toBeVisible();
   await page.locator('input[name=title]').fill(TITLE);
   await page.getByRole('button', { name: 'Lưu nháp' }).click();
   await page.waitForURL(/\/dms\/vi-bang\/[0-9a-f-]{36}$/);
