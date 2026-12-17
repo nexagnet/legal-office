@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import type { DmsThvOption } from '../lib/dms';
 import { messageFor } from '../lib/messages';
+import { DropdownSelect } from './ui/dropdown-select';
 
 async function send(method: string, url: string, body?: unknown): Promise<string | null> {
   try {
@@ -52,14 +53,14 @@ export function DmsThvPicker({
     <form onSubmit={submit} className="thv-picker" aria-label="Thừa hành viên được ghi tên">
       <label>
         <span>Thừa hành viên được ghi tên</span>
-        <select name="thv" defaultValue={currentId ?? ''}>
+        <DropdownSelect name="thv" defaultValue={currentId ?? ''}>
           <option value="">Không ghi tên</option>
           {options.map((o) => (
             <option key={o.userId} value={o.userId}>
               {o.label}
             </option>
           ))}
-        </select>
+        </DropdownSelect>
       </label>
       <button type="submit" disabled={busy}>
         Lưu

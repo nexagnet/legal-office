@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { messageFor } from '../lib/messages';
 import { pickedFile, postFile } from '../lib/upload';
+import { DropdownSelect } from './ui/dropdown-select';
 
 export const TT06_CODES = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'] as const;
 
@@ -45,13 +46,13 @@ export function NewFormUpload({ officeId }: { readonly officeId: string }) {
       <h2 id="new-form-t">Tải lên bản mới</h2>
       <label>
         Phụ lục
-        <select name="code" required defaultValue="I">
+        <DropdownSelect name="code" required defaultValue="I">
           {TT06_CODES.map((c) => (
             <option key={c} value={c}>
               Phụ lục {c}
             </option>
           ))}
-        </select>
+        </DropdownSelect>
       </label>
       <label>
         Tiêu đề

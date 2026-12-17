@@ -7,6 +7,7 @@ import type {
   TextareaHTMLAttributes,
 } from 'react';
 import { cn } from '../../lib/cn';
+import { DropdownSelect } from './dropdown-select';
 
 const control =
   'block w-full rounded-[10px] border bg-surface px-3.5 text-sm text-ink placeholder:text-faint focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-accent/20 disabled:bg-surface-2 disabled:text-faint';
@@ -52,14 +53,14 @@ export function Textarea({
   );
 }
 
-/** Ô chọn dùng `<select>` gốc: bàn phím và đọc màn hình đúng sẵn, không thêm phụ thuộc. */
+/** Ô chọn dùng chung: vẫn là `<select>` thật nhưng danh sách xổ xuống vẽ theo giao diện chung (xem `DropdownSelect`). */
 export function Select({
   className,
   invalid,
   ...props
 }: SelectHTMLAttributes<HTMLSelectElement> & Invalid) {
   return (
-    <select
+    <DropdownSelect
       className={cn(control, 'min-h-11', tone(invalid), className)}
       aria-invalid={invalid || undefined}
       {...props}

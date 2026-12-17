@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { messageFor } from '../lib/messages';
+import { DropdownSelect } from './ui/dropdown-select';
 
 /** Tạo hồ sơ NHÁP (chưa ghi sổ). Quyền do máy chủ kiểm; lỗi hiển thị bằng tiếng Việt. */
 export function NewDmsCaseForm({
@@ -106,7 +107,7 @@ export function NewDmsCaseForm({
       {branches.length > 1 ? (
         <label className="flex flex-col gap-1 text-sm">
           Chi nhánh
-          <select name="branch" required defaultValue="">
+          <DropdownSelect name="branch" required defaultValue="">
             <option value="" disabled>
               Chọn chi nhánh
             </option>
@@ -115,7 +116,7 @@ export function NewDmsCaseForm({
                 {b.name}
               </option>
             ))}
-          </select>
+          </DropdownSelect>
         </label>
       ) : null}
       <button type="submit" disabled={busy}>

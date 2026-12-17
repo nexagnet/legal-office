@@ -8,6 +8,7 @@ import { returnedLabels } from '../lib/dms-list-layout';
 import type { DmsFilter } from '../lib/dms';
 import { DmsPopoverDismiss } from './DmsPopoverDismiss';
 import { Button } from './ui/button';
+import { DropdownSelect } from './ui/dropdown-select';
 
 /**
  * Hàng lọc mới của danh sách 4 nghiệp vụ (Figma DMS v2, trang "01 · Vi bằng": 511:450, 512:469, 512:759).
@@ -220,13 +221,18 @@ export function DmsFilterFields({
             </label>
             <label>
               <span className="sr-only">Năm</span>
-              <select name="year" defaultValue={year} className="dms-select" style={{ width: 96 }}>
+              <DropdownSelect
+                name="year"
+                defaultValue={year}
+                className="dms-select"
+                style={{ width: 96 }}
+              >
                 {years.map((y) => (
                   <option key={y} value={y}>
                     Năm {y}
                   </option>
                 ))}
-              </select>
+              </DropdownSelect>
             </label>
           </div>
           <p className="dms-pop-hint">
@@ -246,10 +252,10 @@ export function DmsFilterFields({
         return (
           <label key={k} className="dms-fsel" data-active={now ? 'true' : undefined}>
             <span>{name}</span>
-            <select name={k} defaultValue={now ?? ''} className="dms-select" data-auto>
+            <DropdownSelect name={k} defaultValue={now ?? ''} className="dms-select" data-auto>
               <option value="">Tất cả</option>
               {selectOptions(facets[k], now)}
-            </select>
+            </DropdownSelect>
           </label>
         );
       })}
@@ -268,17 +274,17 @@ export function DmsFilterFields({
               {recordedView ? (
                 <label className="dms-field">
                   <span>Tình trạng scan</span>
-                  <select name="loc" defaultValue={scanValue} className="dms-select">
+                  <DropdownSelect name="loc" defaultValue={scanValue} className="dms-select">
                     <option value="chinh-thuc">Tất cả</option>
                     <option value="thieu-scan">Thiếu scan</option>
                     <option value="du-scan">Đủ scan</option>
-                  </select>
+                  </DropdownSelect>
                 </label>
               ) : null}
               {recordedView && !isVanThuDomain(domain) ? (
                 <label className="dms-field">
                   <span>{RL.title}</span>
-                  <select
+                  <DropdownSelect
                     name="tra"
                     defaultValue={view.returned === undefined ? '' : view.returned ? '1' : '0'}
                     className="dms-select"
@@ -286,7 +292,7 @@ export function DmsFilterFields({
                     <option value="">Tất cả</option>
                     <option value="1">{RL.yes}</option>
                     <option value="0">{RL.no}</option>
-                  </select>
+                  </DropdownSelect>
                 </label>
               ) : null}
             </div>
@@ -294,7 +300,7 @@ export function DmsFilterFields({
               {recordedView && openLabel ? (
                 <label className="dms-field">
                   <span>Việc còn dở</span>
-                  <select
+                  <DropdownSelect
                     name="mo"
                     defaultValue={view.open === undefined ? '' : view.open ? '1' : '0'}
                     className="dms-select"
@@ -302,22 +308,22 @@ export function DmsFilterFields({
                     <option value="">Tất cả</option>
                     <option value="1">{openLabel}</option>
                     <option value="0">Đã xong</option>
-                  </select>
+                  </DropdownSelect>
                 </label>
               ) : null}
               <label className="dms-field">
                 <span>Đơn vị</span>
-                <select name="dv" defaultValue={view.branch ?? ''} className="dms-select">
+                <DropdownSelect name="dv" defaultValue={view.branch ?? ''} className="dms-select">
                   <option value="">Tất cả đơn vị bạn được xem</option>
                   {selectOptions(facets.branch, view.branch)}
-                </select>
+                </DropdownSelect>
               </label>
               <label className="dms-field">
                 <span>Người tạo</span>
-                <select name="nt" defaultValue={view.creator ?? ''} className="dms-select">
+                <DropdownSelect name="nt" defaultValue={view.creator ?? ''} className="dms-select">
                   <option value="">Tất cả</option>
                   {selectOptions(facets.creator, view.creator)}
-                </select>
+                </DropdownSelect>
               </label>
             </div>
           </div>

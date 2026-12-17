@@ -95,11 +95,19 @@ export function UserOverridesEditor({
             <button
               type="button"
               className="btn-link"
-              disabled={busy || !sameSet(value, base)}
-              onClick={() => setValue(new Set(base))}
+              disabled={busy || sameSet(value, base)}
+              onClick={() => {
+                setOk(false);
+                setValue(new Set(base));
+              }}
             >
               Quay về đúng theo nhóm
             </button>
+            {dirty ? (
+              <span className="text-sm text-muted">
+                Chưa lưu: bấm “Lưu quyền riêng” để áp dụng.
+              </span>
+            ) : null}
           </div>
         </>
       ) : null}

@@ -12,6 +12,7 @@ import {
   presetRanges,
 } from '../../../../lib/dms-report-period';
 import { currentSession, requestCookie } from '../../../../lib/server';
+import { DropdownSelect } from '../../../../components/ui/dropdown-select';
 
 export const dynamic = 'force-dynamic';
 
@@ -88,33 +89,33 @@ export default async function DmsReportByPeriodPage({
         </label>
         <label>
           Nhóm theo{' '}
-          <select name="unit" defaultValue={p.unit}>
+          <DropdownSelect name="unit" defaultValue={p.unit}>
             <option value="day">Ngày</option>
             <option value="month">Tháng</option>
-          </select>
+          </DropdownSelect>
         </label>
         <label>
           Nghiệp vụ{' '}
-          <select name="nv" defaultValue={p.domain ?? ''}>
+          <DropdownSelect name="nv" defaultValue={p.domain ?? ''}>
             <option value="">Tất cả</option>
             {Object.entries(DMS_DOMAIN_LABELS).map(([code, label]) => (
               <option key={code} value={code}>
                 {label}
               </option>
             ))}
-          </select>
+          </DropdownSelect>
         </label>
         {officeBranches.length > 1 ? (
           <label>
             Chi nhánh{' '}
-            <select name="branch" defaultValue={branch ?? ''}>
+            <DropdownSelect name="branch" defaultValue={branch ?? ''}>
               <option value="">Tất cả</option>
               {officeBranches.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
                 </option>
               ))}
-            </select>
+            </DropdownSelect>
           </label>
         ) : null}
         <button type="submit" className="copy-value">
