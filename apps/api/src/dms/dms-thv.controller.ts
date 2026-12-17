@@ -48,6 +48,8 @@ export class DmsThvController {
       office_id: string;
       label: string;
       ledger_text: string;
+      branch_names: string;
+      office_branch_count: number;
     }>(a.tenantId, 'dms_list_thv_options', [a.tenantId, a.userId]);
     return {
       items: rows.map((r) => ({
@@ -55,6 +57,8 @@ export class DmsThvController {
         officeId: r.office_id,
         label: r.label,
         ledgerText: r.ledger_text,
+        branchNames: r.branch_names,
+        officeBranchCount: r.office_branch_count,
       })),
     };
   }

@@ -126,13 +126,14 @@ describe.skipIf(!ADMIN_URL)('Danh mục quyền và nhóm mẫu (PostgreSQL)', (
     ]);
 
     const thv = await perms((await template(OFF, 'Thừa hành viên')).id);
-    expect(thv).toHaveLength(24);
-    expect(thv.every((p) => p.endsWith('.own'))).toBe(true);
+    expect(thv).toHaveLength(25);
+    expect(thv.filter((p) => p !== 'dms.thv.assign').every((p) => p.endsWith('.own'))).toBe(true);
+    expect(thv).toContain('dms.thv.assign');
     expect(thv).toContain('vibang.confirm.own');
     expect(thv).toContain('tochuc.amend_request.own');
 
     const secretary = await perms((await template(OFF, 'Thư ký / Trợ lý hồ sơ')).id);
-    expect(secretary).toHaveLength(16);
+    expect(secretary).toHaveLength(17);
     expect(secretary.some((p) => p.includes('.confirm.') || p.includes('.download.'))).toBe(false);
     expect(secretary).toContain('vibang.amend_request.own');
 
@@ -187,7 +188,7 @@ describe.skipIf(!ADMIN_URL)('Danh mục quyền và nhóm mẫu (PostgreSQL)', (
     expect(await perms(copy.label!)).toEqual([]);
     const thv = await template(OFF, 'Thừa hành viên');
     const c2 = await op('dms_group_copy', [T, U.adm, thv.id, 'THV của tôi']);
-    expect(await perms(c2.label!)).toHaveLength(24);
+    expect(await perms(c2.label!)).toHaveLength(25);
   });
 
   it('mã mới được nhận ở yêu cầu đổi quyền, mã lạ vẫn bị từ chối', async () => {
@@ -332,6 +333,7 @@ describe.skipIf(!ADMIN_URL)('Danh mục quyền và nhóm mẫu (PostgreSQL)', (
           .version as number;
 
       expect(await of(drafter)).toEqual([
+        'dms.thv.assign',
         'vibang.amend_request.own',
         'vibang.draft.own',
         'vibang.read.own',
