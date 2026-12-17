@@ -31,6 +31,20 @@ function parse<S extends z.ZodType>(schema: S, value: unknown): z.infer<S> {
   return result.data;
 }
 
+interface MailLogRow {
+  id: string;
+  created_at: Date;
+  sent_at: Date | null;
+  status: string;
+  mail_class: string;
+  kind: string;
+  subject: string;
+  attempts: number;
+  last_error: string | null;
+  user_label: string;
+  other_address: boolean;
+}
+
 interface InboxRow {
   id: string;
   kind: string;
@@ -109,6 +123,77 @@ export class NotifyController {
   async setMailPrefs(@CurrentActor() a: AuthenticatedActor, @Body() body: unknown) {
     const b = parse(z.object({ officeId: uuid, workMail: z.boolean() }).strict(), body);
     return this.run(a, 'of_mail_prefs_set', [b.officeId, b.workMail]);
+  }
+
+  /** Nhật ký thư của văn phòng (chỉ Admin): trạng thái, số lần thử, lỗi đã bỏ địa chỉ email. Không có nội dung thư. */
+  @Get('mail-log')
+  async mailLog(
+    @CurrentActor() a: AuthenticatedActor,
+    @Query('officeId', ParseUUIDPipe) officeId: string,
+    @Query('status') status?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const st = parse(
+      z.enum(['PENDING', 'SENT', 'FAILED', 'SKIPPED']).optional(),
+      status || undefined,
+    );
+    const lim = parse(z.coerce.number().int().min(1).max(500), limit ?? '100');
+    await this.requireAdmin(a, officeId);
+    const [rows, stats, missing] = await Promise.all([
+      this.repo.rows<MailLogRow>(a.tenantId, 'of_search_mail_log', [
+        a.tenantId,
+        a.userId,
+        officeId,
+        st ?? null,
+        lim,
+      ]),
+      this.repo.rows<{ status: string; n: string | number }>(a.tenantId, 'of_search_mail_stats', [
+        a.tenantId,
+        a.userId,
+        officeId,
+      ]),
+      this.repo.rows<{ user_id: string; label: string }>(
+        a.tenantId,
+        'of_search_mail_missing_email',
+        [a.tenantId, a.userId, officeId],
+      ),
+    ]);
+    return {
+      stats: stats.map((r) => ({ status: r.status, count: Number(r.n) })),
+      missingEmail: missing.map((r) => ({ userId: r.user_id, label: r.label })),
+      items: rows.map((r) => ({
+        id: r.id,
+        createdAt: r.created_at,
+        sentAt: r.sent_at,
+        status: r.status,
+        mailClass: r.mail_class,
+        kind: r.kind,
+        subject: r.subject,
+        attempts: r.attempts,
+        lastError: r.last_error,
+        userLabel: r.user_label,
+        otherAddress: r.other_address,
+      })),
+    };
+  }
+
+  /** Xếp lại một thư lỗi / bị bỏ qua vào hàng đợi. */
+  @Post('mail-log/retry')
+  @HttpCode(HttpStatus.OK)
+  async mailRetry(@CurrentActor() a: AuthenticatedActor, @Body() body: unknown) {
+    const b = parse(z.object({ officeId: uuid, id: uuid }).strict(), body);
+    return this.run(a, 'ad_mail_retry', [b.officeId, b.id]);
+  }
+
+  /** Người không phải Admin không có gì để xem: trả 403 thay vì danh sách rỗng gây hiểu nhầm "chưa có thư". */
+  private async requireAdmin(a: AuthenticatedActor, officeId: string) {
+    const rows = await this.repo.rows<{ permission: string }>(a.tenantId, 'dms_my_permissions', [
+      a.tenantId,
+      a.userId,
+      officeId,
+    ]);
+    if (!rows.some((r) => r.permission === 'dms.permission.approve'))
+      throw new HttpException({ code: 'ADMIN_ONLY', label: null }, HttpStatus.FORBIDDEN);
   }
 
   private async run(actor: AuthenticatedActor, fn: string, args: readonly unknown[]) {

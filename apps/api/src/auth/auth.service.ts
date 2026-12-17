@@ -4,6 +4,7 @@ import { PgService } from '../db/pg.service';
 import type { Mailer } from '../reminders/mailer';
 import { renderLoginLinkMail } from '../mail/login-link';
 import { renderPasswordResetMail } from '../mail/password-reset';
+import { redact } from '../notify/mail-queue';
 import type { Op } from '../vibang/vibang.repo';
 import { dummyHash, hashPassword, verifyPassword } from './password';
 
@@ -174,6 +175,68 @@ export class AuthService {
       to: created.email,
       ...(await renderPasswordResetMail({ url, validMinutes: RESET_TTL_MINUTES })),
     });
+  }
+
+  /**
+   * Admin gửi lại thư đặt mật khẩu cho một tài khoản (người dùng không tự bấm "Quên mật khẩu" được). Kiểm quyền ở DB; mã đặt lại tạo
+   * và gửi như luồng "Quên mật khẩu" (30 phút, dùng một lần, tối đa 3 mã mỗi 30 phút). Trả mã kết quả cho Admin biết vì sao chưa gửi.
+   */
+  async adminSendResetMail(
+    tenantId: string,
+    actorId: string,
+    officeId: string,
+    userId: string,
+  ): Promise<Op> {
+    const check = await this.pg.withTenant(tenantId, async (c) => {
+      const { rows } = await c.query<Op>('SELECT * FROM au_admin_reset_mail_check($1,$2,$3,$4)', [
+        tenantId,
+        actorId,
+        officeId,
+        userId,
+      ]);
+      return rows[0]!;
+    });
+    if (!check.ok) return check;
+    const base = (this.config.publicWebUrl ?? this.config.allowedOrigins[0] ?? '').replace(
+      /\/+$/,
+      '',
+    );
+    if (!base) return { ok: false, code: 'NO_PUBLIC_URL', label: null };
+    const mailer = await this.mailerFor(tenantId);
+    if (!mailer) return { ok: false, code: 'NO_SMTP', label: null };
+    const token = randomBytes(32).toString('base64url');
+    const created = await this.pg.withTenant(tenantId, async (c) => {
+      const { rows } = await c.query<Op>('SELECT * FROM au_reset_create($1,$2,$3,$4)', [
+        tenantId,
+        userId,
+        hashToken(token),
+        RESET_TTL_MINUTES,
+      ]);
+      const email = (
+        await c.query<{ email: string | null }>('SELECT au_login_email($1,$2) AS email', [
+          tenantId,
+          userId,
+        ])
+      ).rows[0]?.email;
+      return { op: rows[0]!, email };
+    });
+    if (!created.op.ok) return created.op;
+    if (!created.email) return { ok: false, code: 'NO_EMAIL', label: null };
+    try {
+      await mailer.send({
+        to: created.email,
+        ...(await renderPasswordResetMail({
+          url: `${base}/dat-lai-mat-khau?t=${tenantId}.${token}`,
+          validMinutes: RESET_TTL_MINUTES,
+        })),
+      });
+    } catch (err) {
+      this.log.warn(
+        `Admin gửi lại thư đặt mật khẩu lỗi: ${redact(err instanceof Error ? err.message : String(err))}`,
+      );
+      return { ok: false, code: 'MAIL_SEND_FAILED', label: null };
+    }
+    return { ok: true, code: 'RESET_MAIL_SENT', label: null };
   }
 
   /** Đặt mật khẩu mới bằng mã trong email (dùng một lần). Đúng thì thu hồi mọi phiên cũ; người dùng đăng nhập lại. */

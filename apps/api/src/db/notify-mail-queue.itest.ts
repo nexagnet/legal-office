@@ -265,12 +265,16 @@ describe.skipIf(!ADMIN_URL)('Thông báo và hàng đợi thư (PostgreSQL)', ()
     const f = fakeMailer();
     const limits = { ...limitsFromEnv({}), perUserPerHour: 2 };
     const r = await runMailQueueForTenant(app, T, f.mailer, env, log, limits);
-    expect(r.sent).toBe(3);
+    // Quá giới hạn từng người (4 > 2): 4 thư work chờ được gộp thành MỘT thư tóm tắt; thư bảo mật vẫn đi riêng.
+    expect(r.sent).toBe(2);
     expect(f.sent[0]!.subject).toBe('Bảo mật');
-    expect((await outbox(U.staff)).filter((x) => x.status === 'PENDING')).toHaveLength(2);
+    expect(f.sent[1]!.subject).toBe('Bạn có 4 thông báo mới');
+    expect((await outbox(U.staff)).filter((x) => x.status === 'PENDING')).toHaveLength(0);
+    expect((await outbox(U.staff)).filter((x) => x.last_error === 'DIGESTED')).toHaveLength(4);
     const r2 = await runMailQueueForTenant(app, T, f.mailer, env, log, limits);
     expect(r2.sent).toBe(0);
 
+    // Chưa quá giới hạn từng người nhưng văn phòng chỉ còn 1 lượt/giờ: thư thừa nằm chờ lượt sau, không mất.
     await clean();
     for (let i = 0; i < 3; i++) await notify(i % 2 ? U.adm : U.adm2, 'a.b.c', 'work');
     const f2 = fakeMailer();

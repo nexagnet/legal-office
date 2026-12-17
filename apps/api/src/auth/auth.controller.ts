@@ -284,6 +284,24 @@ export class AuthController {
     };
   }
 
+  /** Chỉ Admin: gửi lại thư đặt mật khẩu tới email của một tài khoản (không đổi mật khẩu, không thu hồi phiên). */
+  @Post('users/:id/reset-mail')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(ActorGuard)
+  async sendResetMail(
+    @CurrentActor() a: AuthenticatedActor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() raw: unknown,
+  ) {
+    const parsed = z.object({ officeId: z.string().uuid() }).strict().safeParse(raw);
+    if (!parsed.success) throw new BadRequestException('Dữ liệu không hợp lệ');
+    const op = await this.auth.adminSendResetMail(a.tenantId, a.userId, parsed.data.officeId, id);
+    const reply = { code: op.code, label: op.label };
+    const status = statusFor(op);
+    if (status >= 400) throw new HttpException(reply, status);
+    return reply;
+  }
+
   /** Chỉ Admin: đặt hoặc đổi mật khẩu cho một người dùng; thu hồi các phiên cũ của họ. */
   @Put('users/:id/password')
   @UseGuards(ActorGuard)

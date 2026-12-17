@@ -25,6 +25,14 @@ const MESSAGES: Record<string, string> = {
   MAIL_PASSWORD_UNREADABLE: 'Không giải mã được mật khẩu đã lưu. Hãy nhập lại mật khẩu SMTP.',
   MAIL_SEND_FAILED:
     'Gửi thư thử không thành công. Kiểm tra máy chủ, cổng, tên đăng nhập và mật khẩu SMTP.',
+  NO_EMAIL: 'Tài khoản này chưa có email hợp lệ. Hãy nhập email trước (Sửa email).',
+  NO_SMTP: 'Văn phòng chưa cấu hình gửi thư (SMTP) nên chưa gửi được thư.',
+  NO_PUBLIC_URL:
+    'Máy chủ chưa đặt địa chỉ web công khai (PUBLIC_WEB_URL) nên chưa tạo được liên kết trong thư.',
+  RESET_RATE_LIMITED: 'Đã gửi quá nhiều thư đặt mật khẩu cho tài khoản này. Thử lại sau 30 phút.',
+  ACCOUNT_SUSPENDED: 'Tài khoản đang bị khóa hoặc đã nghỉ việc nên không gửi thư đặt mật khẩu.',
+  MAIL_NOT_FOUND: 'Không tìm thấy thư này.',
+  MAIL_NOT_RETRYABLE: 'Chỉ thư lỗi hoặc bị bỏ qua mới xếp lại để gửi được.',
   REFERENCE_REQUIRED: 'Cần nhập mã tham chiếu.',
   TITLE_REQUIRED: 'Cần nhập tiêu đề hồ sơ.',
   CUSTOMER_NOT_FOUND: 'Không tìm thấy khách hàng.',
