@@ -430,13 +430,10 @@ describe.skipIf(!ADMIN_URL)('Gắn THV phụ trách hồ sơ (PostgreSQL)', () =
     const pickable = async () =>
       (await call('SELECT * FROM dms_list_thv_options($1,$2)', [T, U.clerk])).map((r) => r.user_id);
     expect(await staleOf()).not.toContain(c);
-    for (const [fn, on, off] of [
-      ['ad_member_suspend', 'true', 'false'],
-      ['ad_member_offboard', 'true', 'false'],
-    ] as const) {
-      expect(
-        await op(fn, [T, U.adm, OFF, U.thv1, on === 'true', 'THV nghỉ, thử cần chuyển']),
-      ).toMatchObject({ ok: true });
+    for (const fn of ['ad_member_suspend', 'ad_member_offboard']) {
+      expect(await op(fn, [T, U.adm, OFF, U.thv1, true, 'THV nghỉ, thử cần chuyển'])).toMatchObject(
+        { ok: true },
+      );
       expect(await canGet(U.thv1, c)).toBe(false);
       expect(await staleOf()).toContain(c);
       expect(await pickable()).not.toContain(U.thv1);
@@ -444,9 +441,9 @@ describe.skipIf(!ADMIN_URL)('Gắn THV phụ trách hồ sơ (PostgreSQL)', () =
         ok: false,
         code: 'THV_NOT_AVAILABLE',
       });
-      expect(
-        await op(fn, [T, U.adm, OFF, U.thv1, off === 'true', 'mở lại, thử cần chuyển']),
-      ).toMatchObject({ ok: true });
+      expect(await op(fn, [T, U.adm, OFF, U.thv1, false, 'mở lại, thử cần chuyển'])).toMatchObject({
+        ok: true,
+      });
       expect(await canGet(U.thv1, c)).toBe(true);
       expect(await staleOf()).not.toContain(c);
     }
