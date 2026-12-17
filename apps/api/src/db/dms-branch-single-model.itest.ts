@@ -4,20 +4,20 @@ import { resolve } from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-// 0171: gộp cấp chi nhánh về dms_branch_access. Dựng CSDL đến 0170 (còn branch_grants là nguồn của các hàm theo vai),
-// cấp bằng cách cũ, rồi chạy 0171 và kiểm: dữ liệu được chép, mọi hàm đọc dms_branch_access, không ai mất quyền.
+// 0172: gộp cấp chi nhánh về dms_branch_access. Dựng CSDL đến 0171 (còn branch_grants là nguồn của các hàm theo vai),
+// cấp bằng cách cũ, rồi chạy 0172 và kiểm: dữ liệu được chép, mọi hàm đọc dms_branch_access, không ai mất quyền.
 const ADMIN_URL = process.env.DATABASE_URL;
 const DIR = resolve(__dirname, '../../drizzle');
 const FILES = readdirSync(DIR)
   .filter((f) => f.endsWith('.sql'))
   .sort();
-const BEFORE = FILES.filter((f) => f < '0171_')
+const BEFORE = FILES.filter((f) => f < '0172_')
   .map((f) => readFileSync(resolve(DIR, f), 'utf8'))
   .join('\n');
-const MIGRATION_0171 = readFileSync(
+const MIGRATION_0172 = readFileSync(
   resolve(
     DIR,
-    FILES.find((f) => f.startsWith('0171_branch_access_single_model'))!,
+    FILES.find((f) => f.startsWith('0172_branch_access_single_model'))!,
   ),
   'utf8',
 );
@@ -126,14 +126,14 @@ describe.skipIf(!ADMIN_URL)('Gộp cấp chi nhánh về một cách (PostgreSQL
     await admin.end();
   });
 
-  it('trước 0171: cấp cũ là nguồn của hàm theo vai; dms_branch_access trống', async () => {
+  it('trước 0172: cấp cũ là nguồn của hàm theo vai; dms_branch_access trống', async () => {
     expect(await active()).toEqual([]);
     expect(await canRead(U.clerk, B1)).toBe(true);
     expect(await canRead(U.clerk, B2)).toBe(false);
   });
 
-  it('chạy 0171: chép sang cách mới, không ai mất quyền, không trùng, có nhật ký', async () => {
-    await owner.query(MIGRATION_0171);
+  it('chạy 0172: chép sang cách mới, không ai mất quyền, không trùng, có nhật ký', async () => {
+    await owner.query(MIGRATION_0172);
     const rows = await active();
     expect(rows.map((r) => `${r.user_id}:${r.branch_id}`).sort()).toEqual(
       [`${U.clerk}:${B1}`, `${U.both}:${B1}`, `${U.both}:${B2}`].sort(),
@@ -149,7 +149,7 @@ describe.skipIf(!ADMIN_URL)('Gộp cấp chi nhánh về một cách (PostgreSQL
     );
     expect(audit.rows[0].n).toBe(3);
     // Chạy lại không tạo thêm dòng.
-    await owner.query(MIGRATION_0171);
+    await owner.query(MIGRATION_0172);
     expect(await active()).toHaveLength(3);
     // Bảng cũ còn nguyên (không xóa dữ liệu đã lưu).
     expect((await owner.query(`SELECT count(*)::int AS n FROM branch_grants`)).rows[0].n).toBe(4);

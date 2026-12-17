@@ -89,7 +89,7 @@ BEGIN
 END $$;
 DROP TRIGGER IF EXISTS branch_grants_mirror_trg ON branch_grants;
 CREATE TRIGGER branch_grants_mirror_trg AFTER INSERT ON branch_grants FOR EACH ROW EXECUTE FUNCTION branch_grants_mirror();
-COMMENT ON TABLE branch_grants IS 'CŨ: không còn được đọc (từ 0171). Giữ làm lịch sử; ghi vào đây chỉ để tự cấp sang dms_branch_access.';
+COMMENT ON TABLE branch_grants IS 'CŨ: không còn được đọc (từ 0172). Giữ làm lịch sử; ghi vào đây chỉ để tự cấp sang dms_branch_access.';
 
 -- ===== 4. Các hàm đọc / ghi chuyển sang dms_branch_access =====
 CREATE OR REPLACE FUNCTION public.of_can_read(p_tenant uuid, p_user uuid, p_office uuid, p_branch uuid, p_handler uuid)
