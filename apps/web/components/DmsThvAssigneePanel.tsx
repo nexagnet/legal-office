@@ -7,7 +7,7 @@ import type { DmsThvAssignee, DmsThvOption } from '../lib/dms';
 import { failureText, responseText, timedFetch } from '../lib/client-fetch';
 import { Button } from './ui/button';
 import { ConfirmModal } from './ui/confirm-modal';
-import { thvOptionText } from './ThvSelect';
+import { ThvOptionItem } from './ThvSelect';
 import { Select } from './ui/field';
 
 /**
@@ -117,9 +117,7 @@ export function DmsThvAssigneePanel({
               {options
                 .filter((o) => o.userId !== assignee?.thvUserId)
                 .map((o) => (
-                  <option key={o.userId} value={o.userId}>
-                    {thvOptionText(o)}
-                  </option>
+                  <ThvOptionItem key={o.userId} o={o} />
                 ))}
             </Select>
           </label>

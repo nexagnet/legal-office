@@ -14,6 +14,7 @@ import {
 } from '../../../lib/dms';
 import { loadDmsOcrFacets, type DmsFacetOption } from '../../../lib/dms-browse';
 import { currentSession, requestCookie } from '../../../lib/server';
+import { DropdownSelect } from '../../../components/ui/dropdown-select';
 
 export const dynamic = 'force-dynamic';
 
@@ -113,35 +114,35 @@ export default async function DmsSearchPage({
         </label>
         <label>
           <span className="sr-only">Nghiệp vụ</span>
-          <select name="domain" defaultValue={domain ?? ''} className={SELECT}>
+          <DropdownSelect name="domain" defaultValue={domain ?? ''} className={SELECT}>
             <option value="">Mọi nghiệp vụ</option>
             {ALL_DOMAINS.map((d) => (
               <option key={d.code} value={d.code}>
                 {d.label}
               </option>
             ))}
-          </select>
+          </DropdownSelect>
         </label>
         <label>
           <span className="sr-only">Năm ghi sổ</span>
-          <select name="year" defaultValue={filters.year ?? ''} className={SELECT}>
+          <DropdownSelect name="year" defaultValue={filters.year ?? ''} className={SELECT}>
             <option value="">Mọi năm</option>
             {options(facets.year, filters.year ? String(filters.year) : undefined)}
-          </select>
+          </DropdownSelect>
         </label>
         <label>
           <span className="sr-only">Người tạo</span>
-          <select name="nt" defaultValue={filters.creator ?? ''} className={SELECT}>
+          <DropdownSelect name="nt" defaultValue={filters.creator ?? ''} className={SELECT}>
             <option value="">Người tạo</option>
             {options(facets.creator, filters.creator)}
-          </select>
+          </DropdownSelect>
         </label>
         <label>
           <span className="sr-only">Đơn vị</span>
-          <select name="dv" defaultValue={filters.branch ?? ''} className={SELECT}>
+          <DropdownSelect name="dv" defaultValue={filters.branch ?? ''} className={SELECT}>
             <option value="">Đơn vị</option>
             {options(facets.branch, filters.branch)}
-          </select>
+          </DropdownSelect>
         </label>
         <Button type="submit">Tìm</Button>
       </form>

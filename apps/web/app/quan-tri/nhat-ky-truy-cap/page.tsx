@@ -11,6 +11,7 @@ import {
 } from '../../../lib/dms-access-log';
 import { shortActor } from '../../../lib/dms-activity';
 import { currentSession, requestCookie } from '../../../lib/server';
+import { DropdownSelect } from '../../../components/ui/dropdown-select';
 
 export const dynamic = 'force-dynamic';
 
@@ -142,11 +143,11 @@ export default async function AccessLogPage({
         <div>
           <label>
             Kết quả{' '}
-            <select name="outcome" defaultValue={outcome ?? ''}>
+            <DropdownSelect name="outcome" defaultValue={outcome ?? ''}>
               <option value="">Tất cả</option>
               <option value="allow">Thành công</option>
               <option value="deny">Bị từ chối</option>
-            </select>
+            </DropdownSelect>
           </label>
         </div>
         <div>

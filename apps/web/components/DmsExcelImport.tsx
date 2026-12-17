@@ -6,6 +6,7 @@ import { messageFor } from '../lib/messages';
 import { Button } from './ui/button';
 import { DataTable } from './ui/data-table';
 import { Notice } from './ui/sheet';
+import { DropdownSelect } from './ui/dropdown-select';
 
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 /** Số hồ sơ gửi mỗi lượt: lô nhỏ để có thanh tiến độ và một lượt lỗi không làm mất cả tệp. */
@@ -278,7 +279,7 @@ export function DmsExcelImport({
           {branches.length > 1 ? (
             <label className="mt-4 flex max-w-xs flex-col gap-1 text-[13px] font-semibold">
               Chi nhánh của các hồ sơ
-              <select value={branch} onChange={(e) => setBranch(e.target.value)}>
+              <DropdownSelect value={branch} onChange={(e) => setBranch(e.target.value)}>
                 <option value="" disabled>
                   Chọn chi nhánh
                 </option>
@@ -287,7 +288,7 @@ export function DmsExcelImport({
                     {b.name}
                   </option>
                 ))}
-              </select>
+              </DropdownSelect>
             </label>
           ) : null}
           <div className="mt-4 flex flex-wrap items-center justify-end gap-3">

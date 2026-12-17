@@ -18,6 +18,7 @@ import {
   type RequestKind,
 } from '../../lib/permission-model';
 import { Pill } from './Pill';
+import { DropdownSelect } from '../ui/dropdown-select';
 
 const KINDS: readonly RequestKind[] = ['ADD_MEMBER', 'REMOVE_MEMBER', 'GRANT', 'REVOKE'];
 const KIND_HINT: Record<RequestKind, string> = {
@@ -209,7 +210,7 @@ export function ProposeChangeForm({
             </div>
             <label className="grid gap-1 text-sm font-semibold text-muted">
               Thêm thành viên
-              <select
+              <DropdownSelect
                 className={field}
                 value=""
                 onChange={(e) => e.target.value && setUserIds([...userIds, e.target.value])}
@@ -218,13 +219,17 @@ export function ProposeChangeForm({
                 {candidates
                   .filter((p) => !userIds.includes(p.userId))
                   .map((p) => (
-                    <option key={p.userId} value={p.userId}>
-                      {p.branches && p.branches.length > 0
-                        ? `${p.label} · ${p.branches.join(', ')}`
-                        : p.label}
+                    <option
+                      key={p.userId}
+                      value={p.userId}
+                      data-hint={
+                        p.branches && p.branches.length > 0 ? p.branches.join(', ') : undefined
+                      }
+                    >
+                      {p.label}
                     </option>
                   ))}
-              </select>
+              </DropdownSelect>
             </label>
           </>
         ) : (

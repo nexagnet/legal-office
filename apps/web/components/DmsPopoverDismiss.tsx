@@ -13,6 +13,8 @@ export function DmsPopoverDismiss() {
   useEffect(() => {
     const onDown = (e: Event) => {
       const target = e.target as Node | null;
+      // Danh sách của ô chọn được vẽ ngoài ngăn lọc (portal) nhưng thuộc về ô chọn nằm trong ngăn.
+      if (target instanceof Element && target.closest('[data-select-popup]')) return;
       for (const d of document.querySelectorAll<HTMLDetailsElement>(SELECTOR)) {
         if (!target || !d.contains(target)) d.open = false;
       }

@@ -157,7 +157,8 @@ describe('Quản trị > Gắn THV', () => {
         options={options}
       />,
     );
-    expect(screen.getByRole('option', { name: 'Nguyễn A (số thẻ: 01) · Bắc' })).toBeTruthy();
+    const opt = screen.getByRole('option', { name: 'Nguyễn A (số thẻ: 01)' });
+    expect(opt.getAttribute('data-hint')).toBe('Bắc');
     fireEvent.click(screen.getByLabelText('Chọn tất cả bản nháp'));
     fireEvent.click(screen.getByRole('button', { name: 'Gán theo gợi ý (1)' }));
     await waitFor(() => expect(calls).toHaveLength(1));

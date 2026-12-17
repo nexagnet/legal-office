@@ -230,14 +230,19 @@ describe('NewDmsCasePage: cột Thừa hành viên chỉ chọn trong danh sách
   const assignCalls = (spy: { mock: { calls: unknown[][] } }) =>
     spy.mock.calls.filter((c) => String(c[0]).endsWith('/thv-assignee'));
 
-  it('chỉ chọn (không gõ): hiện họ tên, số thẻ và chi nhánh gọn khi văn phòng có nhiều chi nhánh', () => {
+  it('chỉ chọn (không gõ): dòng chính là họ tên + số thẻ, chi nhánh là dòng phụ khi văn phòng có nhiều chi nhánh', () => {
     mockApi();
     renderThv();
     expect(thvBox().tagName).toBe('SELECT');
     expect(Array.from(thvBox().options).map((o) => o.textContent)).toEqual([
       '— Chưa chọn —',
-      'Lê Thu Hà (số thẻ: 12.01.THV) · Chi nhánh Bắc',
+      'Lê Thu Hà (số thẻ: 12.01.THV)',
       'Trần Văn B (số thẻ: 02.THV)',
+    ]);
+    expect(Array.from(thvBox().options).map((o) => o.dataset.hint ?? '')).toEqual([
+      '',
+      'Chi nhánh Bắc',
+      '',
     ]);
   });
 
