@@ -1,17 +1,19 @@
 /**
  * Bản xuất Word (.docx) của các sổ DMS, để khách tự sửa nội dung (ví dụ gõ lại địa chỉ) rồi in. Khổ A4 ngang, phông Times New
- * Roman, tiêu đề cột và hàng đánh số cột đúng mẫu Phụ lục I Thông tư 08/2026/TT-BTP (cùng bố cục cột với bản PDF); ba sổ Văn
- * thư theo sổ Excel của bộ phận Văn thư. Phần thân là bảng thường của Word: gõ, thêm hàng, xóa hàng được. Dữ liệu là dòng sổ
+ * Roman, tiêu đề cột và hàng đánh số cột đúng mẫu Phụ lục I Thông tư 08/2026/TT-BTP (cùng bố cục cột với bản PDF); bốn sổ
+ * nghiệp vụ có đủ bìa 1, bìa 2 rồi các trang ruột như bản PDF; ba sổ Văn thư theo sổ Excel của bộ phận Văn thư. Phần thân là bảng thường của Word: gõ, thêm hàng, xóa hàng được. Dữ liệu là dòng sổ
  * do API cấp (đã lọc theo quyền); ô thiếu để trống, không điền hộ. Hàm thuần: không đọc đĩa, không mạng.
  */
 import {
   AlignmentType,
   BorderStyle,
+  Bookmark,
   Document,
   Footer,
   Packer,
   PageNumber,
   PageOrientation,
+  PageReference,
   Paragraph,
   Table,
   TableCell,
@@ -22,7 +24,15 @@ import {
   WidthType,
 } from 'docx';
 import { bookCells, type BookRowRaw, type BookSpec, type VanThuCode } from './books';
-import { COVER_TITLES, FORM_LAYOUTS, HEADER_GAP, VANTHU_LAYOUTS } from './book-pdf-layout';
+import {
+  COVER_GEOM,
+  COVER_TITLES,
+  FORM_LAYOUTS,
+  HEADER_GAP,
+  VANTHU_LAYOUTS,
+  type CoverGeom,
+} from './book-pdf-layout';
+import { officeHeading } from './book-pdf';
 import type { FormLayout, HeaderCell } from './book-pdf-layout';
 
 export const BOOK_DOCX_MIME =
@@ -215,7 +225,7 @@ function buildTable(input: BookDocxInput): { title: string[]; table: Table } {
     // Sổ chưa có dòng nào: để một hàng trống để người dùng gõ vào.
     if (data.length === 0) data.push(L.columnIndex.map(() => ''));
     return {
-      title: [`SỔ ${COVER_TITLES[spec.code as keyof typeof COVER_TITLES]}`],
+      title: [],
       table: new Table({
         width: { size: USABLE_W, type: WidthType.DXA },
         columnWidths: widths,
@@ -258,51 +268,184 @@ function buildTable(input: BookDocxInput): { title: string[]; table: Table } {
   };
 }
 
-/** Dựng Word của một sổ (`spec`) với các dòng sổ đã lấy từ API. */
+const mm = (pt: number) => Math.max(0, Math.round(pt * 20));
+const PAGE_PROPS = {
+  page: {
+    // docx tự đổi chiều khi orientation là LANDSCAPE: truyền kích thước khổ đứng.
+    size: { width: PAGE_H, height: PAGE_W, orientation: PageOrientation.LANDSCAPE },
+    margin: { top: MARGIN, bottom: MARGIN, left: MARGIN, right: MARGIN },
+  },
+} as const;
+const MARGIN_PT = MARGIN / 20;
+
+const coverRun = (text: string, o: { size?: number; bold?: boolean; italics?: boolean } = {}) =>
+  new TextRun({ text, font: FONT, size: o.size ?? 20, bold: o.bold, italics: o.italics });
+
+const coverLine = (
+  runs: TextRun[],
+  o: {
+    before?: number;
+    left?: number;
+    align?: (typeof AlignmentType)[keyof typeof AlignmentType];
+    box?: boolean;
+  } = {},
+) =>
+  new Paragraph({
+    alignment: o.align ?? AlignmentType.LEFT,
+    spacing: { before: o.before ?? 0, after: 0 },
+    indent: o.left === undefined ? undefined : { left: o.left },
+    border: o.box ? { top: line(), bottom: line(), left: line(), right: line() } : undefined,
+    children: runs,
+  });
+
+/**
+ * Bìa 1 hoặc bìa 2 của sổ nghiệp vụ, theo bìa trong mẫu Phụ lục I (cùng nội dung với bản PDF). Vị trí đặt gần đúng bằng
+ * khoảng cách đoạn; Word là bản để sửa nên không cần khớp từng điểm ảnh. Bìa 2 có tổng số trang ruột (trường Word tự tính).
+ */
+function coverChildren(input: BookDocxInput, g: CoverGeom, page: 1 | 2): Paragraph[] {
+  const { spec, year, officeName } = input;
+  const title = COVER_TITLES[spec.code as keyof typeof COVER_TITLES];
+  const blockLeft = mm((page === 1 ? 491.4 : 453.1) - MARGIN_PT);
+  const period = `từ ngày 01/01/${year} đến ngày 31/12/${year}`;
+  const out: Paragraph[] = [
+    // Khung ký hiệu mẫu ở góc phải (rộng 222 pt).
+    coverLine(
+      [
+        coverRun(spec.form),
+        new TextRun({ break: 1, text: '', font: FONT }),
+        coverRun('(Ban hành kèm theo Thông tư số 08/2026/TT-BTP)', { italics: true }),
+      ],
+      {
+        before: mm(g.box - MARGIN_PT),
+        left: USABLE_W - mm(222),
+        align: AlignmentType.CENTER,
+        box: true,
+      },
+    ),
+    coverLine([coverRun(officeHeading(officeName), { bold: true })], {
+      before: mm(g.office - g.box - 40),
+      left: mm(85 - MARGIN_PT),
+    }),
+    coverLine([coverRun(`Địa chỉ: ${'.'.repeat(88)}`, { bold: true })], {
+      before: mm(g.address - g.office - 12),
+      left: mm(85 - MARGIN_PT),
+    }),
+    coverLine([coverRun('SỔ', { size: 40, bold: true })], {
+      before: mm(g.so - g.address - 12),
+      align: AlignmentType.CENTER,
+    }),
+    coverLine([coverRun(title, { size: 40, bold: true })], { align: AlignmentType.CENTER }),
+    coverLine([coverRun('Quyển số: 01', { bold: true })], {
+      before: mm(g.block - g.so - 70),
+      left: blockLeft,
+    }),
+  ];
+  if (page === 2) {
+    out.push(
+      coverLine(
+        [
+          coverRun('Tổng số trang: ', { bold: true }),
+          // Số trang cuối của phần trang ruột (đánh số từ 1); Word tự tính khi mở, in hoặc cập nhật trường (F9).
+          new PageReference('het_so'),
+        ],
+        { left: blockLeft },
+      ),
+    );
+  }
+  out.push(
+    coverLine([coverRun('Thời gian sử dụng:', { bold: true })], { left: blockLeft }),
+    coverLine([coverRun(period, { italics: true })], { left: blockLeft }),
+  );
+  if (page === 2) {
+    out.push(
+      coverLine([coverRun('TRƯỞNG VĂN PHÒNG', { bold: true })], {
+        before: 480,
+        left: mm(549.3 - MARGIN_PT),
+        align: AlignmentType.CENTER,
+      }),
+      coverLine([coverRun('(Ký tên, đóng dấu)', { italics: true })], {
+        left: mm(549.3 - MARGIN_PT),
+        align: AlignmentType.CENTER,
+      }),
+    );
+  }
+  return out;
+}
+
+const footerOf = (total: (typeof PageNumber)[keyof typeof PageNumber]) =>
+  new Footer({
+    children: [
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        children: [
+          new TextRun({
+            children: ['Trang ', PageNumber.CURRENT, '/', total],
+            font: FONT,
+            size: 16,
+            italics: true,
+          }),
+        ],
+      }),
+    ],
+  });
+
+/**
+ * Dựng Word của một sổ (`spec`) với các dòng sổ đã lấy từ API. Bốn sổ nghiệp vụ: bìa 1, bìa 2 rồi phần trang ruột (đánh số
+ * từ 1, bìa không có số) như PDF; sổ Văn thư: tiêu đề rồi bảng. Mọi dòng sổ đều nằm trong một bảng duy nhất, Word tự ngắt trang.
+ */
 export async function buildBookDocx(input: BookDocxInput): Promise<Buffer> {
   const { spec, year, officeName } = input;
   const { title, table } = buildTable(input);
   const office = (officeName ?? '').trim();
-  const children = [
-    ...(office === '' ? [] : [titleParagraph(office.toLocaleUpperCase('vi-VN'), { size: 22 })]),
-    ...title.map((t) => titleParagraph(t, {})),
-    titleParagraph(`Năm ${year}`, { size: 24 }),
-    titleParagraph(`Mẫu số ${spec.form}`, { size: 20, italics: true, right: true }),
-    table,
-  ];
+  const isForm = spec.code in COVER_GEOM;
+  const children = isForm
+    ? [
+        table,
+        // Đoạn sau bảng (Word bắt buộc có) mang dấu để bìa 2 tra được số trang cuối.
+        new Paragraph({
+          spacing: { before: 0, after: 0 },
+          children: [
+            new Bookmark({
+              id: 'het_so',
+              children: [new TextRun({ text: '', font: FONT, size: 2 })],
+            }),
+          ],
+        }),
+      ]
+    : [
+        ...(office === '' ? [] : [titleParagraph(office.toLocaleUpperCase('vi-VN'), { size: 22 })]),
+        ...title.map((t) => titleParagraph(t, {})),
+        titleParagraph(`Năm ${year}`, { size: 24 }),
+        titleParagraph(`Mẫu số ${spec.form}`, { size: 20, italics: true, right: true }),
+        table,
+      ];
+  const body = {
+    properties: {
+      page: {
+        ...PAGE_PROPS.page,
+        pageNumbers: { start: 1 },
+      },
+    },
+    footers: {
+      default: footerOf(isForm ? PageNumber.TOTAL_PAGES_IN_SECTION : PageNumber.TOTAL_PAGES),
+    },
+    children,
+  };
+  const covers = isForm
+    ? ([1, 2] as const).map((page) => ({
+        properties: PAGE_PROPS,
+        children: coverChildren(
+          input,
+          COVER_GEOM[spec.code as keyof typeof COVER_GEOM][page === 1 ? 'c1' : 'c2'],
+          page,
+        ),
+      }))
+    : [];
   const doc = new Document({
     title: `${spec.form} ${year}`,
     creator: 'Legal Office',
     styles: { default: { document: { run: { font: FONT, size: BODY_SIZE } } } },
-    sections: [
-      {
-        properties: {
-          page: {
-            // docx tự đổi chiều khi orientation là LANDSCAPE: truyền kích thước khổ đứng.
-            size: { width: PAGE_H, height: PAGE_W, orientation: PageOrientation.LANDSCAPE },
-            margin: { top: MARGIN, bottom: MARGIN, left: MARGIN, right: MARGIN },
-          },
-        },
-        footers: {
-          default: new Footer({
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [
-                  new TextRun({
-                    children: ['Trang ', PageNumber.CURRENT, '/', PageNumber.TOTAL_PAGES],
-                    font: FONT,
-                    size: 16,
-                    italics: true,
-                  }),
-                ],
-              }),
-            ],
-          }),
-        },
-        children,
-      },
-    ],
+    sections: [...covers, body],
   });
   return Packer.toBuffer(doc);
 }
