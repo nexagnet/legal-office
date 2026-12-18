@@ -20,6 +20,9 @@ export interface ThvUnassignedRow {
   readonly ledger_text: string | null;
   readonly suggested_thv: string | null;
   readonly suggested_label: string | null;
+  /** DRAFT = bản nháp, RECORDED = đã ghi sổ (chính thức). */
+  readonly case_status: string;
+  readonly case_number: string | null;
 }
 
 const SLUG_OF: Readonly<Record<string, string>> = {

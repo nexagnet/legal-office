@@ -99,7 +99,7 @@ export class DmsThvAssignController {
     return { rows };
   }
 
-  /** Bản nháp chưa có THV phụ trách, kèm gợi ý ghép theo số thẻ trong chữ cột THV. */
+  /** Hồ sơ (nháp và đã ghi sổ) chưa có THV phụ trách, kèm tình trạng và gợi ý ghép theo số thẻ trong chữ cột THV. */
   @Get('thv/assign-unassigned')
   async unassigned(@CurrentActor() a: AuthenticatedActor, @Query() query: unknown) {
     const q = parse(officeQuery, query);
@@ -111,7 +111,7 @@ export class DmsThvAssignController {
     return { rows };
   }
 
-  /** Gán / chuyển một THV cho nhiều bản nháp một lần (Admin). */
+  /** Gán / chuyển một THV cho nhiều hồ sơ một lần (Admin). Hồ sơ đã ghi sổ cần lý do. */
   @Post('thv/assign-bulk')
   @HttpCode(HttpStatus.OK)
   bulk(@CurrentActor() a: AuthenticatedActor, @Body() body: unknown) {
