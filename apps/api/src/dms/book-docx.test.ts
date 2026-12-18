@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import {
+  bookCells,
   BOOKS,
   BOOK_CODES,
   VANTHU_BOOKS,
@@ -76,7 +77,8 @@ describe('buildBookDocx', () => {
     expect(text).toContain('VĂN PHÒNG HẢI BÀ TRƯNG');
     expect(text).toContain('Giá trị 5/2');
     for (let i = 1; i <= 7; i++) expect(text).toMatch(new RegExp(`\\s${i}\\s`));
-    expect(text).not.toContain('....');
+    // Chấm chấm chỉ còn ở bìa (chỗ viết tay), không có ở các ô dữ liệu.
+    expect(text.split('Giá trị')[1]).not.toContain('....');
   });
 
   it('S-01 và S-05 có hai hàng tiêu đề (nhóm cột và cột con) với ô gộp', async () => {
@@ -89,7 +91,7 @@ describe('buildBookDocx', () => {
   });
 
   it('ô thiếu để trống, chưa có dòng nào thì có một hàng trống để gõ; không tên văn phòng thì bỏ dòng tên', async () => {
-    const xml = await xmlOf(await build(BOOKS['S-04'], 0, null));
+    const xml = await xmlOf(await build(VANTHU_BOOKS['VT-DEN'], 0, null));
     expect(xml).not.toContain('VĂN PHÒNG');
     const rows = ((await rawXml(await build(BOOKS['S-04'], 0, null))).match(/<w:tr>|<w:tr /g) ?? [])
       .length;
@@ -105,4 +107,45 @@ describe('buildBookDocx', () => {
     const buf = await buildBookDocx({ spec, rows, year: 2026, officeName: null });
     expect(await xmlOf(buf)).toContain('A &amp; B &lt;x&gt; &quot;y&quot;');
   });
+
+  // Bản Word phải ra đủ như PDF: cùng bộ dòng (không cắt ở một trang), thêm bìa 1, bìa 2 và các trang ruột.
+  it.each([...BOOK_CODES, ...VANTHU_CODES])(
+    '%s: Word chứa ĐỦ mọi dòng sổ (nhiều trang), số dòng bằng số dòng đưa vào PDF',
+    async (code) => {
+      const spec =
+        BOOKS[code as keyof typeof BOOKS] ?? VANTHU_BOOKS[code as keyof typeof VANTHU_BOOKS];
+      const n = 250;
+      const input = { spec, rows: rowsFor(spec, n), year: 2026, officeName: 'VP' };
+      const xml = await rawXml(await buildBookDocx(input));
+      const trs = xml.match(/<w:tr>|<w:tr /g) ?? [];
+      const headRows = xml.match(/<w:tblHeader/g) ?? [];
+      expect(trs.length - headRows.length).toBe(n);
+      const text = xml.replace(/<[^>]+>/g, ' ');
+      for (const i of [1, 2, 125, n]) {
+        for (const cell of bookCells(spec, input.rows[i - 1]!)) {
+          if (cell !== '') expect(text).toContain(cell);
+        }
+      }
+      expect(text).toContain(`Giá trị`);
+      // Word tự ngắt trang giữa các dòng: không ép tất cả vào một trang.
+      expect(xml).not.toContain('<w:tblpPr');
+    },
+  );
+
+  it.each(BOOK_CODES)(
+    '%s: có bìa 1, bìa 2 rồi phần trang ruột đánh số từ 1, như PDF',
+    async (code) => {
+      const spec = BOOKS[code as keyof typeof BOOKS];
+      const xml = await rawXml(await build(spec, 3));
+      // Ba phần (section): hai bìa + trang ruột; chỉ phần ruột đánh số lại từ 1.
+      expect((xml.match(/<w:sectPr/g) ?? []).length).toBe(3);
+      expect((xml.match(/<w:pgNumType w:start="1"/g) ?? []).length).toBe(1);
+      const text = xml.replace(/<[^>]+>/g, ' ');
+      expect(text).toContain('Quyển số: 01');
+      expect(text).toContain('Tổng số trang');
+      expect(text).toContain('TRƯỞNG VĂN PHÒNG');
+      expect(text).toContain('từ ngày 01/01/2026 đến ngày 31/12/2026');
+      expect(text).toContain('(Ban hành kèm theo Thông tư số 08/2026/TT-BTP)');
+    },
+  );
 });

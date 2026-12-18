@@ -26,3 +26,7 @@ Sổ được in nộp Sở, nên **nội dung sổ không được phụ thuộ
 ## Chưa làm
 
 "Chốt sổ" theo năm/quyển (đóng băng sổ sau khi nộp) để sau.
+
+## Bản Word (.docx)
+
+Cùng bộ dòng với PDF (đã lấy đủ ở API). Bốn sổ nghiệp vụ S-01/S-02/S-04/S-05 xuất đủ **bìa 1, bìa 2 rồi các trang ruột** như PDF (ba phần Word; chỉ phần ruột đánh số lại từ 1; "Tổng số trang" ở bìa 2 là trường Word tự tính, nếu chưa cập nhật thì bấm F9). Ba sổ Văn thư không có bìa, giống PDF. Chỉ đã kiểm bằng LibreOffice, chưa mở bằng Word thật.
