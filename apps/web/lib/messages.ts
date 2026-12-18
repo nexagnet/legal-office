@@ -120,6 +120,8 @@ const MESSAGES: Record<string, string> = {
   SELF_TARGET_NOT_ALLOWED:
     'Bạn không được duyệt đề xuất về chính mình. Cần một Trưởng văn phòng khác duyệt.',
   BRANCH_NAME_TAKEN: 'Đã có địa điểm trùng tên trong văn phòng.',
+  BRANCH_INACTIVE: 'Địa điểm này đã ngưng hoạt động. Mở lại địa điểm trước khi dùng cho việc mới.',
+  BRANCH_LAST_ACTIVE: 'Không ngưng được địa điểm đang hoạt động cuối cùng của văn phòng.',
   LAST_ADMIN: 'Không thể gỡ Admin cuối cùng của văn phòng.',
   DUPLICATE_PENDING: 'Đã có đề xuất giống hệt đang chờ duyệt.',
   SIGNER_ROLE_INVALID: 'Quyền ký pháp lý chỉ dành cho Admin hoặc Trưởng văn phòng.',

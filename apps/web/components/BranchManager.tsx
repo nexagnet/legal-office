@@ -24,6 +24,31 @@ function BranchRow({
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [toggling, setToggling] = useState(false);
+
+  async function setActive(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const reason = String(new FormData(e.currentTarget).get('reason') ?? '').trim();
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/admin/branches/${branch.id}/active`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ officeId, active: !!branch.inactive, reason }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { code?: string };
+      if (!res.ok) return setError(messageFor(json.code));
+      setNotice(branch.inactive ? 'Đã mở lại.' : 'Đã ngưng.');
+      setToggling(false);
+      router.refresh();
+    } catch {
+      setError('Không kết nối được máy chủ. Vui lòng thử lại.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -52,7 +77,33 @@ function BranchRow({
   return (
     <tr>
       <th scope="row">
-        {editing ? (
+        {toggling ? (
+          <form className="branch-edit" onSubmit={setActive}>
+            <strong className="branch-name">{branch.name}</strong>
+            <span className="muted">
+              {branch.inactive
+                ? 'Mở lại để dùng cho hồ sơ mới và cấp cho người khác.'
+                : 'Ngưng: không dùng cho hồ sơ mới, không cấp thêm. Hồ sơ, sổ và tệp cũ giữ nguyên, vẫn xem được.'}
+            </span>
+            <input
+              name="reason"
+              aria-label={`Lý do ${branch.inactive ? 'mở lại' : 'ngưng'} ${branch.name}`}
+              placeholder="Lý do (bắt buộc)"
+              required
+              maxLength={1000}
+              autoFocus
+            />
+            {error ? <span role="alert">{error}</span> : null}
+            <span className="branch-actions">
+              <button type="button" onClick={() => setToggling(false)}>
+                Hủy
+              </button>
+              <button type="submit" className="primary" disabled={busy} aria-busy={busy}>
+                {busy ? 'Đang lưu…' : branch.inactive ? 'Mở lại địa điểm' : 'Ngưng địa điểm'}
+              </button>
+            </span>
+          </form>
+        ) : editing ? (
           <form className="branch-edit" onSubmit={submit}>
             <input
               name="name"
@@ -74,7 +125,15 @@ function BranchRow({
           </form>
         ) : (
           <span className="grid">
-            <strong className="branch-name">{branch.name}</strong>
+            <strong className="branch-name">
+              {branch.name}
+              {branch.inactive ? (
+                <>
+                  {' '}
+                  <Pill tone="warn">Đã ngưng</Pill>
+                </>
+              ) : null}
+            </strong>
             {notice ? <span role="status">{notice}</span> : null}
           </span>
         )}
@@ -98,6 +157,16 @@ function BranchRow({
           <button type="button" className="link-btn font-semibold" onClick={() => setEditing(true)}>
             Đổi tên
           </button>
+          <button
+            type="button"
+            className="link-btn font-semibold"
+            onClick={() => {
+              setError(null);
+              setToggling(true);
+            }}
+          >
+            {branch.inactive ? 'Mở lại' : 'Ngưng'}
+          </button>
           <Link
             className="link-btn font-semibold"
             href={`/quan-tri/nhan-su?dd=${encodeURIComponent(branch.name)}`}
@@ -110,7 +179,7 @@ function BranchRow({
   );
 }
 
-/** Admin thêm / đổi tên địa điểm hoạt động (chi nhánh) của văn phòng. Không xóa: hồ sơ và sổ tham chiếu chi nhánh. */
+/** Admin thêm / đổi tên / ngưng / mở lại địa điểm (chi nhánh) của văn phòng. Không xóa: hồ sơ và sổ tham chiếu chi nhánh. */
 export function BranchManager({
   officeId,
   branches,

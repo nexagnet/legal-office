@@ -43,7 +43,7 @@ export function BranchAccessSection({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const heldIds = new Set(granted.map((g) => g.branchId));
-  const available = branches.filter((b) => !heldIds.has(b.id));
+  const available = branches.filter((b) => !heldIds.has(b.id) && !b.inactive);
 
   function open(next: Action) {
     setAction(next);

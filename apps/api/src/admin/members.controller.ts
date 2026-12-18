@@ -62,6 +62,9 @@ const emailBody = z
   })
   .strict();
 const branchBody = z.object({ officeId: uuid, name: z.string().trim().min(1).max(100) }).strict();
+const branchActiveBody = z
+  .object({ officeId: uuid, active: z.boolean(), reason: z.string().trim().min(1).max(1000) })
+  .strict();
 
 function parse<S extends z.ZodType>(schema: S, value: unknown): z.infer<S> {
   const result = schema.safeParse(value);
@@ -195,5 +198,17 @@ export class MembersController {
   ) {
     const b = parse(branchBody, body);
     return this.run(a, 'ad_branch_rename', [b.officeId, id, b.name]);
+  }
+
+  /** Ngưng / mở lại địa điểm (không xóa): ngưng thì không dùng cho hồ sơ mới, dữ liệu cũ giữ nguyên. Lý do bắt buộc. */
+  @Post('branches/:id/active')
+  @HttpCode(HttpStatus.OK)
+  setBranchActive(
+    @CurrentActor() a: AuthenticatedActor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: unknown,
+  ) {
+    const b = parse(branchActiveBody, body);
+    return this.run(a, 'ad_branch_set_active', [b.officeId, id, b.active, b.reason]);
   }
 }
