@@ -6,7 +6,7 @@ import { currentSession, requestCookie } from '../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
-/** Quản trị > Gắn THV: chuyển THV khi thẻ hết hạn hoặc nghỉ việc, gán THV hàng loạt cho hồ sơ nháp chưa có THV. */
+/** Quản trị > Gắn THV: chuyển THV khi thẻ hết hạn hoặc nghỉ việc, gán THV hàng loạt cho hồ sơ (nháp và đã ghi sổ) chưa có THV. */
 export default async function ThvAssignPage() {
   const session = await currentSession();
   if (session.status !== 'authenticated') {

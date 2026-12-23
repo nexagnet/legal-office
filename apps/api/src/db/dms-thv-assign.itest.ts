@@ -293,7 +293,7 @@ describe.skipIf(!ADMIN_URL)('Gắn THV phụ trách hồ sơ (PostgreSQL)', () =
     });
   });
 
-  it('THV hết hiệu lực: hồ sơ hiện ở danh sách cần chuyển; Admin chuyển hàng loạt cho nháp, bỏ qua hồ sơ đã ghi sổ', async () => {
+  it('THV hết hiệu lực: hồ sơ hiện ở danh sách cần chuyển; Admin chuyển hàng loạt cả nháp lẫn hồ sơ đã ghi sổ (kèm lý do)', async () => {
     await owner.query(`UPDATE of_thv_cards SET effective_to = NULL WHERE user_id = $1`, [
       U.thvExpired,
     ]);
@@ -318,9 +318,9 @@ describe.skipIf(!ADMIN_URL)('Gắn THV phụ trách hồ sơ (PostgreSQL)', () =
       U.thv1,
       'chuyển hàng loạt',
     ]);
-    expect(r).toMatchObject({ ok: true, label: '1:1' });
+    expect(r).toMatchObject({ ok: true, label: '2:0' });
     expect((await openRow(draft))[0]?.thv_user_id).toBe(U.thv1);
-    expect((await openRow(recorded))[0]?.thv_user_id).toBe(U.thvExpired);
+    expect((await openRow(recorded))[0]?.thv_user_id).toBe(U.thv1);
     expect(await op('dms_thv_assign_bulk', [T, U.clerk, OFF, [draft], U.thv1, null])).toMatchObject(
       { ok: false, code: 'ADMIN_ONLY' },
     );
@@ -349,6 +349,52 @@ describe.skipIf(!ADMIN_URL)('Gắn THV phụ trách hồ sơ (PostgreSQL)', () =
     });
     const after = await call('SELECT * FROM dms_thv_assign_unassigned($1,$2,$3)', [T, U.adm, OFF]);
     expect(after.find((r) => r.case_id === c)).toBeUndefined();
+  });
+
+  it('hồ sơ chưa có THV gồm cả bản nháp lẫn hồ sơ đã ghi sổ; gán hồ sơ đã ghi sổ phải có lý do; hồ sơ đã hủy bị bỏ qua', async () => {
+    const draft = await mkCase();
+    const recorded = await mkCase();
+    expect((await op('dms_case_record', [T, U.clerk, recorded])).ok).toBe(true);
+    const rows = async () =>
+      await call('SELECT * FROM dms_thv_assign_unassigned($1,$2,$3)', [T, U.adm, OFF]);
+    const before = await rows();
+    expect(before.find((r) => r.case_id === draft)).toMatchObject({
+      case_status: 'DRAFT',
+      case_number: null,
+    });
+    const rec = before.find((r) => r.case_id === recorded);
+    expect(rec?.case_status).toBe('RECORDED');
+    expect(rec?.case_number).toMatch(/^\d{3,}\/\d{4}\//);
+    // Chọn lẫn hồ sơ đã ghi sổ mà không có lý do: từ chối cả lô, không đổi gì.
+    expect(
+      await op('dms_thv_assign_bulk', [T, U.adm, OFF, [draft, recorded], U.thv1, null]),
+    ).toMatchObject({ ok: false, code: 'REASON_REQUIRED' });
+    expect(await openRow(draft)).toEqual([]);
+    expect(await openRow(recorded)).toEqual([]);
+    // Chỉ bản nháp thì không cần lý do.
+    expect(await op('dms_thv_assign_bulk', [T, U.adm, OFF, [draft], U.thv1, null])).toMatchObject({
+      ok: true,
+      label: '1:0',
+    });
+    // Có lý do thì gán được hồ sơ đã ghi sổ; THV xem được ngay; hồ sơ không bị sửa.
+    expect(
+      await op('dms_thv_assign_bulk', [T, U.adm, OFF, [recorded], U.thv2, 'Bổ sung THV phụ trách']),
+    ).toMatchObject({ ok: true, label: '1:0' });
+    expect(await canGet(U.thv2, recorded)).toBe(true);
+    expect((await openRow(recorded))[0]?.thv_user_id).toBe(U.thv2);
+    const after = await rows();
+    expect(after.find((r) => r.case_id === draft)).toBeUndefined();
+    expect(after.find((r) => r.case_id === recorded)).toBeUndefined();
+    // Hồ sơ đã hủy không nằm trong danh sách và bị bỏ qua khi gán.
+    const cancelled = await mkCase();
+    await owner.query(
+      `UPDATE dms_case_files SET status = 'CANCELLED', cancelled_by = $2, cancelled_at = now(), cancel_reason = 'Thử' WHERE id = $1`,
+      [cancelled, U.adm],
+    );
+    expect((await rows()).find((r) => r.case_id === cancelled)).toBeUndefined();
+    expect(
+      await op('dms_thv_assign_bulk', [T, U.adm, OFF, [cancelled], U.thv1, 'lý do']),
+    ).toMatchObject({ ok: true, label: '0:1' });
   });
 
   it('THV bị tạm khóa hoặc nghỉ việc: mất quyền xem ngay, hồ sơ vào danh sách cần chuyển, không chọn được nữa; mở lại thì có lại', async () => {
