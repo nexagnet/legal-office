@@ -226,6 +226,14 @@ Lý do chấp nhận: picomatch chỉ nằm trong chuỗi công cụ build/test,
 **Xem lại muộn nhất 18/12/2026**: nếu đã có bản vá thì nâng phiên bản và xóa dòng ignore; nếu chưa thì
 đánh giá lại và ghi ngày xem lại mới. Không thêm GHSA khác vào danh sách này nếu không có quyết định của chủ.
 
+## Ignore có hạn: parse5 và domutils (qua mjml)
+
+Ngày 23/12/2026 check `audit` đỏ vì ba advisory mức high: `GHSA-wp8c-jm64-5g84` (parse5), `GHSA-42h4-gpjh-8xhf` và
+`GHSA-67qx-9g9r-35qr` (domutils). Cả ba là lỗi làm treo máy (DoS) khi xử lý HTML/XML lạ; hai thư viện vào qua `mjml`, chỉ
+dùng để dựng thư từ mẫu của hệ thống. Chưa có bản tương thích: ép `domutils` 4 thì `mjml` lỗi `adapter.isTag is not a function`.
+Chủ dự án đã chọn bỏ qua có hạn. **Xem lại muộn nhất 22/01/2027**: có bản vá thì nâng phiên bản và xóa ba dòng ignore;
+chưa có thì hỏi lại chủ dự án.
+
 ## V5.1 M1: kill switch, CODEOWNERS, PR template
 
 - **Kill switch:** biến Actions của repo `AUTOPILOT_ENABLED`. Đặt `false` thì Builder và Reviewer
