@@ -1,26 +1,15 @@
 import type { ReactNode } from 'react';
-import { looksLikeOrganization } from '../lib/avatar';
 import type { DmsThvOption } from '../lib/dms';
 import { Avatar } from './ui/avatar';
 
 const THV_KEY = 'thua_hanh_vien';
 
-/** Cột sổ ghi tên một bên (cá nhân hoặc tổ chức); cá nhân mới có avatar. */
-const PARTY_KEYS: ReadonlySet<string> = new Set([
-  'nguoi_yeu_cau',
-  'nguoi_yeu_cau_thi_hanh_an',
-  'nguoi_phai_thi_hanh_an',
-  'ben_phai_thi_hanh_an',
-  'ben_duoc_thi_hanh_an',
-]);
-
-/** Họ tên đứng đầu một ô sổ: bỏ địa chỉ, số thẻ, người thứ hai và chữ "Ông/Bà". */
+/** Họ tên đứng đầu chữ THV ghi trong sổ: bỏ số thẻ và phần phụ. */
 export function leadingName(value: string): string {
-  const head = value.trim().split(/[,;(\n]|\s[-–—]\s|\svà\s/)[0] ?? '';
-  return head.replace(/^(ông|bà)\s*[:.]?\s+/i, '').trim();
+  return (value.trim().split(/[,;(\n]|\s[-–—]\s/)[0] ?? '').trim();
 }
 
-/** Mã người của chữ THV trong sổ, để lấy đúng ảnh và màu. Trùng tên mà không khớp số thẻ thì không đoán. */
+/** Tài khoản của chữ THV trong sổ; không khớp, hoặc trùng tên mà không khớp số thẻ, thì không đoán. */
 function thvIdOf(value: string, options: readonly DmsThvOption[]): string | null {
   const exact = options.find((o) => o.ledgerText === value);
   if (exact) return exact.userId;
@@ -31,7 +20,7 @@ function thvIdOf(value: string, options: readonly DmsThvOption[]): string | null
   return ids.size === 1 ? [...ids][0]! : null;
 }
 
-/** Một giá trị là con người trong lưới chi tiết hồ sơ: avatar ở dòng đầu, chữ giữ nguyên. */
+/** Một người CÓ TÀI KHOẢN trên hệ thống trong lưới chi tiết hồ sơ: avatar ở dòng đầu, chữ giữ nguyên. */
 export function DmsPersonValue({
   text,
   name,
@@ -39,7 +28,7 @@ export function DmsPersonValue({
 }: {
   readonly text: string;
   readonly name: string;
-  readonly id?: string | null;
+  readonly id: string;
 }) {
   return (
     <span className="flex items-start gap-2">
@@ -49,15 +38,16 @@ export function DmsPersonValue({
   );
 }
 
-/** Giá trị một cột sổ để hiển thị: thêm avatar nếu là con người, còn lại trả nguyên chữ. */
+/**
+ * Giá trị một cột sổ để hiển thị. Chỉ cột Thừa hành viên khớp được tài khoản mới có avatar; khách hàng (người yêu cầu, đương
+ * sự...) không có tài khoản nên chỉ hiện chữ.
+ */
 export function bookPersonValue(
   key: string,
   value: string,
   thvOptions: readonly DmsThvOption[],
 ): ReactNode {
-  const isThv = key === THV_KEY;
-  if (!isThv && !PARTY_KEYS.has(key)) return value;
-  const name = leadingName(value);
-  if (!name || (!isThv && looksLikeOrganization(name))) return value;
-  return <DmsPersonValue text={value} name={name} id={isThv ? thvIdOf(value, thvOptions) : null} />;
+  if (key !== THV_KEY || !value) return value;
+  const id = thvIdOf(value, thvOptions);
+  return id ? <DmsPersonValue text={value} name={leadingName(value)} id={id} /> : value;
 }
