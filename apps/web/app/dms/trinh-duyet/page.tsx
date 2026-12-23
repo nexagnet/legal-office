@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ErrorRetry } from '../../../components/ErrorRetry';
 import { SubmissionViewTabs } from '../../../components/SubmissionViewTabs';
 import { NewSubmissionButton } from '../../../components/SubmissionActions';
+import { StaffName } from '../../../components/ui/avatar';
 import { DataTable } from '../../../components/ui/data-table';
 import { loadMyDmsPermissions } from '../../../lib/dms';
 import {
@@ -164,7 +165,12 @@ export default async function SubmissionsPage({
                       <small className="dms-sub"> · Hồ sơ {r.case_number}</small>
                     ) : null}
                   </th>
-                  <td>{names.get(r.submitted_by) ?? '—'}</td>
+                  <td>
+                    <StaffName
+                      name={names.get(r.submitted_by) ?? '—'}
+                      id={names.has(r.submitted_by) ? r.submitted_by : null}
+                    />
+                  </td>
                   <td>{fmt.format(new Date(r.submitted_at))}</td>
                   <td>{r.file_count} file</td>
                   <td>

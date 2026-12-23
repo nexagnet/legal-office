@@ -818,6 +818,8 @@ describe.skipIf(!ADMIN_URL)('DMS HTTP (PostgreSQL + kho tệp)', () => {
     expect(after.json.case_number).toBe(one.json.case_number);
     const versions = await api('GET', `/dms/cases/${caseId}/revisions`, U.a);
     expect((versions.json.rows as Json[]).map((r) => r.rev)).toEqual([0, 1]);
+    // Mã người của từng phiên bản để web hiện đúng avatar.
+    expect((versions.json.rows as Json[]).map((r) => r.created_by)).toEqual([U.a, adm]);
     // Xóa SĐT bằng null.
     expect(
       (

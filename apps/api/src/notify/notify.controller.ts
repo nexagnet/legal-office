@@ -43,6 +43,7 @@ interface MailLogRow {
   last_error: string | null;
   user_label: string;
   other_address: boolean;
+  user_id: string;
 }
 
 interface InboxRow {
@@ -171,6 +172,7 @@ export class NotifyController {
         subject: r.subject,
         attempts: r.attempts,
         lastError: r.last_error,
+        userId: r.user_id,
         userLabel: r.user_label,
         otherAddress: r.other_address,
       })),

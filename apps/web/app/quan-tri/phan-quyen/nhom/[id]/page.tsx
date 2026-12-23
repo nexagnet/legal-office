@@ -6,7 +6,7 @@ import { GroupPermissionEditor } from '../../../../../components/permissions/Gro
 import { GroupStatusButton } from '../../../../../components/permissions/GroupStatusButton';
 import { PermissionTabs } from '../../../../../components/permissions/PermissionTabs';
 import { NoteBox, Pill } from '../../../../../components/permissions/Pill';
-import { Avatar } from '../../../../../components/ui/avatar';
+import { Avatar, StaffName } from '../../../../../components/ui/avatar';
 import { StateCard } from '../../../../../components/ui/state-card';
 import { loadPermissionContext } from '../../../../../lib/dms-admin';
 import {
@@ -109,7 +109,7 @@ export default async function GroupPage({ params }: { readonly params: Promise<{
             <div>
               <dt>Tạo bởi</dt>
               <dd>
-                {names.userName(group.created_by)}
+                <StaffName name={names.userName(group.created_by)} id={group.created_by} />
                 {group.created_at ? ` · ${formatWhen(group.created_at)}` : ''}
               </dd>
             </div>
@@ -118,7 +118,8 @@ export default async function GroupPage({ params }: { readonly params: Promise<{
             <div>
               <dt>Duyệt bởi</dt>
               <dd>
-                {names.userName(group.approved_by)} · v{version}
+                <StaffName name={names.userName(group.approved_by)} id={group.approved_by} /> · v
+                {version}
                 {group.approved_at ? ` · ${formatWhen(group.approved_at)}` : ''}
               </dd>
             </div>

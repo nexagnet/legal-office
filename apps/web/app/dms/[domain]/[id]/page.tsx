@@ -19,6 +19,7 @@ import { DmsCaseExtrasForm } from '../../../../components/DmsCaseExtrasForm';
 import { AdminBanner } from '../../../../components/admin-banner';
 import { Button } from '../../../../components/ui/button';
 import { InfoCard, InfoGrid, NoticeBar } from '../../../../components/ui/case-detail';
+import { StaffName } from '../../../../components/ui/avatar';
 import {
   ADD_FILES_PERMISSION,
   PermissionNotice,
@@ -669,8 +670,13 @@ export default async function DmsCasePage({
                       So sánh phiên bản v{prev.rev + 1} → v{r.rev + 1}
                     </h3>
                     <p className="muted text-sm">
-                      {fmt.format(new Date(r.created_at))} · {r.created_by_name ?? '—'} · Lý do:{' '}
-                      {r.reason ?? '—'}
+                      {fmt.format(new Date(r.created_at))} ·{' '}
+                      {r.created_by_name ? (
+                        <StaffName name={r.created_by_name} id={r.created_by} />
+                      ) : (
+                        '—'
+                      )}{' '}
+                      · Lý do: {r.reason ?? '—'}
                     </p>
                     {changes.length === 0 ? (
                       <p className="muted">
@@ -699,7 +705,7 @@ export default async function DmsCasePage({
               })
             )}
           </section>
-          <section aria-labelledby="hist-title" className="mb-5 grid gap-3">
+          <section aria-labelledby="hist-title" className="mt-6 mb-5 grid gap-3">
             <h2
               id="hist-title"
               className="m-0 font-[family-name:var(--font)] text-base font-semibold"
@@ -711,6 +717,7 @@ export default async function DmsCasePage({
               total={history.total}
               page={historyPage}
               creatorName={creatorName}
+              creatorId={c.created_by}
               pageHref={(n) => `${base}?tab=lich-su${n > 1 ? `&hp=${n}` : ''}`}
             />
           </section>
