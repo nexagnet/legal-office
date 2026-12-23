@@ -15,7 +15,7 @@ import './theme-v2.css';
 import './tailwind.css';
 import './admin-figma.css';
 import { ROLE_LABEL, visibleNav } from './nav';
-import { loadMyDmsPermissions } from '../lib/dms';
+import { contentSearchLocked, loadMyDmsPermissions } from '../lib/dms';
 import { loadPendingSubmissionCount } from '../lib/dms-submissions';
 import { loadInboxUnread } from '../lib/inbox';
 import { loadOfficeName } from '../lib/office-name';
@@ -104,6 +104,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             session.status === 'authenticated' ? (officeName ?? session.tenantName) : null
           }
           officeId={officeId ?? null}
+          contentLocked={
+            session.status === 'authenticated' ? contentSearchLocked(myPermissions) : undefined
+          }
           authBrand={authBrand}
           badges={pendingSubmissions ? { 'dms-trinh-duyet': pendingSubmissions } : undefined}
           unreadNotifications={unreadNotifications}

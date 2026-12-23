@@ -176,7 +176,8 @@ export async function computeEthvExport(
     dateText: str(attrs.so_ngay_vi_bang),
     content: str(attrs.noi_dung_yeu_cau),
     thv,
-    hasScan: scan !== null,
+    // Theo số lượng, không theo danh sách tệp: người chưa có "Tải tệp, in" không nhận được danh sách (scan = null).
+    hasScan: docs.some((d) => d.scan_count > 0),
     today: new Date().toISOString().slice(0, 10),
   });
   return {
