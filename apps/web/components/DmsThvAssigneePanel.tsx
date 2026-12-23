@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { DmsThvAssignee, DmsThvOption } from '../lib/dms';
 import { failureText, responseText, timedFetch } from '../lib/client-fetch';
+import { Avatar } from './ui/avatar';
 import { Button } from './ui/button';
 import { ConfirmModal } from './ui/confirm-modal';
 import { ThvOptionItem } from './ThvSelect';
@@ -67,7 +68,10 @@ export function DmsThvAssigneePanel({
       <span className="font-semibold">THV phụ trách:</span>
       {assignee ? (
         <>
-          <span>{isMe ? 'Bạn' : (assignee.thvLabel ?? 'Chưa rõ')}</span>
+          <span className="inline-flex items-center gap-1.5">
+            <Avatar name={assignee.thvLabel ?? ''} id={assignee.thvUserId} size="sm" />
+            {isMe ? 'Bạn' : (assignee.thvLabel ?? 'Chưa rõ')}
+          </span>
           <span className="rounded-full bg-[#e3f3e8] px-2 py-0.5 text-[12px] font-semibold text-[#1d6b3a]">
             Đang có quyền
           </span>

@@ -7,6 +7,7 @@ import {
   shortActor,
   type CaseHistoryRow,
 } from '../lib/dms-activity';
+import { StaffName } from './ui/avatar';
 import { DataTable } from './ui/data-table';
 
 const fmt = new Intl.DateTimeFormat('vi-VN', {
@@ -25,12 +26,14 @@ export function CaseHistoryTable({
   total,
   page,
   creatorName,
+  creatorId,
   pageHref,
 }: {
   readonly rows: readonly CaseHistoryRow[];
   readonly total: number;
   readonly page: number;
   readonly creatorName: string | null;
+  readonly creatorId?: string | null;
   readonly pageHref: (page: number) => string;
 }) {
   const groups = collapseHistory(rows);
@@ -38,7 +41,10 @@ export function CaseHistoryTable({
   const pageCount = Math.max(1, Math.ceil(total / CASE_HISTORY_PAGE_SIZE));
   return (
     <>
-      <p className="muted text-sm">Mới nhất trước. Người tạo hồ sơ: {creatorName ?? '—'}.</p>
+      <p className="muted text-sm">
+        Mới nhất trước. Người tạo hồ sơ:{' '}
+        {creatorName ? <StaffName name={creatorName} id={creatorId} /> : '—'}.
+      </p>
       {rows.length === 0 ? (
         <p className="muted">Chưa có hoạt động nào được ghi.</p>
       ) : (
@@ -66,7 +72,10 @@ export function CaseHistoryTable({
                     ) : null}
                   </td>
                   <td title={g.first.actor_label ?? undefined}>
-                    {shortActor(g.first.actor_label)}
+                    <StaffName
+                      name={shortActor(g.first.actor_label)}
+                      id={g.first.actor_label ? g.first.actor_id : null}
+                    />
                   </td>
                   <td>
                     {actionLabel(g.first.action)}

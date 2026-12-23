@@ -8,6 +8,11 @@ import { FileActions, UploadButton, type CompareFile } from './DmsFileActions';
 import { ocrApplies, ocrIsActive } from '../lib/ocr-progress';
 import { OcrFileRow } from './OcrProgress';
 import { ScanHighlightViewer } from './ScanHighlightViewer';
+import {
+  ADD_FILES_PERMISSION,
+  PermissionNotice,
+  VIEW_FILES_PERMISSION,
+} from './ui/permission-notice';
 
 const dayMonth = new Intl.DateTimeFormat('en-GB', {
   day: '2-digit',
@@ -106,6 +111,8 @@ export function DmsDocumentsTab({
   previewId,
   highlightQuery,
   canUpload,
+  hiddenFileCount,
+  uploadLocked = false,
   canDeleteScan,
 }: {
   readonly caseId: string;
@@ -116,12 +123,36 @@ export function DmsDocumentsTab({
   readonly highlightQuery?: string;
   /** Được tải vào "Tài liệu khác" (không áp dụng cho hồ sơ hủy). */
   readonly canUpload: boolean;
+  /** Số tệp của hồ sơ mà người xem chưa được mở (không có quyền "Tải tệp, in"): chỉ hiện số lượng. */
+  readonly hiddenFileCount: number;
+  /** Hồ sơ còn nhận tệp nhưng người xem thiếu quyền tải lên: phải nói rõ, không chỉ giấu nút. */
+  readonly uploadLocked?: boolean;
   readonly canDeleteScan: boolean;
 }) {
   const all = groups.flatMap((g) => g.files.map((f) => ({ f, g })));
   const current = all.find((x) => x.f.id === previewId) ?? all.find((x) => x.f.is_scan) ?? all[0];
   const fileCount = all.length;
   const shown = groups.filter((g) => g.files.length > 0 || g.adminEdit);
+  const viewLocked = hiddenFileCount > 0;
+  const lockedNote =
+    viewLocked || uploadLocked ? (
+      <PermissionNotice
+        title={
+          !viewLocked
+            ? 'Bạn chưa có quyền tải tệp lên'
+            : fileCount === 0
+              ? 'Bạn chưa có quyền xem tệp'
+              : `Còn ${hiddenFileCount} tệp bạn chưa có quyền xem`
+        }
+        detail={viewLocked ? `Hồ sơ có ${fileCount + hiddenFileCount} tệp.` : undefined}
+        needs={[
+          ...(viewLocked
+            ? [{ permission: VIEW_FILES_PERMISSION, to: 'để xem, tải và in tệp' }]
+            : []),
+          ...(uploadLocked ? [{ permission: ADD_FILES_PERMISSION, to: 'để tải tệp mới lên' }] : []),
+        ]}
+      />
+    ) : null;
   const actionsFor = (f: DmsFileRow, g: DocGroup, variant: 'row' | 'preview') => {
     return (
       <FileActions
@@ -140,10 +171,16 @@ export function DmsDocumentsTab({
           <div>
             <h2 className="m-0 text-base font-semibold">Tài liệu của hồ sơ</h2>
             <p className="m-0 text-xs text-muted">
-              {fileCount === 0 ? 'Chưa có tệp' : `${shown.length} nhóm · ${fileCount} tệp`}
+              {hiddenFileCount > 0
+                ? `${fileCount + hiddenFileCount} tệp · bạn xem được ${fileCount}`
+                : fileCount === 0
+                  ? 'Chưa có tệp'
+                  : `${shown.length} nhóm · ${fileCount} tệp`}
             </p>
           </div>
-          {fileCount > 0 && canUpload ? <UploadButton caseId={caseId} /> : null}
+          {(fileCount > 0 || hiddenFileCount > 0) && canUpload ? (
+            <UploadButton caseId={caseId} />
+          ) : null}
         </div>
 
         {all.some(({ f }) => ocrApplies(f.mime) && ocrIsActive(f.ocr_status)) ? (
@@ -156,7 +193,11 @@ export function DmsDocumentsTab({
           </p>
         ) : null}
 
-        {fileCount === 0 ? (
+        {lockedNote}
+
+        {fileCount === 0 && hiddenFileCount > 0 ? (
+          shown.map((g) => (g.adminEdit ? <div key={g.id}>{g.adminEdit}</div> : null))
+        ) : fileCount === 0 ? (
           <div
             role="status"
             className="grid justify-items-center gap-2 rounded-xl border border-dashed border-line-strong bg-surface px-6 py-10 text-center"
@@ -256,50 +297,52 @@ export function DmsDocumentsTab({
         )}
       </div>
 
-      <aside aria-label="Xem trước tệp" className="min-w-0">
-        {current ? (
-          <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
-            <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="m-0 truncate text-sm font-semibold">{current.f.label}</p>
-                <p className="m-0 text-xs text-muted">
-                  {current.g.isOfficial &&
-                  current.g.files.find((x) => x.is_scan)?.id === current.f.id
-                    ? 'Bản scan chính'
-                    : current.f.is_scan
-                      ? 'Bản scan'
-                      : 'Bổ sung'}{' '}
-                  · v{current.f.version} · {sizeLabel(current.f.size_bytes)}
-                </p>
+      {fileCount === 0 && hiddenFileCount > 0 ? null : (
+        <aside aria-label="Xem trước tệp" className="min-w-0">
+          {current ? (
+            <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
+              <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="m-0 truncate text-sm font-semibold">{current.f.label}</p>
+                  <p className="m-0 text-xs text-muted">
+                    {current.g.isOfficial &&
+                    current.g.files.find((x) => x.is_scan)?.id === current.f.id
+                      ? 'Bản scan chính'
+                      : current.f.is_scan
+                        ? 'Bản scan'
+                        : 'Bổ sung'}{' '}
+                    · v{current.f.version} · {sizeLabel(current.f.size_bytes)}
+                  </p>
+                </div>
+                {actionsFor(current.f, current.g, 'preview')}
               </div>
-              {actionsFor(current.f, current.g, 'preview')}
-            </div>
-            {highlightQuery && /^(application\/pdf|image\/(png|jpeg))$/.test(current.f.mime) ? (
-              <div className="max-h-[640px] overflow-auto border-t border-line p-3">
-                <ScanHighlightViewer
-                  key={`${current.f.id}:${highlightQuery}`}
-                  kind="case"
-                  id={current.f.id}
-                  q={highlightQuery}
+              {highlightQuery && /^(application\/pdf|image\/(png|jpeg))$/.test(current.f.mime) ? (
+                <div className="max-h-[640px] overflow-auto border-t border-line p-3">
+                  <ScanHighlightViewer
+                    key={`${current.f.id}:${highlightQuery}`}
+                    kind="case"
+                    id={current.f.id}
+                    q={highlightQuery}
+                  />
+                </div>
+              ) : (
+                <iframe
+                  title={`Xem trước ${current.f.label}`}
+                  src={`/api/dms/files/${current.f.id}/download?inline=1#toolbar=0&navpanes=0&view=FitH`}
+                  className="h-[520px] w-full border-0 bg-surface-2"
                 />
-              </div>
-            ) : (
-              <iframe
-                title={`Xem trước ${current.f.label}`}
-                src={`/api/dms/files/${current.f.id}/download?inline=1#toolbar=0&navpanes=0&view=FitH`}
-                className="h-[520px] w-full border-0 bg-surface-2"
-              />
-            )}
-          </div>
-        ) : (
-          <div
-            role="status"
-            className="grid min-h-[320px] place-items-center rounded-xl border border-dashed border-line-strong bg-surface text-sm text-muted"
-          >
-            Chọn một tệp để xem trước
-          </div>
-        )}
-      </aside>
+              )}
+            </div>
+          ) : (
+            <div
+              role="status"
+              className="grid min-h-[320px] place-items-center rounded-xl border border-dashed border-line-strong bg-surface text-sm text-muted"
+            >
+              Chọn một tệp để xem trước
+            </div>
+          )}
+        </aside>
+      )}
     </div>
   );
 }

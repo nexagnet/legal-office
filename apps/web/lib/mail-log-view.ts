@@ -11,6 +11,7 @@ export interface MailLogItem {
   readonly subject: string;
   readonly attempts: number;
   readonly lastError: string | null;
+  readonly userId?: string;
   readonly userLabel: string;
   readonly otherAddress: boolean;
 }

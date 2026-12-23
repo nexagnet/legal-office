@@ -1,13 +1,14 @@
 'use client';
 
 import * as Dialog from '@radix-ui/react-dialog';
-import { Search } from 'lucide-react';
+import { Lock, Search } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import type { NavItem } from '../app/nav';
 import { DMS_DOMAIN_LABEL, dmsCaseDocsHref } from '../lib/dms-domain-slugs';
 import { searchEntries } from '../lib/search-entries';
 import { HighlightedText } from './HighlightedText';
+import { VIEW_FILES_PERMISSION } from './ui/permission-notice';
 
 /** Một kết quả tìm trong nội dung (chữ OCR của bản scan), đúng dạng `GET /dms/search` trả về. */
 interface ContentHit {
@@ -41,9 +42,12 @@ const CONTENT_DEBOUNCE_MS = 300;
 export function SearchPalette({
   items,
   officeId = null,
+  contentLocked = [],
 }: {
   readonly items: readonly NavItem[];
   readonly officeId?: string | null;
+  /** Nghiệp vụ chưa tìm được chữ trong tệp vì thiếu quyền "Tải tệp, in". */
+  readonly contentLocked?: readonly string[];
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -202,6 +206,18 @@ export function SearchPalette({
           {canSearchContent ? (
             <section className="search-content" aria-label="Trong nội dung tài liệu">
               <h3 className="search-group">Trong nội dung tài liệu</h3>
+              {contentLocked.length > 0 ? (
+                <p
+                  role="note"
+                  className="m-0 mb-2 flex items-start gap-2 rounded-lg bg-warn-soft px-3 py-2 text-xs text-ink"
+                >
+                  <Lock size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-warn" />
+                  <span>
+                    Chưa tìm được chữ trong một số tệp ({contentLocked.join(', ')}). Cần Admin cấp
+                    quyền “{VIEW_FILES_PERMISSION}”.
+                  </span>
+                </p>
+              ) : null}
               {content === null ? (
                 <p className="search-empty" role="status">
                   Đang tìm trong nội dung…

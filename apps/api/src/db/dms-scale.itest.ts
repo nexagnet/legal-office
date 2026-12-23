@@ -172,11 +172,13 @@ describe.skipIf(!ADMIN_URL)('DMS tìm kiếm và lọc quy mô lớn (PostgreSQL
         `INSERT INTO dms_permission_groups (tenant_id, office_id, name) VALUES ($1,$2,$3) RETURNING id`,
         [T, OFF, name],
       );
+      // "Tải tệp, in" đi kèm để tìm trong nội dung scan (0174); các phép thử ở đây kiểm phạm vi chi nhánh và quyền xem.
       for (const d of DOMAINS)
-        await owner.query(
-          `INSERT INTO dms_group_permissions (tenant_id, group_id, permission) VALUES ($1,$2,$3)`,
-          [T, g.rows[0].id, `${d}.read.${kind}`],
-        );
+        for (const a of ['read', 'download'])
+          await owner.query(
+            `INSERT INTO dms_group_permissions (tenant_id, group_id, permission) VALUES ($1,$2,$3)`,
+            [T, g.rows[0].id, `${d}.${a}.${kind}`],
+          );
       for (const u of users)
         await owner.query(
           `INSERT INTO dms_group_members (tenant_id, group_id, user_id) VALUES ($1,$2,$3)`,
@@ -671,8 +673,11 @@ describe.skipIf(!ADMIN_URL)('DMS tìm kiếm và lọc quy mô lớn (PostgreSQL
     // Kỳ vọng lấy từ chốt chặn cũ dms_case_visible (qua dms_list_cases): nội dung OCR không lộ rộng hơn danh sách hồ sơ.
     const planted = new Set(byBranch.values());
     for (const who of Object.values(U)) {
+      // U.none không có quyền nào, nên không có "Tải tệp, in": không thấy đoạn chữ nào (0174).
       const allowed = new Set(
-        (await oldList(who, 'tongdat', 'RECORDED')).filter((c) => planted.has(c)),
+        who === U.none
+          ? []
+          : (await oldList(who, 'tongdat', 'RECORDED')).filter((c) => planted.has(c)),
       );
       expect(await hits(who), `ocr ${who}`).toEqual(allowed);
     }
@@ -687,10 +692,8 @@ describe.skipIf(!ADMIN_URL)('DMS tìm kiếm và lọc quy mô lớn (PostgreSQL
       expect(clerkHits.has(c), `clerk ${b}`).toBe((await creatorOf(c)) === U.clerk);
     }
     expect(clerkHits.has(byBranch.get(B1)!) && clerkHits.has(byBranch.get(B2)!)).toBe(true);
-    // Người không có quyền nào chỉ thấy nội dung của hồ sơ do chính mình tạo (quy tắc 0111).
-    const noneOwn = new Set<string>();
-    for (const c of planted) if ((await creatorOf(c)) === U.none) noneOwn.add(c);
-    expect(await hits(U.none)).toEqual(noneOwn);
+    // Không có "Tải tệp, in" thì không thấy đoạn chữ nào trong scan, kể cả hồ sơ do chính mình tạo (0174).
+    expect(await hits(U.none)).toEqual(new Set());
     expect(await hits(U.suspended)).toEqual(new Set());
     // Facet: tổng đếm của mỗi người đúng bằng số hồ sơ họ xem được qua hàm cũ (dms_case_visible), không hơn.
     for (const who of [U.admin, U.clerk, U.own, U.none, U.suspended]) {

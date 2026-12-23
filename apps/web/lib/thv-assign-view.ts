@@ -5,6 +5,7 @@ export interface ThvStaleRow {
   readonly domain: string;
   readonly case_number: string | null;
   readonly case_status: string;
+  readonly thv_user_id?: string | null;
   readonly thv_label: string | null;
   readonly status: string;
 }
@@ -13,6 +14,7 @@ export interface ThvUnassignedRow {
   readonly case_id: string;
   readonly domain: string;
   readonly title: string;
+  readonly created_by?: string | null;
   readonly created_by_label: string | null;
   readonly created_at: string;
   readonly ledger_text: string | null;

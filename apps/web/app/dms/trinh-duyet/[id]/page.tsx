@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { DeleteScanButton } from '../../../../components/DeleteScanButton';
 import { ErrorRetry } from '../../../../components/ErrorRetry';
 import { AddSubmissionFiles, DecideSubmission } from '../../../../components/SubmissionActions';
+import { StaffName } from '../../../../components/ui/avatar';
 import { DataTable } from '../../../../components/ui/data-table';
 import { loadMyDmsPermissions } from '../../../../lib/dms';
 import { SUBMISSION_STATUS_LABEL, loadSubmission } from '../../../../lib/dms-submissions';
@@ -84,7 +85,12 @@ export default async function SubmissionPage({
       </p>
       <dl className="detail-kv">
         <dt>Người gửi</dt>
-        <dd>{names.get(s.submitted_by) ?? '—'}</dd>
+        <dd>
+          <StaffName
+            name={names.get(s.submitted_by) ?? '—'}
+            id={names.has(s.submitted_by) ? s.submitted_by : null}
+          />
+        </dd>
         <dt>Ngày gửi</dt>
         <dd>{fmt.format(new Date(s.submitted_at))}</dd>
         {s.case_number || s.case_title ? (
@@ -102,8 +108,11 @@ export default async function SubmissionPage({
           <>
             <dt>{s.status === 'APPROVED' ? 'Duyệt bởi' : 'Từ chối bởi'}</dt>
             <dd>
-              {s.decided_by ? (names.get(s.decided_by) ?? '—') : '—'} ·{' '}
-              {fmt.format(new Date(s.decided_at))}
+              <StaffName
+                name={s.decided_by ? (names.get(s.decided_by) ?? '—') : '—'}
+                id={s.decided_by && names.has(s.decided_by) ? s.decided_by : null}
+              />{' '}
+              · {fmt.format(new Date(s.decided_at))}
             </dd>
             {s.decision_note ? (
               <>

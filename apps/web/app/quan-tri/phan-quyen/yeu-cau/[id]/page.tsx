@@ -2,6 +2,7 @@ import { AdminBanner } from '../../../../../components/admin-banner';
 import { notFound } from 'next/navigation';
 import { PermissionTabs } from '../../../../../components/permissions/PermissionTabs';
 import { Pill } from '../../../../../components/permissions/Pill';
+import { StaffName } from '../../../../../components/ui/avatar';
 import { ReviewPanel } from '../../../../../components/permissions/ReviewPanel';
 import { StateCard } from '../../../../../components/ui/state-card';
 import { loadPermissionContext } from '../../../../../lib/dms-admin';
@@ -122,7 +123,8 @@ export default async function RequestPage({
           <dl className="grid grid-cols-[120px_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
             <dt className="text-muted">Người đề xuất</dt>
             <dd>
-              {names.userName(r.proposed_by)} · {formatWhen(r.proposed_at)}
+              <StaffName name={names.userName(r.proposed_by)} id={r.proposed_by} /> ·{' '}
+              {formatWhen(r.proposed_at)}
               {r.auto_applied ? ' · Admin tự đề xuất, áp dụng ngay' : ''}
             </dd>
             {permChange ? (
@@ -140,15 +142,18 @@ export default async function RequestPage({
             <dd>{r.reason}</dd>
             <dt className="text-muted">Người bị ảnh hưởng</dt>
             <dd className="font-semibold">
-              {r.kind === 'ADD_MEMBER' || r.kind === 'REMOVE_MEMBER'
-                ? names.userName(r.user_id)
-                : `${impact} thành viên nhóm “${names.groupName(r.group_id)}”`}
+              {r.kind === 'ADD_MEMBER' || r.kind === 'REMOVE_MEMBER' ? (
+                <StaffName name={names.userName(r.user_id)} id={r.user_id} />
+              ) : (
+                `${impact} thành viên nhóm “${names.groupName(r.group_id)}”`
+              )}
             </dd>
             {r.reviewed_by ? (
               <>
                 <dt className="text-muted">Người duyệt</dt>
                 <dd>
-                  {names.userName(r.reviewed_by)} · {formatWhen(r.reviewed_at ?? r.proposed_at)}
+                  <StaffName name={names.userName(r.reviewed_by)} id={r.reviewed_by} /> ·{' '}
+                  {formatWhen(r.reviewed_at ?? r.proposed_at)}
                   {r.review_reason ? ` · ${r.review_reason}` : ''}
                 </dd>
               </>
@@ -247,7 +252,10 @@ export default async function RequestPage({
                 return (
                   <li key={uid} className="grid gap-1">
                     <strong>
-                      {label ? splitLabel(label).name : names.userName(uid)}
+                      <StaffName
+                        name={label ? splitLabel(label).name : names.userName(uid)}
+                        id={uid}
+                      />
                       {uid === ctx.userId ? ' (bạn)' : ''}
                     </strong>
                     <span>

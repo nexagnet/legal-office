@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ErrorRetry } from '../../../components/ErrorRetry';
+import { StaffName } from '../../../components/ui/avatar';
 import { DataTable } from '../../../components/ui/data-table';
 import { TabNav } from '../../../components/ui/tab-nav';
 import {
@@ -112,7 +113,10 @@ export default async function AccessLogPage({
   const pageCount = Math.max(1, Math.ceil(list.total / PAGE_SIZE));
   return (
     <section aria-labelledby="t">
-      <h1 id="t">Nhật ký truy cập</h1>
+      {/* Tiêu đề đã có ở đầu khu Quản trị; giữ h1 cho trình đọc màn hình. */}
+      <h1 id="t" className="sr-only">
+        Nhật ký truy cập
+      </h1>
       <p className="muted">
         Đăng nhập, đăng nhập sai, khóa tài khoản, đổi và đặt lại mật khẩu. Mới nhất ở trên, giờ Việt
         Nam.
@@ -185,29 +189,38 @@ export default async function AccessLogPage({
               </tr>
             </thead>
             <tbody>
-              {list.rows.map((r) => (
-                <tr key={String(r.id)}>
-                  <td>{fmt.format(new Date(r.at))}</td>
-                  <td title={r.subject_label ?? undefined}>
-                    {r.subject_id && r.subject_label
-                      ? shortActor(r.subject_label)
-                      : 'Không rõ (tài khoản không tồn tại)'}
-                  </td>
-                  <th scope="row">{accessEventLabel(r)}</th>
-                  <td>{r.outcome === 'allow' ? 'Thành công' : 'Bị từ chối'}</td>
-                  <td>
-                    {accessReasonLabel(r.reason)}
-                    {r.target_id && r.target_id !== r.subject_id && r.target_label ? (
-                      <>
-                        {' · '}
-                        <Link href={`/quan-tri/phan-quyen/nguoi-dung/${r.target_id}`}>
-                          {shortActor(r.target_label)}
-                        </Link>
-                      </>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
+              {list.rows.map((r) => {
+                const outcomeText = r.outcome === 'allow' ? 'Thành công' : 'Bị từ chối';
+                const reason = accessReasonLabel(r.reason);
+                const target =
+                  r.target_id && r.target_id !== r.subject_id && r.target_label ? (
+                    <Link href={`/quan-tri/phan-quyen/nguoi-dung/${r.target_id}`}>
+                      <StaffName name={shortActor(r.target_label)} id={r.target_id} />
+                    </Link>
+                  ) : null;
+                // Chi tiết chỉ nói thêm điều cột Kết quả chưa nói.
+                const extra = reason === outcomeText ? null : reason;
+                return (
+                  <tr key={String(r.id)}>
+                    <td>{fmt.format(new Date(r.at))}</td>
+                    <td title={r.subject_label ?? undefined}>
+                      {r.subject_id && r.subject_label ? (
+                        <StaffName name={shortActor(r.subject_label)} id={r.subject_id} />
+                      ) : (
+                        'Không rõ (tài khoản không tồn tại)'
+                      )}
+                    </td>
+                    <th scope="row">{accessEventLabel(r)}</th>
+                    <td>{outcomeText}</td>
+                    <td>
+                      {extra}
+                      {extra && target ? ' · ' : null}
+                      {target}
+                      {extra || target ? null : '—'}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </DataTable>

@@ -1,5 +1,6 @@
 'use client';
 
+import { Avatar } from './ui/avatar';
 import { DataTable } from './ui/data-table';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
@@ -274,11 +275,18 @@ export function ThvCardsForm({
                 return (
                   <tr key={person.userId}>
                     <th scope="row" className="min-w-32">
-                      <span className="grid">
-                        <strong>{card?.fullName ?? person.label}</strong>
-                        {person.groups && person.groups.length > 0 ? (
-                          <span className="muted text-xs">nhóm {person.groups.join(', ')}</span>
-                        ) : null}
+                      <span className="flex items-center gap-2">
+                        <Avatar
+                          name={card?.fullName ?? person.label}
+                          id={person.userId}
+                          size="sm"
+                        />
+                        <span className="grid">
+                          <strong>{card?.fullName ?? person.label}</strong>
+                          {person.groups && person.groups.length > 0 ? (
+                            <span className="muted text-xs">nhóm {person.groups.join(', ')}</span>
+                          ) : null}
+                        </span>
                       </span>
                     </th>
                     <td className="whitespace-nowrap">

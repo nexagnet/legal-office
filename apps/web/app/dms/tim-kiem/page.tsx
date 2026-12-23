@@ -8,6 +8,8 @@ import {
   DMS_DOMAINS,
   OCR_PAGE_SIZE,
   VAN_THU_DOMAINS,
+  contentSearchLocked,
+  loadMyDmsPermissions,
   searchDmsCases,
   searchDmsOcr,
   type DmsOcrFilters,
@@ -15,6 +17,7 @@ import {
 import { loadDmsOcrFacets, type DmsFacetOption } from '../../../lib/dms-browse';
 import { currentSession, requestCookie } from '../../../lib/server';
 import { DropdownSelect } from '../../../components/ui/dropdown-select';
+import { PermissionNotice, VIEW_FILES_PERMISSION } from '../../../components/ui/permission-notice';
 
 export const dynamic = 'force-dynamic';
 
@@ -76,13 +79,15 @@ export default async function DmsSearchPage({
     offset: Math.min(MAX_OFFSET, (page - 1) * OCR_PAGE_SIZE),
   };
   const cookie = await requestCookie();
-  const [result, caseHits, facets] = await Promise.all([
+  const [permissions, result, caseHits, facets] = await Promise.all([
+    officeId ? loadMyDmsPermissions(cookie, officeId) : Promise.resolve([]),
     q && officeId ? searchDmsOcr(cookie, officeId, q, filters) : Promise.resolve(null),
     q && officeId ? searchDmsCases(cookie, officeId, q, filters) : Promise.resolve(null),
     officeId
       ? loadDmsOcrFacets(cookie, officeId, domain)
       : Promise.resolve({ creator: [], branch: [], year: [] }),
   ]);
+  const locked = contentSearchLocked(permissions);
   const pageHref = (n: number) => {
     const p = new URLSearchParams({ q });
     if (domain) p.set('domain', domain);
@@ -150,6 +155,14 @@ export default async function DmsSearchPage({
         Chữ trong scan được nhận dạng sau khi tải lên (thường 1 đến 2 phút). Số trong ngoặc là số hồ
         sơ chính thức của từng lựa chọn.
       </p>
+      {locked.length > 0 ? (
+        <PermissionNotice
+          className="mb-4"
+          title="Bạn chưa tìm được chữ trong một số tệp"
+          detail={`Kết quả theo chữ trong scan có thể thiếu ở: ${locked.join(', ')}. Tìm theo số hồ sơ, tiêu đề, khách hàng vẫn đủ.`}
+          needs={[{ permission: VIEW_FILES_PERMISSION, to: 'để tìm và mở nội dung các tệp đó' }]}
+        />
+      ) : null}
       {caseHits === null ? null : caseHits === 'error' ? (
         <div className="state" role="alert">
           <h2>Không tìm được hồ sơ</h2>

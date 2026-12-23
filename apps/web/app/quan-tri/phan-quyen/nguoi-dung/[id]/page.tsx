@@ -17,7 +17,7 @@ import { loadThvCards } from '../../../../../lib/admin-api';
 import { loadPersonnelByUser, loadUnlinkedPersonnel } from '../../../../../lib/personnel';
 import { UserOverridesEditor } from '../../../../../components/permissions/UserOverridesEditor';
 import { Pill } from '../../../../../components/permissions/Pill';
-import { Avatar } from '../../../../../components/ui/avatar';
+import { Avatar, StaffName } from '../../../../../components/ui/avatar';
 import { StateCard } from '../../../../../components/ui/state-card';
 import {
   loadBranchAccess,
@@ -267,40 +267,32 @@ export default async function EffectivePage({
         </p>
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <section
-          className="grid gap-2 rounded-2xl bg-surface p-5 shadow-sm"
-          aria-labelledby="grp-t"
-        >
-          <h2 id="grp-t" className="text-xs font-bold tracking-wide text-muted uppercase">
-            Nhóm quyền đang áp dụng
-          </h2>
-          {person.isAdmin ? (
-            <p className="text-sm">
-              <strong>Admin (mặc nhiên)</strong> · toàn quyền quản trị.
-            </p>
-          ) : null}
-          {person.groups.map((g) => (
-            <p key={g.id} className="text-sm">
-              <Link
-                className="font-semibold text-accent"
-                href={`/quan-tri/phan-quyen/nhom/${g.id}`}
-              >
-                {g.name}
-              </Link>{' '}
-              · {g.permissions.length} quyền
-            </p>
-          ))}
-          {!person.isAdmin && person.groups.length === 0 ? (
-            <p className="muted text-sm">Chưa thuộc nhóm quyền nào.</p>
-          ) : null}
-          {person.pending.map((r) => (
-            <p key={r.id} className="text-sm text-warn">
-              Đang chờ duyệt: {describeRequest(r, names)}
-            </p>
-          ))}
-        </section>
-      </div>
+      <section className="grid gap-2 rounded-2xl bg-surface p-5 shadow-sm" aria-labelledby="grp-t">
+        <h2 id="grp-t" className="text-xs font-bold tracking-wide text-muted uppercase">
+          Nhóm quyền đang áp dụng
+        </h2>
+        {person.isAdmin ? (
+          <p className="text-sm">
+            <strong>Admin (mặc nhiên)</strong> · toàn quyền quản trị.
+          </p>
+        ) : null}
+        {person.groups.map((g) => (
+          <p key={g.id} className="text-sm">
+            <Link className="font-semibold text-accent" href={`/quan-tri/phan-quyen/nhom/${g.id}`}>
+              {g.name}
+            </Link>{' '}
+            · {g.permissions.length} quyền
+          </p>
+        ))}
+        {!person.isAdmin && person.groups.length === 0 ? (
+          <p className="muted text-sm">Chưa thuộc nhóm quyền nào.</p>
+        ) : null}
+        {person.pending.map((r) => (
+          <p key={r.id} className="text-sm text-warn">
+            Đang chờ duyệt: {describeRequest(r, names)}
+          </p>
+        ))}
+      </section>
       <section className="grid gap-3 rounded-2xl bg-surface p-6 shadow-sm" aria-labelledby="eff-t">
         <h2 id="eff-t" className="font-serif text-lg">
           Quyền hiệu lực theo nghiệp vụ
@@ -397,10 +389,15 @@ export default async function EffectivePage({
                   {o.ended_at ? ` · đã hết hiệu lực ${formatWhen(o.ended_at)}` : ' · đang hiệu lực'}
                 </span>
                 <span className="text-muted">
-                  Người đặt: {names.userName(o.set_by)} · Lý do: {o.reason}
-                  {o.ended_by
-                    ? ` · Người gỡ: ${names.userName(o.ended_by)} (${o.end_reason ?? ''})`
-                    : ''}
+                  Người đặt: <StaffName name={names.userName(o.set_by)} id={o.set_by} /> · Lý do:{' '}
+                  {o.reason}
+                  {o.ended_by ? (
+                    <>
+                      {' · Người gỡ: '}
+                      <StaffName name={names.userName(o.ended_by)} id={o.ended_by} />
+                      {` (${o.end_reason ?? ''})`}
+                    </>
+                  ) : null}
                 </span>
               </li>
             ))}
@@ -421,10 +418,14 @@ export default async function EffectivePage({
                 {STATUS_LABEL[r.status].toLowerCase()}
               </span>
               <span className="text-muted">
-                Người thực hiện: {names.userName(r.proposed_by)}
-                {r.reviewed_by && r.reviewed_by !== r.proposed_by
-                  ? ` · Duyệt: ${names.userName(r.reviewed_by)}`
-                  : ''}{' '}
+                Người thực hiện:{' '}
+                <StaffName name={names.userName(r.proposed_by)} id={r.proposed_by} />
+                {r.reviewed_by && r.reviewed_by !== r.proposed_by ? (
+                  <>
+                    {' · Duyệt: '}
+                    <StaffName name={names.userName(r.reviewed_by)} id={r.reviewed_by} />
+                  </>
+                ) : null}{' '}
                 · Lý do: {r.reason} ·{' '}
                 <Link href={`/quan-tri/phan-quyen/yeu-cau/${r.id}`}>{requestCode(r.id)}</Link>
               </span>
