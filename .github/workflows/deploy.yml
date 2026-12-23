@@ -103,9 +103,20 @@ jobs:
         run: docker build --target web --build-arg API_URL=http://127.0.0.1:3001 -t "$IMAGE_REGISTRY/legal-office-web:$TAG" .
       - name: Push images
         run: |
-          docker push "$IMAGE_REGISTRY/legal-office-api:$TAG"
-          docker push "$IMAGE_REGISTRY/legal-office-web:$TAG"
-          docker push "$IMAGE_REGISTRY/legal-office-ocr:$TAG"
+          # GHCR thỉnh thoảng trả "unknown blob" giữa chừng (vd. 23/12/2026); đẩy lại thì chỉ tải phần còn thiếu.
+          push() {
+            for lan in 1 2 3 4 5; do
+              docker push "$1" && return 0
+              [ "$lan" -lt 5 ] || break
+              echo "::warning::Đẩy $1 lỗi (lần $lan/5), thử lại sau $((lan * 15)) giây."
+              sleep $((lan * 15))
+            done
+            echo "::error::Đẩy $1 vẫn lỗi sau 5 lần. Server chưa bị đụng tới; chạy lại sau."
+            return 1
+          }
+          push "$IMAGE_REGISTRY/legal-office-api:$TAG"
+          push "$IMAGE_REGISTRY/legal-office-web:$TAG"
+          push "$IMAGE_REGISTRY/legal-office-ocr:$TAG"
       - name: Kiểm đã đặt đủ bí mật của Environment ${{ inputs.target || 'dev' }}
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
