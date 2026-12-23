@@ -10,6 +10,8 @@ export interface Branch {
   readonly id: string;
   readonly officeId: string;
   readonly name: string;
+  /** Địa điểm đã ngưng: không dùng cho hồ sơ mới, dữ liệu cũ vẫn xem được. */
+  readonly inactive?: boolean;
 }
 
 export type Session =

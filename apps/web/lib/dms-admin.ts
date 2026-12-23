@@ -65,6 +65,7 @@ export async function loadUserOverrides(
 export interface OfficeBranch {
   readonly id: string;
   readonly name: string;
+  readonly inactive?: boolean;
 }
 
 export async function loadOfficeBranches(

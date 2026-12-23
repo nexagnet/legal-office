@@ -48,13 +48,14 @@ export function previewCodes(all: readonly string[]) {
 export function AddMemberForm({
   officeId,
   groups,
-  branches = [],
+  branches: allBranches = [],
 }: {
   readonly officeId: string;
   readonly groups: readonly DmsGroup[];
   readonly branches?: readonly OfficeBranch[];
 }) {
   const router = useRouter();
+  const branches = allBranches.filter((b) => !b.inactive);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

@@ -153,6 +153,8 @@ const ACTION_LABEL: Readonly<Record<string, string>> = {
   'ad.member.restore': 'Khôi phục tài khoản',
   'ad.branch.create': 'Tạo chi nhánh',
   'ad.branch.rename': 'Đổi tên chi nhánh',
+  'ad.branch.deactivate': 'Ngưng chi nhánh',
+  'ad.branch.reopen': 'Mở lại chi nhánh',
   'ad.case.assign_branch': 'Gán chi nhánh cho hồ sơ',
   'ad.thv_card.save': 'Lưu thẻ thừa hành viên',
   'ad.thv_card.suspend': 'Tạm đình chỉ thẻ thừa hành viên',
@@ -355,6 +357,9 @@ export function activityNote(row: Pick<ActivityRow, 'action' | 'detail'>): strin
       return fromTo(d.from, d.to);
     case 'ad.branch.create':
       return str('to') ? `Tên: ${str('to')}` : '';
+    case 'ad.branch.deactivate':
+    case 'ad.branch.reopen':
+      return [str('branch_name'), str('reason')].filter(Boolean).join(' · ');
     case 'ad.member.create': {
       const extra = [
         typeof d.groups === 'number' ? `${d.groups} nhóm quyền` : '',

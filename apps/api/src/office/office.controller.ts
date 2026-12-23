@@ -806,7 +806,7 @@ export class OfficeController {
       legal_name: string;
       display_name: string;
       number_rule: string;
-      branches: { id: string; name: string }[];
+      branches: { id: string; name: string; inactive: boolean }[];
     }>(a, 'of_search_office_settings', [officeId]);
     if (!r) throw new HttpException({ code: 'ROLE_LACKS_PERMISSION', label: null }, 403);
     return {
