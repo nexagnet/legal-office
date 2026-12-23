@@ -8,6 +8,7 @@ import { DmsEditGrantPanel, DmsEditGrantRequest } from '../../../../components/D
 import { DmsAttributesForm } from '../../../../components/DmsAttributesForm';
 import { DmsThvPicker } from '../../../../components/DmsThvActions';
 import { DmsThvAssigneePanel } from '../../../../components/DmsThvAssigneePanel';
+import { bookPersonValue, DmsPersonValue } from '../../../../components/DmsPersonValue';
 import {
   DmsDraftActions,
   DmsMultiUpload,
@@ -47,6 +48,7 @@ import {
   loadThvOptions,
   canAssignThv,
 } from '../../../../lib/dms';
+import { personName } from '../../../../lib/avatar';
 import { withCaseNumber } from '../../../../lib/dms-number';
 import { loadCaseHistory } from '../../../../lib/dms-activity';
 import { currentSession, requestCookie } from '../../../../lib/server';
@@ -540,7 +542,18 @@ export default async function DmsCasePage({
                   'Trạng thái',
                   isVoided ? (c.void_note ?? 'Đã hủy') : (STATUS[c.status] ?? c.status),
                 ],
-                ['Người tạo', creatorName ?? '—'],
+                [
+                  'Người tạo',
+                  creatorName ? (
+                    <DmsPersonValue
+                      text={creatorName}
+                      name={personName(creatorName)}
+                      id={c.created_by}
+                    />
+                  ) : (
+                    '—'
+                  ),
+                ],
                 ['Ngày tạo', fmt.format(new Date(c.created_at))],
                 ['Ghi sổ', c.recorded_at ? fmt.format(new Date(c.recorded_at)) : '—'],
                 ...(c.status === 'CANCELLED'
@@ -572,7 +585,13 @@ export default async function DmsCasePage({
                   const v = String(c.attributes[col.key] ?? '');
                   return [
                     col.heading,
-                    col.autoNumber ? withCaseNumber(c.case_number, v) : v,
+                    col.autoNumber
+                      ? withCaseNumber(c.case_number, v)
+                      : bookPersonValue(
+                          col.key,
+                          v,
+                          thvOptions.filter((o) => !o.officeId || o.officeId === c.office_id),
+                        ),
                   ] as const;
                 })}
               />
