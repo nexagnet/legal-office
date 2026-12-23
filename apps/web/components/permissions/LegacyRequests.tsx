@@ -2,6 +2,7 @@ import { AccessRequestActions } from '../AccessRequestActions';
 import { describeRequest } from '../../lib/admin-describe';
 import type { AccessRow } from '../../lib/admin-api';
 import { ACCESS_KIND_LABEL, ACCESS_STATUS_LABEL } from '../../lib/messages';
+import { personName } from '../../lib/avatar';
 import { PersonLabel } from '../ui/avatar';
 
 /**
@@ -40,7 +41,7 @@ export function LegacyRequests({
               {r.decisionNote ? ` · ${r.decisionNote}` : ''}
             </p>
             <p className="req-by">
-              <PersonLabel label={r.proposedBy} /> đề xuất
+              {personName(r.proposedBy)} đề xuất
               {r.status === 'PENDING' ? '' : ` · ${ACCESS_STATUS_LABEL[r.status] ?? r.status}`}
             </p>
           </div>

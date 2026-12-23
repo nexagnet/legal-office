@@ -19,7 +19,7 @@ import { DmsCaseExtrasForm } from '../../../../components/DmsCaseExtrasForm';
 import { AdminBanner } from '../../../../components/admin-banner';
 import { Button } from '../../../../components/ui/button';
 import { InfoCard, InfoGrid, NoticeBar } from '../../../../components/ui/case-detail';
-import { StaffName } from '../../../../components/ui/avatar';
+import { DmsRevisionList } from '../../../../components/DmsRevisionList';
 import {
   ADD_FILES_PERMISSION,
   PermissionNotice,
@@ -39,7 +39,6 @@ import {
   loadDmsBooks,
   loadDmsCase,
   loadDmsDocuments,
-  diffRevision,
   loadDmsFiles,
   loadDmsRevisions,
   loadMyDmsPermissions,
@@ -658,52 +657,11 @@ export default async function DmsCasePage({
             >
               Thay đổi nội dung
             </h2>
-            {revisions.length <= 1 ? (
-              <p className="muted">Hồ sơ chưa có bản sửa nào.</p>
-            ) : (
-              revisions.slice(1).map((r, i) => {
-                const prev = revisions[i]!;
-                const changes = diffRevision(prev, r);
-                return (
-                  <article key={r.rev} className="rounded-2xl bg-surface p-5 shadow-sm">
-                    <h3>
-                      So sánh phiên bản v{prev.rev + 1} → v{r.rev + 1}
-                    </h3>
-                    <p className="muted text-sm">
-                      {fmt.format(new Date(r.created_at))} ·{' '}
-                      {r.created_by_name ? (
-                        <StaffName name={r.created_by_name} id={r.created_by} />
-                      ) : (
-                        '—'
-                      )}{' '}
-                      · Lý do: {r.reason ?? '—'}
-                    </p>
-                    {changes.length === 0 ? (
-                      <p className="muted">
-                        Không có trường dữ liệu nào thay đổi (chỉ thêm bản scan).
-                      </p>
-                    ) : (
-                      changes.map((ch) => {
-                        const label =
-                          ch.key === 'title'
-                            ? 'Tiêu đề'
-                            : (headingOf.get(ch.key)?.replace(/\s*\(.*?\)/g, '') ?? ch.key);
-                        return (
-                          <div key={ch.key} className="mt-2 grid gap-2 sm:grid-cols-2">
-                            <p className="rounded-lg bg-[#fde8e5] px-3 py-2 text-sm">
-                              Trước (v{prev.rev + 1}): {label}: {ch.before || '—'}
-                            </p>
-                            <p className="rounded-lg bg-[#dff3e6] px-3 py-2 text-sm">
-                              Sau (v{r.rev + 1}): {label}: {ch.after || '—'}
-                            </p>
-                          </div>
-                        );
-                      })
-                    )}
-                  </article>
-                );
-              })
-            )}
+            <DmsRevisionList
+              revisions={revisions}
+              headingOf={headingOf}
+              formatTime={(iso) => fmt.format(new Date(iso))}
+            />
           </section>
           <section aria-labelledby="hist-title" className="mt-6 mb-5 grid gap-3">
             <h2

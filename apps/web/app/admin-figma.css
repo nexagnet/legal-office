@@ -359,13 +359,11 @@
 .admin-main .person > span:last-child {
   gap: 1px;
 }
-.admin-main .avatar,
+/* Màu avatar chữ viết tắt do component quyết theo mã người: cùng một người cùng một màu ở mọi màn. */
 .admin-main .person > span:first-child[class*='rounded'] {
   width: 32px;
   height: 32px;
   font: 700 11px/14px var(--font);
-  color: #fff;
-  background: var(--fg-navy) !important;
   border-radius: 16px;
 }
 
@@ -466,11 +464,6 @@
   color: var(--fg-accent);
 }
 
-/* Avatar trong Quản trị: 32px, một màu navy (Figma 237:109) */
-.admin-main [role='img'][aria-label].inline-grid {
-  background-color: var(--fg-navy) !important;
-  font: 700 11px/14px var(--font);
-}
 /* Cột bảng nhân sự theo Figma: 166 / 130 / 150 / 210 / 140 */
 .admin-main .people th:nth-child(1) {
   width: 21%;
