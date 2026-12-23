@@ -27,7 +27,10 @@ BEGIN
   IF p_active IS NULL OR btrim(coalesce(p_reason, '')) = '' OR length(p_reason) > 1000 THEN
     RETURN vibang_audit(p_tenant, p_actor, act, false, 'REASON_REQUIRED', p_office, p_branch, NULL);
   END IF;
-  SELECT * INTO b FROM branches x WHERE x.id = p_branch AND x.tenant_id = p_tenant AND x.office_id = p_office FOR UPDATE;
+  -- Khóa mọi chi nhánh của văn phòng (theo thứ tự id) trước khi đếm: hai Admin ngưng cùng lúc hai chi nhánh cuối thì
+  -- người sau phải đợi và thấy đúng trạng thái, văn phòng không bao giờ còn 0 chi nhánh hoạt động.
+  PERFORM 1 FROM branches x WHERE x.tenant_id = p_tenant AND x.office_id = p_office ORDER BY x.id FOR UPDATE;
+  SELECT * INTO b FROM branches x WHERE x.id = p_branch AND x.tenant_id = p_tenant AND x.office_id = p_office;
   IF NOT FOUND THEN
     RETURN vibang_audit(p_tenant, p_actor, act, false, 'BRANCH_NOT_FOUND', p_office, NULL, NULL);
   END IF;

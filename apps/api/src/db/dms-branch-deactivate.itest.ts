@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-// 0173: ngưng / mở lại địa điểm. Ngưng thì không dùng cho việc mới (tạo hồ sơ, cấp thêm, gán hồ sơ, thêm thành viên),
+// 0176: ngưng / mở lại địa điểm. Ngưng thì không dùng cho việc mới (tạo hồ sơ, cấp thêm, gán hồ sơ, thêm thành viên),
 // dữ liệu cũ giữ nguyên và vẫn xem được; thu hồi vẫn làm được; chỉ Admin; có lý do; không ngưng chi nhánh hoạt động cuối.
 const ADMIN_URL = process.env.DATABASE_URL;
 const DIR = resolve(__dirname, '../../drizzle');
@@ -219,6 +219,51 @@ describe.skipIf(!ADMIN_URL)('Ngưng / mở lại địa điểm (PostgreSQL)', (
     expect((await setActive(U.admin, B1, false)).code).toBe('BRANCH_LAST_ACTIVE');
   });
 
+  it('hai Admin ngưng cùng lúc hai chi nhánh cuối: chỉ một thành công, văn phòng vẫn còn chi nhánh hoạt động', async () => {
+    const first = await app.connect();
+    const second = await app.connect();
+    const sql = `SELECT (r).code AS code FROM (SELECT ad_branch_set_active($1,$2,$3,$4,false,'song song') AS r) q`;
+    const B3 = id();
+    const OFF2 = id();
+    const B4 = id();
+    try {
+      await owner.query(`INSERT INTO offices (id, tenant_id, name) VALUES ($1,$2,'VP B')`, [
+        OFF2,
+        T,
+      ]);
+      await owner.query(
+        `INSERT INTO branches (id, tenant_id, office_id, name) VALUES ($1,$3,$4,'X'),($2,$3,$4,'Y')`,
+        [B3, B4, T, OFF2],
+      );
+      await owner.query(
+        `INSERT INTO memberships (tenant_id, user_id, office_id, role) VALUES ($1,$2,$3,'ADMIN')`,
+        [T, U.admin, OFF2],
+      );
+      for (const c of [first, second]) {
+        await c.query('BEGIN');
+        await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T]);
+      }
+      expect((await first.query(sql, [T, U.admin, OFF2, B3])).rows[0].code).toBe(
+        'BRANCH_DEACTIVATED',
+      );
+      const waiting = second.query(sql, [T, U.admin, OFF2, B4]);
+      await new Promise((r) => setTimeout(r, 200));
+      await first.query('COMMIT');
+      expect((await waiting).rows[0].code).toBe('BRANCH_LAST_ACTIVE');
+      await second.query('COMMIT');
+      const left = await owner.query(
+        `SELECT count(*)::int AS n FROM branches WHERE office_id = $1 AND inactive_at IS NULL`,
+        [OFF2],
+      );
+      expect(left.rows[0].n).toBe(1);
+    } finally {
+      await first.query('ROLLBACK').catch(() => undefined);
+      await second.query('ROLLBACK').catch(() => undefined);
+      first.release();
+      second.release();
+    }
+  });
+
   it('mở lại: dùng lại được, có nhật ký ngưng và mở lại kèm lý do', async () => {
     expect((await setActive(U.admin, B2, true, '  ')).code).toBe('REASON_REQUIRED');
     expect(await setActive(U.admin, B2, true, 'Mở lại')).toMatchObject({
@@ -233,8 +278,8 @@ describe.skipIf(!ADMIN_URL)('Ngưng / mở lại địa điểm (PostgreSQL)', (
     expect((await create(U.a, B2)).code).toBe('CASE_DRAFT_CREATED');
     const audit = await owner.query(
       `SELECT action, detail->>'reason' AS reason FROM dms_audit_records
-        WHERE tenant_id = $1 AND action IN ('ad.branch.deactivate','ad.branch.reopen') ORDER BY id`,
-      [T],
+        WHERE tenant_id = $1 AND office_id = $2 AND action IN ('ad.branch.deactivate','ad.branch.reopen') ORDER BY id`,
+      [T, OFF],
     );
     expect(audit.rows).toEqual([
       { action: 'ad.branch.deactivate', reason: 'Đóng cửa tháng 12' },
