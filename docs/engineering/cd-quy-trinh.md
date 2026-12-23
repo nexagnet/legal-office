@@ -27,7 +27,7 @@ Dev Northflank (dữ liệu giả, `www.nexagnet.com`) vẫn tự deploy từ `m
 ## Các bước của workflow `deploy` (`.github/workflows/deploy.yml`)
 Tự động (dev, **chỉ khi bật `DEV_AUTO_DEPLOY`**): `ci` xong và xanh trên `main` thì workflow `deploy` tự chạy cho đúng commit đó. Bấm tay (dev hoặc production): Actions > deploy > Run workflow > nhánh `main` > chọn môi trường.
 1. **kiem-tra-ci-xanh**: 5 check bắt buộc của `ci` (`bootstrap-verify`, `bootstrap-safety`, `app-verify`, `audit`, `db-integration`) phải xanh trên **đúng commit** sắp deploy, không thì dừng. `e2e-smoke` không bắt buộc.
-2. **build-push-deploy**: với `production` dừng chờ người duyệt. Sau đó: kiểm Environment có đủ 4 bí mật `DEPLOY_*` (thiếu thì dừng); build 3 image, đẩy GHCR; chép `deploy/` lên server; SSH chạy `deploy.sh <tag>`.
+2. **build-push-deploy**: với `production` dừng chờ người duyệt. Sau đó: kiểm Environment có đủ 4 bí mật `DEPLOY_*` (thiếu thì dừng); build 3 image, đẩy GHCR (mỗi image thử tối đa 5 lần vì GHCR thỉnh thoảng trả `unknown blob`); chép `deploy/` lên server; SSH chạy `deploy.sh <tag>`.
 3. `deploy.sh` kéo image, khởi động, đợi `/health` của API và trang web trên máy (tối đa ~200 giây). Lỗi thì **tự chạy lại bản cũ**.
 4. Nếu Environment có biến `HEALTH_URL`, workflow gọi thêm địa chỉ công khai từ bên ngoài (qua Caddy/HTTPS) để chắc rằng người dùng vào được.
 5. **Summary** cuối run: server, commit, image, người bấm, kết quả, kiểm ngoài, cách quay lại.
