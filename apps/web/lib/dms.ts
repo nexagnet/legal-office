@@ -696,6 +696,7 @@ export interface DmsRevision {
   readonly created_at: string;
   readonly created_by_name: string | null;
   readonly reason: string | null;
+  readonly created_by?: string | null;
 }
 
 /** Phiên bản hồ sơ: rev 0 là bản gốc, rev >= 1 là các bản sửa đổi đã duyệt. Lỗi thì trả rỗng, không chặn trang. */

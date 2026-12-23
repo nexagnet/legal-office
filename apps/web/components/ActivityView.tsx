@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ErrorRetry } from './ErrorRetry';
+import { StaffName } from './ui/avatar';
 import { DataTable } from './ui/data-table';
 import { PermissionLogExport } from './permissions/PermissionLogExport';
 import { TabNav } from './ui/tab-nav';
@@ -224,7 +225,7 @@ export async function ActivityView({
               type="search"
               name="q"
               defaultValue={q}
-              placeholder="Tìm theo số hồ sơ, tên hồ sơ, bản trình hoặc người làm"
+              placeholder="Tìm số hồ sơ, tên hoặc người làm"
               maxLength={200}
             />
           </label>
@@ -254,7 +255,12 @@ export async function ActivityView({
                 return (
                   <tr key={String(r.id)}>
                     <td className="act-time">{fmt.format(new Date(r.at))}</td>
-                    <td className="act-actor">{r.actor_label ?? 'Hệ thống'}</td>
+                    <td className="act-actor">
+                      <StaffName
+                        name={r.actor_label ?? 'Hệ thống'}
+                        id={r.actor_label ? r.actor_id : null}
+                      />
+                    </td>
                     <th scope="row" className="act-what">
                       <span className="act-title">{actionLabel(r.action)}</span>
                       {lines.map((l, k) => (

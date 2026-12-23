@@ -315,6 +315,7 @@ describe.skipIf(!ADMIN_URL)('Thư sự kiện, gộp thư, nhật ký thư (Post
     ]);
     expect(asAdmin).toHaveLength(1);
     expect(asAdmin[0]).toMatchObject({ status: 'FAILED', subject: 'Thư lỗi', attempts: 5 });
+    expect(asAdmin[0]!.user_id).toBeTruthy();
     expect(
       await call('SELECT * FROM of_search_mail_log($1,$2,$3,NULL,50)', [T, U.staff, OFF]),
     ).toHaveLength(0);

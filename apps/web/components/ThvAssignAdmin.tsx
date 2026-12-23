@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import type { DmsThvOption } from '../lib/dms';
 import { caseHref, type ThvStaleRow, type ThvUnassignedRow } from '../lib/thv-assign-view';
 import { messageFor } from '../lib/messages';
+import { StaffName } from './ui/avatar';
 import { Button } from './ui/button';
 import { ConfirmModal } from './ui/confirm-modal';
 import { ThvOptionItem } from './ThvSelect';
@@ -213,7 +214,7 @@ function StaleCard({
                       {caseName(r.domain, r.case_number)}
                     </Link>
                   </td>
-                  <td>{r.thv_label ?? '—'}</td>
+                  <td>{r.thv_label ? <StaffName name={r.thv_label} id={r.thv_user_id} /> : '—'}</td>
                   <td>{r.case_status === 'DRAFT' ? 'Bản nháp' : 'Đã ghi sổ (đổi từng hồ sơ)'}</td>
                 </tr>
               ))}
@@ -330,9 +331,21 @@ function UnassignedCard({
                   <td>
                     <Link href={caseHref(r.domain, r.case_id)}>{r.title}</Link>
                   </td>
-                  <td>{r.created_by_label ?? '—'}</td>
+                  <td>
+                    {r.created_by_label ? (
+                      <StaffName name={r.created_by_label} id={r.created_by} />
+                    ) : (
+                      '—'
+                    )}
+                  </td>
                   <td>{r.ledger_text ?? '—'}</td>
-                  <td>{r.suggested_label ?? '—'}</td>
+                  <td>
+                    {r.suggested_label ? (
+                      <StaffName name={r.suggested_label} id={r.suggested_thv} />
+                    ) : (
+                      '—'
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

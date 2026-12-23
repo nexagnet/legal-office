@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { StaffName } from '../../../components/ui/avatar';
 import { ErrorRetry } from '../../../components/ErrorRetry';
 import { MailRetryButton } from '../../../components/MailRetryButton';
 import { DataTable } from '../../../components/ui/data-table';
@@ -101,7 +102,9 @@ export default async function MailLogPage({
             {log.missingEmail.map((m, i) => (
               <span key={m.userId}>
                 {i > 0 ? ', ' : ''}
-                <Link href={`/quan-tri/phan-quyen/nguoi-dung/${m.userId}`}>{m.label}</Link>
+                <Link href={`/quan-tri/phan-quyen/nguoi-dung/${m.userId}`}>
+                  <StaffName name={m.label} id={m.userId} />
+                </Link>
               </span>
             ))}
             .
@@ -134,7 +137,7 @@ export default async function MailLogPage({
                 <tr key={m.id}>
                   <td>{fmt.format(new Date(m.sentAt ?? m.createdAt))}</td>
                   <td>
-                    {m.userLabel}
+                    <StaffName name={m.userLabel} id={m.userId} />
                     {m.otherAddress ? ' (địa chỉ khác)' : ''}
                   </td>
                   <td>{m.subject}</td>

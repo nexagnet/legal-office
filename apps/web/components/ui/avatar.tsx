@@ -91,6 +91,23 @@ export function Person({
   );
 }
 
+/**
+ * Nhân viên trong ô bảng hoặc dòng chữ: có tài khoản (`id`) thì avatar nhỏ kèm chữ, không thì chỉ chữ. Khách hàng không có
+ * tài khoản nên không dùng component này.
+ */
+export function StaffName({ name, id }: { readonly name: string; readonly id?: string | null }) {
+  if (!id) return <>{name}</>;
+  return (
+    <span className="inline-flex items-center gap-2 align-middle">
+      {/* Tên đã ở ngay cạnh: ẩn avatar với trình đọc màn hình để không đọc hai lần (tên liên kết cũng giữ nguyên). */}
+      <span aria-hidden="true" className="inline-flex">
+        <Avatar name={name} id={id} size="sm" />
+      </span>
+      <span>{name}</span>
+    </span>
+  );
+}
+
 /** Người theo nhãn do API trả ("Họ tên (email)" hoặc email): avatar và họ tên. Thiếu nhãn thì hiện `fallback`. */
 export function PersonLabel({
   label,

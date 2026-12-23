@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ErrorRetry } from '../../../components/ErrorRetry';
+import { StaffName } from '../../../components/ui/avatar';
 import { DataTable } from '../../../components/ui/data-table';
 import { DMS_DOMAINS, VAN_THU_DOMAINS, loadMyDmsPermissions } from '../../../lib/dms';
 import { deletedScanDownloadHref, loadDeletedScans } from '../../../lib/dms-deleted-scans';
@@ -139,7 +140,12 @@ export default async function DeletedScansPage({
                         '—'
                       )}
                     </td>
-                    <td>{names.get(r.deleted_by) ?? '—'}</td>
+                    <td>
+                      <StaffName
+                        name={names.get(r.deleted_by) ?? '—'}
+                        id={names.has(r.deleted_by) ? r.deleted_by : null}
+                      />
+                    </td>
                     <td>{fmt.format(new Date(r.deleted_at))}</td>
                     <td>{r.delete_reason}</td>
                     <td>
