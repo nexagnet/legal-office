@@ -57,6 +57,8 @@ interface Props {
   readonly logo?: { readonly officeId: string; readonly version: number } | null;
   /** Văn phòng của người đăng nhập, để hộp tìm kiếm tìm được trong nội dung tài liệu. */
   readonly officeId?: string | null;
+  /** Nghiệp vụ chưa tìm được chữ trong tệp vì thiếu quyền (báo ở ô tìm kiếm). */
+  readonly contentLocked?: readonly string[];
   /** Màn chưa đăng nhập: tên và logo văn phòng đã cấu hình (công khai). Thiếu thì dùng tên và biểu tượng mặc định. */
   readonly authBrand?: { readonly name: string; readonly logoHref: string | null } | null;
   readonly children: ReactNode;
@@ -400,6 +402,7 @@ export function AppShell({
   avatarVersion = null,
   logo = null,
   officeId = null,
+  contentLocked,
   authBrand = null,
   children,
 }: Props) {
@@ -539,7 +542,7 @@ export function AppShell({
         <div className="content">
           {signedIn ? (
             <div className="appbar">
-              <SearchPalette items={items} officeId={officeId} />
+              <SearchPalette items={items} officeId={officeId} contentLocked={contentLocked} />
               <span className="appbar-gap" />
               <Link
                 href="/thong-bao"

@@ -3,6 +3,7 @@ import { InfoCard } from './ui/case-detail';
 import type { EthvDeclaration, EthvExport, EthvFields } from '../lib/dms-ethv';
 import { DmsEthvPushButton } from './DmsEthvPushButton';
 import { DmsEthvStatus } from './DmsEthvStatus';
+import { PermissionNotice, VIEW_FILES_PERMISSION } from './ui/permission-notice';
 
 const ROWS: readonly (readonly [keyof EthvFields, string])[] = [
   ['soVibang', 'Số vi bằng'],
@@ -104,8 +105,13 @@ export function DmsEthvPanel({
             </a>{' '}
             để đính kèm vào ô &quot;Tệp đính kèm&quot; của form eTHV.
           </p>
-        ) : (
+        ) : data.issues.some((i) => i.code === 'SCAN_MISSING') ? (
           <p className="m-0 text-sm text-muted">Hồ sơ chưa có bản scan để đính kèm.</p>
+        ) : (
+          <PermissionNotice
+            title="Bạn chưa có quyền xem tệp"
+            needs={[{ permission: VIEW_FILES_PERMISSION, to: 'để tải bản scan đính kèm eTHV' }]}
+          />
         )}
       </InfoCard>
     </>

@@ -18,6 +18,10 @@ import { DmsCaseExtrasForm } from '../../../../components/DmsCaseExtrasForm';
 import { AdminBanner } from '../../../../components/admin-banner';
 import { Button } from '../../../../components/ui/button';
 import { InfoCard, InfoGrid, NoticeBar } from '../../../../components/ui/case-detail';
+import {
+  ADD_FILES_PERMISSION,
+  PermissionNotice,
+} from '../../../../components/ui/permission-notice';
 import { TabNav } from '../../../../components/ui/tab-nav';
 import { DmsEthvPanel } from '../../../../components/DmsEthvPanel';
 import { loadEthvEvents, loadEthvExport, summarizeEthvEvents } from '../../../../lib/dms-ethv';
@@ -238,13 +242,20 @@ export default async function DmsCasePage({
   const hasThvColumn = Boolean(book?.columns.some((col) => col.key === THV_KEY));
   // Tải lên không phân loại, không giới hạn số tệp (4 nghiệp vụ và 3 sổ Văn thư): mọi tệp vào tài liệu chung "Tài liệu khác"
   // của hồ sơ (tạo ở lần tải đầu tiên), tài liệu này không vào Sổ S-01. Dùng được cả khi hồ sơ đã ghi sổ.
-  const canUpload =
-    documents !== 'error' &&
-    c.status !== 'CANCELLED' &&
-    (canAddDocument(permissions, domain.code) || isAssignee);
+  const takesFiles = documents !== 'error' && c.status !== 'CANCELLED';
+  // Quyền "của mình" chỉ dùng được cho hồ sơ tự lập (máy chủ kiểm y như vậy).
+  const mayAddFiles =
+    permissions.includes(`${domain.code}.add_document.all`) ||
+    (canAddDocument(permissions, domain.code) && c.created_by === session.userId) ||
+    isAssignee;
+  const canUpload = takesFiles && mayAddFiles;
+  const uploadLocked = takesFiles && !mayAddFiles;
+  // Máy chủ chỉ trả tệp người xem được mở ("Tải tệp, in", THV phụ trách, hoặc tệp tự tải lên); số lượng thì ai xem được
+  // hồ sơ cũng thấy (đếm ở tài liệu).
   const filesByDoc = await Promise.all(docs.map((d) => loadDmsFiles(cookie, d.id)));
-  const fileCount = filesByDoc.reduce((n, f) => n + f.length, 0);
-  const docsWithoutScan = docs.filter((_, i) => !filesByDoc[i]!.some((f) => f.is_scan)).length;
+  const fileCount = docs.reduce((n, d) => n + d.file_count, 0);
+  const visibleCount = new Set(filesByDoc.flat().map((f) => f.id)).size;
+  const docsWithoutScan = docs.filter((d) => d.scan_count === 0).length;
 
   // STT của hồ sơ trong sổ (chỉ hồ sơ đã ghi sổ): lấy từ dữ liệu sổ của năm ghi sổ.
   const bookCode = BOOK_OF_DOMAIN[domain.code];
@@ -433,11 +444,18 @@ export default async function DmsCasePage({
           <section aria-labelledby="sec-b" className="rounded-2xl bg-surface p-5 shadow-sm">
             <h2 id="sec-b">B. Tài liệu đính kèm</h2>
             {canUpload ? <DmsMultiUpload caseId={c.id} /> : null}
+            {uploadLocked ? (
+              <PermissionNotice
+                className="mb-3"
+                title="Bạn chưa có quyền tải tệp lên"
+                needs={[{ permission: ADD_FILES_PERMISSION, to: 'để tải tệp mới lên' }]}
+              />
+            ) : null}
             {docs.length === 0 ? (
               <p className="muted">Chưa có tài liệu.</p>
             ) : (
               <ul className="m-0 grid list-none gap-2 p-0">
-                {docs.map((d, i) => (
+                {docs.map((d) => (
                   <li
                     key={d.id}
                     className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-head px-4 py-3 text-sm"
@@ -446,14 +464,12 @@ export default async function DmsCasePage({
                       <strong>{d.title}</strong>
                       <br />
                       <span className="muted">
-                        {filesByDoc[i]!.length === 0
-                          ? 'Chưa chọn file'
-                          : `${filesByDoc[i]!.length} tệp · đã chọn`}
+                        {d.file_count === 0 ? 'Chưa chọn file' : `${d.file_count} tệp · đã chọn`}
                       </span>
                     </span>
                     <Button asChild variant="secondary">
                       <Link className="no-underline" href={`${base}?tab=tai-lieu`}>
-                        Tải lên
+                        {canUpload ? 'Tải lên' : 'Xem tệp'}
                       </Link>
                     </Button>
                   </li>
@@ -588,6 +604,8 @@ export default async function DmsCasePage({
           previewId={sp.file}
           highlightQuery={(sp.q ?? '').trim().slice(0, 200) || undefined}
           canUpload={canUpload}
+          hiddenFileCount={Math.max(0, fileCount - visibleCount)}
+          uploadLocked={uploadLocked}
           canDeleteScan={canDeleteScan}
           groups={docs.map((d, i) => ({
             id: d.id,

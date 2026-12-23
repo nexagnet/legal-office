@@ -171,7 +171,7 @@ export const loadMyDmsPermissions = cache(
       `/dms/me/permissions?officeId=${encodeURIComponent(officeId)}`,
       cookie,
     );
-    return body === 'error' ? [] : body.permissions;
+    return body === 'error' ? [] : (body.permissions ?? []);
   },
 );
 
@@ -247,6 +247,21 @@ export function canConfirm(permissions: readonly string[], domainCode: string): 
     permissions.includes(`${domainCode}.confirm.own`) ||
     permissions.includes(`${domainCode}.confirm.all`)
   );
+}
+
+/**
+ * Nghiệp vụ mà người này xem được hồ sơ nhưng chưa tìm được chữ trong tệp (thiếu "Tải tệp, in"): trang tìm kiếm phải nói ra,
+ * nếu không "không có kết quả" bị hiểu là không có tài liệu. Cùng luật với `dms_ci_file_sql` ở máy chủ.
+ */
+export function contentSearchLocked(permissions: readonly string[]): string[] {
+  const has = (p: string) => permissions.includes(p);
+  return [...DMS_DOMAINS, ...VAN_THU_DOMAINS]
+    .filter(({ code }) => {
+      if (has(`${code}.download.all`)) return false;
+      if (has(`${code}.read.all`)) return true;
+      return has(`${code}.read.own`) && !has(`${code}.download.own`);
+    })
+    .map((d) => d.label);
 }
 
 export function canAddDocument(permissions: readonly string[], domainCode: string): boolean {

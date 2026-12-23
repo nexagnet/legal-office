@@ -63,7 +63,7 @@ function beforeEachStub() {
   URL.createObjectURL = vi.fn(() => 'blob:x');
   URL.revokeObjectURL = vi.fn();
 }
-const base = { caseId: 'c1', base: '/dms/vi-bang/c1', canUpload: true };
+const base = { caseId: 'c1', base: '/dms/vi-bang/c1', canUpload: true, hiddenFileCount: 0 };
 
 describe('Tab Tài liệu: xem trước có tô sáng khi mở từ ô tìm kiếm', () => {
   beforeEachStub();
@@ -169,6 +169,36 @@ describe('Tab Tài liệu (thiết kế mới)', () => {
   });
 });
 
+describe('Tab Tài liệu: chưa có quyền "Tải tệp, in"', () => {
+  it('không tự tải tệp nào: chỉ thấy số lượng, không có tên tệp, khung xem trước hay đường dẫn tải', () => {
+    const { container } = render(
+      <DmsDocumentsTab
+        {...base}
+        hiddenFileCount={3}
+        groups={groups.map((g) => ({ ...g, files: [] }))}
+        canDeleteScan={false}
+      />,
+    );
+    expect(screen.getByText('3 tệp · bạn xem được 0')).toBeTruthy();
+    expect(screen.getByText('Bạn chưa có quyền xem tệp')).toBeTruthy();
+    expect(screen.getByText('Tải tệp, in')).toBeTruthy();
+    expect(screen.getByText('Nhờ Admin cấp quyền:')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(container.querySelector('iframe')).toBeNull();
+    expect(container.innerHTML).not.toContain('/download');
+    expect(screen.getByRole('button', { name: /^Tải lên$/ })).toBeTruthy();
+  });
+  it('tự tải lên thì xem được tệp của mình, tệp còn lại chỉ tính số lượng', () => {
+    render(
+      <DmsDocumentsTab {...base} hiddenFileCount={2} groups={[groups[0]!]} canDeleteScan={false} />,
+    );
+    expect(screen.getByRole('link', { name: 'main.pdf' })).toBeTruthy();
+    expect(screen.getByTitle('Xem trước main.pdf')).toBeTruthy();
+    expect(screen.getByText('3 tệp · bạn xem được 1')).toBeTruthy();
+    expect(screen.getByText('Còn 2 tệp bạn chưa có quyền xem')).toBeTruthy();
+  });
+});
+
 describe('Hộp thoại Tải lên', () => {
   it('mặc định gắn vào "Tài liệu khác", tải từng tệp và làm mới', async () => {
     const calls: string[] = [];
@@ -222,5 +252,37 @@ describe('Hộp thoại Tải lên', () => {
     render(<UploadDialog caseId="c1" open onOpenChange={() => undefined} />);
     fireEvent.click(screen.getByRole('button', { name: 'Tải lên' }));
     expect(screen.getByRole('alert').textContent).toContain('ít nhất một tệp');
+  });
+
+  it('thiếu quyền tải lên thì nói rõ tên quyền, kể cả khi vẫn xem được tệp', () => {
+    stubViewer();
+    render(
+      <DmsDocumentsTab
+        {...base}
+        canUpload={false}
+        uploadLocked
+        groups={groups}
+        canDeleteScan={false}
+      />,
+    );
+    expect(screen.getByRole('note', { name: 'Bạn chưa có quyền tải tệp lên' })).toBeTruthy();
+    expect(screen.getByText('Thêm tài liệu và tải tệp lên')).toBeTruthy();
+    expect(screen.queryByText('Tải tệp, in')).toBeNull();
+  });
+
+  it('thiếu cả hai quyền thì gộp trong một thông báo', () => {
+    render(
+      <DmsDocumentsTab
+        {...base}
+        canUpload={false}
+        uploadLocked
+        hiddenFileCount={3}
+        groups={groups.map((g) => ({ ...g, files: [] }))}
+        canDeleteScan={false}
+      />,
+    );
+    expect(screen.getAllByRole('note')).toHaveLength(1);
+    expect(screen.getByText('Tải tệp, in')).toBeTruthy();
+    expect(screen.getByText('Thêm tài liệu và tải tệp lên')).toBeTruthy();
   });
 });

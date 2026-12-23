@@ -3,6 +3,7 @@
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from './ui/button';
+import { PermissionNotice, VIEW_FILES_PERMISSION } from './ui/permission-notice';
 
 /** Khung chữ khớp, tỷ lệ 0..1 của trang (máy chủ trả từ kết quả OCR). */
 export interface HighlightBox {
@@ -89,7 +90,8 @@ export function ScanHighlightViewer({
 }) {
   const [blob, setBlob] = useState<Blob | null>(null);
   const [hl, setHl] = useState<Highlights | null>(null);
-  const [failed, setFailed] = useState(false);
+  /** `denied`: máy chủ từ chối (403, hoặc 404 vì không lộ tệp cho người thiếu quyền). */
+  const [failed, setFailed] = useState<false | 'denied' | 'network'>(false);
   const [attempt, setAttempt] = useState(0);
   const [page, setPage] = useState<number | null>(null);
 
@@ -99,15 +101,19 @@ export function ScanHighlightViewer({
     setBlob(null);
     setHl(null);
     void (async () => {
+      let denied = false;
       const [file, found] = await Promise.all([
-        fetchFileBlob(fileUrl(kind, id)).catch(() => null),
+        fetchFileBlob(fileUrl(kind, id)).catch((e: unknown) => {
+          denied = e instanceof Error && /^file-40[34]$/.test(e.message);
+          return null;
+        }),
         q
           ? fetchHighlights(highlightsUrl(kind, id, q))
           : Promise.resolve({ indexed: false, pages: [] }),
       ]);
       if (cancelled) return;
       if (!file) {
-        setFailed(true);
+        setFailed(denied ? 'denied' : 'network');
         return;
       }
       setBlob(file);
@@ -129,6 +135,14 @@ export function ScanHighlightViewer({
   const prevMatch = [...matchPages].reverse().find((p) => p < current);
   const nextMatch = matchPages.find((p) => p > current);
 
+  if (failed === 'denied' && kind === 'case')
+    return (
+      <PermissionNotice
+        title="Không mở được tệp"
+        detail="Bạn chưa có quyền xem tệp này, hoặc tệp không còn."
+        needs={[{ permission: VIEW_FILES_PERMISSION, to: 'để xem, tải và in tệp' }]}
+      />
+    );
   if (failed)
     return (
       <div className="state" role="alert">
