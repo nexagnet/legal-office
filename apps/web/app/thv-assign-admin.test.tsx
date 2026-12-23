@@ -6,6 +6,12 @@ import { DmsThvAssigneePanel } from '../components/DmsThvAssigneePanel';
 
 const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
+// Avatar tự tra ảnh qua fetch; chặn để `calls` chỉ còn lời gọi của màn đang thử.
+vi.mock('../lib/avatar-versions', () => ({
+  subscribeAvatars: () => () => {},
+  avatarVersionSnapshot: () => null,
+  requestAvatar: () => {},
+}));
 
 afterEach(() => {
   cleanup();
