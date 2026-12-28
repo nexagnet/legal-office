@@ -40,6 +40,7 @@ const row = (over: Record<string, unknown>) => ({
   subject_label: 'An Nguyễn (an@x.vn)',
   target_id: null,
   target_label: null,
+  ip: null,
   ...over,
 });
 
@@ -58,7 +59,7 @@ const page = async (sp: Record<string, string> = {}) =>
 describe('Nhật ký truy cập', () => {
   it('Admin thấy giờ, người, sự kiện và lý do bằng tiếng Việt', async () => {
     stubApi([
-      row({}),
+      row({ ip: '203.0.113.7' }),
       row({ id: 2, outcome: 'deny', reason: 'ACCOUNT_LOCKED' }),
       row({
         id: 3,
@@ -79,8 +80,10 @@ describe('Nhật ký truy cập', () => {
     await page();
     expect(screen.getByRole('heading', { name: 'Nhật ký truy cập' })).toBeTruthy();
     const table = screen.getByRole('table');
+    expect(within(table).getByRole('columnheader', { name: 'Địa chỉ mạng' })).toBeTruthy();
+    expect(within(table).getByText('203.0.113.7')).toBeTruthy();
     expect(within(table).getByText('Đăng nhập')).toBeTruthy();
-    expect(within(table).getByText('Sai quá 5 lần: khóa 15 phút')).toBeTruthy();
+    expect(within(table).getByText('Sai quá nhiều lần: khóa 15 phút')).toBeTruthy();
     expect(within(table).getByText('Admin đặt mật khẩu cho tài khoản')).toBeTruthy();
     expect(within(table).getByText('Không rõ (tài khoản không tồn tại)')).toBeTruthy();
     const link = within(table).getByRole('link', { name: 'An Nguyễn' });

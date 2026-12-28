@@ -170,11 +170,10 @@ describe.skipIf(!ADMIN_URL)('Nhật ký truy cập (PostgreSQL)', () => {
   });
 
   it('ghi Admin đặt mật khẩu cho ai và người dùng tự đổi mật khẩu', async () => {
-    expect(
-      (await fn('au_set_password', [T, U.boss, U.binh, 'binh@vp.test', 'h'.repeat(20)])).ok,
-    ).toBe(true);
+    const reset = [U.binh, 'binh@vp.test', 'h'.repeat(20), 'Quên mật khẩu'];
+    expect((await fn('au_set_password', [T, U.boss, ...reset])).ok).toBe(true);
     expect((await fn('au_change_password', [T, U.binh, 'h2'.repeat(10), HASH])).ok).toBe(true);
-    const denied = await fn('au_set_password', [T, U.an, U.binh, 'binh@vp.test', 'h'.repeat(20)]);
+    const denied = await fn('au_set_password', [T, U.an, ...reset]);
     expect(denied.ok).toBe(false);
 
     const rows = await log(U.boss, { kind: 'password' });

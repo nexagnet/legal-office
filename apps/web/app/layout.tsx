@@ -35,8 +35,9 @@ export const dynamic = 'force-dynamic';
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const session = await currentSession();
   const baseItems = session.status === 'authenticated' ? visibleNav(session.roles) : [];
+  // Đang phải đổi mật khẩu tạm thì máy chủ từ chối mọi API nghiệp vụ, nên không tải gì theo văn phòng.
   const officeId =
-    session.status === 'authenticated'
+    session.status === 'authenticated' && !session.mustChangePassword
       ? (session.branches[0]?.officeId ?? session.memberships[0]?.officeId)
       : undefined;
   // "Mọi hồ sơ của văn phòng" chỉ hiện với tài khoản có quyền xem toàn bộ (`*.read.all`); lỗi tải quyền thì ẩn mục này.

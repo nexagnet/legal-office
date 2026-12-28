@@ -26,7 +26,12 @@ export class SessionResolver implements ActorResolver {
       if (typeof origin === 'string' && !this.auth.config.allowedOrigins.includes(origin))
         return null;
     }
-    const userId = await this.auth.sessionUser(parsed.tenantId, parsed.token);
-    return userId ? { userId, tenantId: parsed.tenantId } : null;
+    const session = await this.auth.sessionUser(parsed.tenantId, parsed.token);
+    if (!session) return null;
+    return {
+      userId: session.userId,
+      tenantId: parsed.tenantId,
+      ...(session.mustChangePassword ? { mustChangePassword: true } : {}),
+    };
   }
 }

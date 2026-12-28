@@ -58,6 +58,18 @@ describe('rateLimit', () => {
     expect(next).toHaveBeenCalledTimes(3);
   });
 
+  it('không lách được bằng chữ hoa (Express định tuyến không phân biệt hoa thường)', () => {
+    const mw = rateLimit(rules, () => 0);
+    const next = vi.fn();
+    for (let i = 0; i < 2; i++) mw(req('/auth/login'), res() as never, next);
+    for (const path of ['/Auth/Login', '/AUTH/LOGIN/verify']) {
+      const blocked = res();
+      mw(req(path), blocked as never, next);
+      expect(blocked.statusCode).toBe(429);
+    }
+    expect(next).toHaveBeenCalledTimes(2);
+  });
+
   it('counts per address and per rule', () => {
     const mw = rateLimit(rules, () => 0);
     const next = vi.fn();

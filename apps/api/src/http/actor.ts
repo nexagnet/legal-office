@@ -4,6 +4,8 @@ import type { IncomingHttpHeaders } from 'node:http';
 export interface AuthenticatedActor {
   readonly userId: string;
   readonly tenantId: string;
+  /** Đang dùng mật khẩu tạm: `ActorGuard` chỉ cho vào những đường có `@AllowPendingPasswordChange()`. */
+  readonly mustChangePassword?: boolean;
 }
 
 export interface ActorResolver {

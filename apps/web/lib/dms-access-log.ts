@@ -23,6 +23,8 @@ export interface AccessRow {
   readonly subject_label: string | null;
   readonly target_id: string | null;
   readonly target_label: string | null;
+  /** Địa chỉ mạng của người làm; null với sự kiện ghi trước khi có cột này. */
+  readonly ip: string | null;
 }
 
 export interface AccessList {
@@ -86,7 +88,7 @@ export function accessEventLabel(row: Pick<AccessRow, 'action' | 'outcome'>): st
 const REASON: Readonly<Record<string, string>> = {
   ALLOWED: 'Thành công',
   INVALID_CREDENTIALS: 'Sai tên đăng nhập hoặc mật khẩu',
-  ACCOUNT_LOCKED: 'Sai quá 5 lần: khóa 15 phút',
+  ACCOUNT_LOCKED: 'Sai quá nhiều lần: khóa 15 phút',
   LOCKED_ATTEMPT: 'Thử đăng nhập khi đang bị khóa',
   ACCOUNT_SUSPENDED: 'Tài khoản đang tạm khóa hoặc đã nghỉ việc',
   ADMIN_ONLY: 'Từ chối: không phải Admin',
@@ -97,6 +99,9 @@ const REASON: Readonly<Record<string, string>> = {
   RESET_RATE_LIMITED: 'Yêu cầu quá nhiều lần',
   INVALID_CCCD: 'Số CCCD không hợp lệ',
   CCCD_IN_USE: 'Số CCCD đã có người dùng',
+  REASON_REQUIRED: 'Thiếu lý do',
+  EMAIL_CHANGE_NOT_ALLOWED: 'Từ chối: không đổi email khi đặt lại mật khẩu',
+  SELF_TARGET_NOT_ALLOWED: 'Từ chối: tự đặt lại mật khẩu của mình',
 };
 
 export const accessReasonLabel = (reason: string): string => REASON[reason] ?? reason;
