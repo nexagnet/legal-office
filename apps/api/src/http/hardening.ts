@@ -50,9 +50,11 @@ export function rateLimit(
 ): (req: Req, res: Res, next: Next) => void {
   const buckets = new Map<string, Bucket>();
   return (req, res, next) => {
+    // Express định tuyến không phân biệt hoa thường (`/Auth/Login` vẫn vào đăng nhập), nên so tiền tố cũng vậy.
+    const path = req.path.toLowerCase();
     const rule = rules.find(
       (r) =>
-        req.path.startsWith(r.prefix) &&
+        path.startsWith(r.prefix) &&
         (!r.methods || r.methods.includes((req.method ?? '').toUpperCase())),
     );
     if (!rule) return next();
