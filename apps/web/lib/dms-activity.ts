@@ -160,6 +160,7 @@ const ACTION_LABEL: Readonly<Record<string, string>> = {
   'ad.thv_card.suspend': 'Tạm đình chỉ thẻ thừa hành viên',
   'ad.login_link.set': 'Bật/tắt đăng nhập bằng link email',
   'auth.set_cccd': 'Đặt số CCCD cho tài khoản',
+  'auth.set_password': 'Đặt lại mật khẩu cho tài khoản',
   'of.settings.set': 'Sửa cài đặt văn phòng',
   'of.mail_settings.set': 'Sửa email gửi thư',
   'of.calendar.holiday.add': 'Thêm ngày nghỉ',
@@ -413,6 +414,7 @@ export function activityNote(row: Pick<ActivityRow, 'action' | 'detail'>): strin
     case 'ad.member.restore':
     case 'ad.branch_access.grant':
     case 'ad.branch_access.revoke':
+    case 'auth.set_password':
       return str('reason') ? `Lý do: ${str('reason')}` : '';
     case 'dms.group.set_status':
       return [

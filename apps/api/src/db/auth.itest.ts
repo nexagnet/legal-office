@@ -180,10 +180,13 @@ describe.skipIf(!ADMIN_URL)('email + password sessions over PostgreSQL (syntheti
       [U.thv],
     );
     expect(audit.rows.map((r) => r.reason)).toContain('ACCOUNT_LOCKED');
+    // Hết hạn khóa thì đếm lại từ đầu: một lần sai nữa không khóa lại ngay.
     await owner.query(
-      `UPDATE auth_credentials SET locked_until = now() - interval '1 minute' WHERE user_id = $1`,
+      `UPDATE auth_login_throttle SET locked_until = now() - interval '1 minute', updated_at = now() - interval '16 minutes'
+        WHERE user_id = $1`,
       [U.thv],
     );
+    expect((await login('thv@example.test', 'sai-mat-khau-xx')).status).toBe(401);
     expect((await login('thv@example.test', PW)).status).toBe(200);
     const counter = await owner.query(
       `SELECT failed_attempts FROM auth_credentials WHERE user_id = $1`,
@@ -205,7 +208,11 @@ describe.skipIf(!ADMIN_URL)('email + password sessions over PostgreSQL (syntheti
     const adminCookie = await session();
     const thvCookie = await session('thv@example.test');
     const url = `/auth/users/${U.thv}/password`;
-    const body = { email: 'thv@example.test', password: 'mat-khau-moi-gia-lap-2' };
+    const body = {
+      email: 'thv@example.test',
+      password: 'mat-khau-moi-gia-lap-2',
+      reason: 'Quên mật khẩu',
+    };
     expect((await call('PUT', url, { cookie: thvCookie, body })).status).toBe(403);
     expect((await call('PUT', url, { body })).status).toBe(401);
     expect(
@@ -239,7 +246,11 @@ describe.skipIf(!ADMIN_URL)('email + password sessions over PostgreSQL (syntheti
   it('rejects state-changing calls from a foreign Origin', async () => {
     const cookie = await session();
     const url = `/auth/users/${U.thv}/password`;
-    const body = { email: 'thv@example.test', password: 'mat-khau-moi-gia-lap-3' };
+    const body = {
+      email: 'thv@example.test',
+      password: 'mat-khau-moi-gia-lap-3',
+      reason: 'Quên mật khẩu',
+    };
     expect((await call('PUT', url, { cookie, body, origin: 'https://evil.example' })).status).toBe(
       401,
     );

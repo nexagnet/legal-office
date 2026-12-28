@@ -95,51 +95,74 @@ export class AuthService {
   }
 
   /** `email` là định danh đăng nhập: email hoặc số CCCD 12 chữ số (DB tự phân biệt). */
-  async login(tenantId: string, email: string, password: string): Promise<LoginResult> {
-    const state = await this.pg.withTenant(tenantId, async (c) => {
-      const { rows } = await c.query<{
-        user_id: string;
-        password_hash: string;
-        locked: boolean;
-        must_change: boolean;
-      }>('SELECT * FROM au_login_state($1,$2)', [tenantId, email]);
-      return rows[0];
-    });
+  async login(
+    tenantId: string,
+    email: string,
+    password: string,
+    ip: string | null = null,
+  ): Promise<LoginResult> {
+    const state = await this.pg.withTenant(
+      tenantId,
+      async (c) => {
+        const { rows } = await c.query<{
+          user_id: string;
+          password_hash: string;
+          locked: boolean;
+          must_change: boolean;
+        }>('SELECT * FROM au_login_state($1,$2)', [tenantId, email]);
+        return rows[0];
+      },
+      ip,
+    );
     // Luôn tốn một lần băm, kể cả khi email lạ hoặc đang khoá.
     const matches = await verifyPassword(password, state?.password_hash ?? (await dummyHash()));
     if (state?.locked) {
       // Thử đăng nhập khi đang bị khóa: để lại dấu vết (không tăng bộ đếm sai).
-      await this.pg.withTenant(tenantId, (c) =>
-        c.query('SELECT * FROM au_login_locked_attempt($1,$2)', [tenantId, state.user_id]),
+      await this.pg.withTenant(
+        tenantId,
+        (c) => c.query('SELECT * FROM au_login_locked_attempt($1,$2)', [tenantId, state.user_id]),
+        ip,
       );
       return { status: 'locked' };
     }
     if (!state || !matches) {
-      const op = await this.pg.withTenant(tenantId, async (c) => {
-        const { rows } = await c.query<Op>('SELECT * FROM au_login_failed($1,$2)', [
-          tenantId,
-          email,
-        ]);
-        return rows[0]!;
-      });
+      const op = await this.pg.withTenant(
+        tenantId,
+        async (c) => {
+          const { rows } = await c.query<Op>('SELECT * FROM au_login_failed($1,$2)', [
+            tenantId,
+            email,
+          ]);
+          return rows[0]!;
+        },
+        ip,
+      );
       return op.code === 'ACCOUNT_LOCKED' ? { status: 'locked' } : { status: 'invalid' };
     }
-    return this.openSession(tenantId, state.user_id, state.must_change);
+    return this.openSession(tenantId, state.user_id, state.must_change, ip);
   }
 
   /**
    * Quên mật khẩu: gửi link đặt lại vào email của tài khoản (nhận email hoặc CCCD). Phản hồi luôn như nhau, kể cả khi định danh
    * lạ, tenant chưa cấu hình SMTP, bị giới hạn số lần hay gửi thư lỗi, để không dò được ai có tài khoản. Lý do thật ghi vào log.
    */
-  async forgotPassword(tenantId: string, identifier: string): Promise<void> {
+  async forgotPassword(
+    tenantId: string,
+    identifier: string,
+    ip: string | null = null,
+  ): Promise<void> {
     try {
-      await this.tryForgotPassword(tenantId, identifier);
+      await this.tryForgotPassword(tenantId, identifier, ip);
     } catch (err) {
       this.log.error(`Quên mật khẩu lỗi: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
-  private async tryForgotPassword(tenantId: string, identifier: string): Promise<void> {
+  private async tryForgotPassword(
+    tenantId: string,
+    identifier: string,
+    ip: string | null,
+  ): Promise<void> {
     const base = (this.config.publicWebUrl ?? this.config.allowedOrigins[0] ?? '').replace(
       /\/+$/,
       '',
@@ -154,21 +177,25 @@ export class AuthService {
     });
     if (!state) return;
     const token = randomBytes(32).toString('base64url');
-    const created = await this.pg.withTenant(tenantId, async (c) => {
-      const { rows } = await c.query<Op>('SELECT * FROM au_reset_create($1,$2,$3,$4)', [
-        tenantId,
-        state.user_id,
-        hashToken(token),
-        RESET_TTL_MINUTES,
-      ]);
-      const email = (
-        await c.query<{ email: string | null }>('SELECT au_login_email($1,$2) AS email', [
+    const created = await this.pg.withTenant(
+      tenantId,
+      async (c) => {
+        const { rows } = await c.query<Op>('SELECT * FROM au_reset_create($1,$2,$3,$4)', [
           tenantId,
           state.user_id,
-        ])
-      ).rows[0]?.email;
-      return { op: rows[0]!, email };
-    });
+          hashToken(token),
+          RESET_TTL_MINUTES,
+        ]);
+        const email = (
+          await c.query<{ email: string | null }>('SELECT au_login_email($1,$2) AS email', [
+            tenantId,
+            state.user_id,
+          ])
+        ).rows[0]?.email;
+        return { op: rows[0]!, email };
+      },
+      ip,
+    );
     if (!created.op.ok) {
       this.log.warn(`Quên mật khẩu không tạo được mã: ${created.op.code}`);
       return;
@@ -198,6 +225,7 @@ export class AuthService {
     actorId: string,
     officeId: string,
     userId: string,
+    ip: string | null = null,
   ): Promise<Op> {
     const check = await this.pg.withTenant(tenantId, async (c) => {
       const { rows } = await c.query<Op>('SELECT * FROM au_admin_reset_mail_check($1,$2,$3,$4)', [
@@ -217,21 +245,25 @@ export class AuthService {
     const mailer = await this.mailerFor(tenantId);
     if (!mailer) return { ok: false, code: 'NO_SMTP', label: null };
     const token = randomBytes(32).toString('base64url');
-    const created = await this.pg.withTenant(tenantId, async (c) => {
-      const { rows } = await c.query<Op>('SELECT * FROM au_reset_create($1,$2,$3,$4)', [
-        tenantId,
-        userId,
-        hashToken(token),
-        RESET_TTL_MINUTES,
-      ]);
-      const email = (
-        await c.query<{ email: string | null }>('SELECT au_login_email($1,$2) AS email', [
+    const created = await this.pg.withTenant(
+      tenantId,
+      async (c) => {
+        const { rows } = await c.query<Op>('SELECT * FROM au_reset_create($1,$2,$3,$4)', [
           tenantId,
           userId,
-        ])
-      ).rows[0]?.email;
-      return { op: rows[0]!, email };
-    });
+          hashToken(token),
+          RESET_TTL_MINUTES,
+        ]);
+        const email = (
+          await c.query<{ email: string | null }>('SELECT au_login_email($1,$2) AS email', [
+            tenantId,
+            userId,
+          ])
+        ).rows[0]?.email;
+        return { op: rows[0]!, email };
+      },
+      ip,
+    );
     if (!created.op.ok) return created.op;
     if (!created.email) return { ok: false, code: 'NO_EMAIL', label: null };
     try {
@@ -253,16 +285,25 @@ export class AuthService {
   }
 
   /** Đặt mật khẩu mới bằng mã trong email (dùng một lần). Đúng thì thu hồi mọi phiên cũ; người dùng đăng nhập lại. */
-  async resetPassword(tenantId: string, token: string, newPassword: string): Promise<boolean> {
+  async resetPassword(
+    tenantId: string,
+    token: string,
+    newPassword: string,
+    ip: string | null = null,
+  ): Promise<boolean> {
     const hash = await hashPassword(newPassword);
-    const op = await this.pg.withTenant(tenantId, async (c) => {
-      const { rows } = await c.query<Op>('SELECT * FROM au_reset_redeem($1,$2,$3)', [
-        tenantId,
-        hashToken(token),
-        hash,
-      ]);
-      return rows[0]!;
-    });
+    const op = await this.pg.withTenant(
+      tenantId,
+      async (c) => {
+        const { rows } = await c.query<Op>('SELECT * FROM au_reset_redeem($1,$2,$3)', [
+          tenantId,
+          hashToken(token),
+          hash,
+        ]);
+        return rows[0]!;
+      },
+      ip,
+    );
     return op.ok;
   }
 
@@ -273,6 +314,7 @@ export class AuthService {
     sessionToken: string,
     current: string,
     next: string,
+    ip: string | null = null,
   ): Promise<'ok' | 'wrong_password'> {
     const stored = await this.pg.withTenant(tenantId, async (c) => {
       const { rows } = await c.query<{ h: string | null }>(
@@ -284,15 +326,19 @@ export class AuthService {
     const matches = await verifyPassword(current, stored ?? (await dummyHash()));
     if (!stored || !matches) return 'wrong_password';
     const hash = await hashPassword(next);
-    const op = await this.pg.withTenant(tenantId, async (c) => {
-      const { rows } = await c.query<Op>('SELECT * FROM au_change_password($1,$2,$3,$4)', [
-        tenantId,
-        userId,
-        hash,
-        hashToken(sessionToken),
-      ]);
-      return rows[0]!;
-    });
+    const op = await this.pg.withTenant(
+      tenantId,
+      async (c) => {
+        const { rows } = await c.query<Op>('SELECT * FROM au_change_password($1,$2,$3,$4)', [
+          tenantId,
+          userId,
+          hash,
+          hashToken(sessionToken),
+        ]);
+        return rows[0]!;
+      },
+      ip,
+    );
     return op.ok ? 'ok' : 'wrong_password';
   }
 
@@ -363,18 +409,23 @@ export class AuthService {
     tenantId: string,
     userId: string,
     mustChange = false,
+    ip: string | null = null,
   ): Promise<LoginResult> {
     const token = randomBytes(32).toString('base64url');
-    const op = await this.pg.withTenant(tenantId, async (c) => {
-      const { rows } = await c.query<Op>('SELECT * FROM au_login_ok($1,$2,$3,$4)', [
-        tenantId,
-        userId,
-        hashToken(token),
-        this.config.sessionTtlMinutes,
-      ]);
-      return rows[0]!;
-    });
-    if (!op.ok) return { status: 'invalid' };
+    const op = await this.pg.withTenant(
+      tenantId,
+      async (c) => {
+        const { rows } = await c.query<Op>('SELECT * FROM au_login_ok($1,$2,$3,$4)', [
+          tenantId,
+          userId,
+          hashToken(token),
+          this.config.sessionTtlMinutes,
+        ]);
+        return rows[0]!;
+      },
+      ip,
+    );
+    if (!op.ok) return { status: op.code === 'LOCKED_ATTEMPT' ? 'locked' : 'invalid' };
     return { status: 'ok', cookieValue: `${tenantId}.${token}`, userId, mustChange };
   }
 
@@ -441,7 +492,12 @@ export class AuthService {
   }
 
   /** Nhập mã ở trình duyệt đã qua bước mật khẩu; đúng thì mở phiên. */
-  async verifyCode(tenantId: string, secret: string, code: string): Promise<CodeResult> {
+  async verifyCode(
+    tenantId: string,
+    secret: string,
+    code: string,
+    ip: string | null = null,
+  ): Promise<CodeResult> {
     const row = await this.pg.withTenant(tenantId, async (c) => {
       const { rows } = await c.query<{ status: string; user_id: string | null }>(
         'SELECT * FROM au_challenge_verify($1,$2,$3)',
@@ -451,7 +507,7 @@ export class AuthService {
     });
     if (!row) return { status: 'CHALLENGE_INVALID' };
     if (row.status !== 'OK' || !row.user_id) return { status: row.status } as CodeResult;
-    const session = await this.openSession(tenantId, row.user_id);
+    const session = await this.openSession(tenantId, row.user_id, false, ip);
     return session.status === 'ok'
       ? { status: 'ok', cookieValue: session.cookieValue }
       : { status: 'CHALLENGE_INVALID' };
@@ -468,19 +524,25 @@ export class AuthService {
     return { tenantId, token };
   }
 
-  async sessionUser(tenantId: string, token: string): Promise<string | null> {
+  async sessionUser(
+    tenantId: string,
+    token: string,
+  ): Promise<{ readonly userId: string; readonly mustChangePassword: boolean } | null> {
     return this.pg.withTenant(tenantId, async (c) => {
-      const { rows } = await c.query<{ user_id: string }>('SELECT * FROM au_session($1,$2)', [
-        tenantId,
-        hashToken(token),
-      ]);
-      return rows[0]?.user_id ?? null;
+      const { rows } = await c.query<{ user_id: string; must_change: boolean }>(
+        'SELECT * FROM au_session($1,$2)',
+        [tenantId, hashToken(token)],
+      );
+      const row = rows[0];
+      return row ? { userId: row.user_id, mustChangePassword: row.must_change } : null;
     });
   }
 
-  async logout(tenantId: string, token: string): Promise<void> {
-    await this.pg.withTenant(tenantId, (c) =>
-      c.query('SELECT * FROM au_logout($1,$2)', [tenantId, hashToken(token)]),
+  async logout(tenantId: string, token: string, ip: string | null = null): Promise<void> {
+    await this.pg.withTenant(
+      tenantId,
+      (c) => c.query('SELECT * FROM au_logout($1,$2)', [tenantId, hashToken(token)]),
+      ip,
     );
   }
 
@@ -569,16 +631,23 @@ export class AuthService {
     userId: string,
     email: string,
     hash: string,
+    reason: string,
+    ip: string | null = null,
   ): Promise<Op> {
-    return this.pg.withTenant(tenantId, async (c) => {
-      const { rows } = await c.query<Op>('SELECT * FROM au_set_password($1,$2,$3,$4,$5)', [
-        tenantId,
-        actorId,
-        userId,
-        email,
-        hash,
-      ]);
-      return rows[0]!;
-    });
+    return this.pg.withTenant(
+      tenantId,
+      async (c) => {
+        const { rows } = await c.query<Op>('SELECT * FROM au_set_password($1,$2,$3,$4,$5,$6)', [
+          tenantId,
+          actorId,
+          userId,
+          email,
+          hash,
+          reason,
+        ]);
+        return rows[0]!;
+      },
+      ip,
+    );
   }
 }

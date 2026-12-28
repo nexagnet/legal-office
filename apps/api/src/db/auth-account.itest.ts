@@ -154,6 +154,7 @@ describe.skipIf(!ADMIN_URL)(
         `UPDATE auth_credentials SET failed_attempts = 0, locked_until = NULL WHERE user_id = $1`,
         [U.binh],
       );
+      await owner.query(`DELETE FROM auth_login_throttle WHERE user_id = $1`, [U.binh]);
     });
 
     it('CCCD không trùng trong tenant và phải đủ 12 chữ số (ràng buộc ở CSDL)', async () => {
@@ -171,7 +172,7 @@ describe.skipIf(!ADMIN_URL)(
       const boss = await login('boss@example.test');
       const set = await call('PUT', `/auth/users/${U.an}/password`, {
         cookie: sessionOf(boss),
-        body: { email: 'an@example.test', password: PW_BY_ADMIN },
+        body: { email: 'an@example.test', password: PW_BY_ADMIN, reason: 'Quên mật khẩu' },
       });
       expect(set.status).toBe(200);
       const first = await login('an@example.test', PW_BY_ADMIN);

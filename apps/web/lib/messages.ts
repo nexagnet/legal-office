@@ -56,6 +56,8 @@ const MESSAGES: Record<string, string> = {
   CASE_FINAL: 'Hồ sơ đã kết thúc, không thể thay đổi.',
   NOTHING_TO_CHANGE: 'Không có gì để thay đổi.',
   REASON_REQUIRED: 'Cần nhập lý do.',
+  PASSWORD_CHANGE_REQUIRED: 'Bạn cần đổi mật khẩu tạm trước khi dùng tiếp.',
+  EMAIL_CHANGE_NOT_ALLOWED: 'Không đổi email đăng nhập ở đây. Dùng nút "Sửa email".',
   INVALID_VALUE: 'Giá trị mới không hợp lệ.',
   REQUEST_NOT_PENDING: 'Đề nghị này đã được xử lý.',
   CANCEL_NOT_ALLOWED: 'Hồ sơ đã qua bước pháp lý, không hủy được ở đây.',

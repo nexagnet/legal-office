@@ -7,6 +7,7 @@ import {
   HttpException,
   HttpStatus,
   Inject,
+  Ip,
   Param,
   ParseUUIDPipe,
   Post,
@@ -19,7 +20,8 @@ import {
 import type { IncomingHttpHeaders } from 'node:http';
 import { z } from 'zod';
 import type { AuthenticatedActor } from '../http/actor';
-import { ActorGuard, CurrentActor } from '../http/actor.guard';
+import { ActorGuard, AllowPendingPasswordChange, CurrentActor } from '../http/actor.guard';
+import { clientIp } from '../http/client-ip';
 import { statusFor } from '../vibang/status';
 import { AuthService, CHALLENGE_COOKIE, SESSION_COOKIE } from './auth.service';
 import { hashPassword, MAX_PASSWORD_LENGTH, passwordPolicyError } from './password';
@@ -64,7 +66,12 @@ const linkBody = z
   .strict();
 const codeBody = z.object({ code: z.string().regex(/^\d{6}$/) }).strict();
 const passwordBody = z
-  .object({ email: z.string().min(3).max(254), password: z.string().max(MAX_PASSWORD_LENGTH) })
+  .object({
+    email: z.string().min(3).max(254),
+    password: z.string().max(MAX_PASSWORD_LENGTH),
+    // Bỏ trống thì DB trả REASON_REQUIRED (422).
+    reason: z.string().max(1000).default(''),
+  })
   .strict();
 
 const LOCK_SECONDS = 15 * 60;
@@ -86,11 +93,11 @@ export class AuthController {
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  async login(@Body() raw: unknown, @Res({ passthrough: true }) res: HeaderSink) {
+  async login(@Body() raw: unknown, @Res({ passthrough: true }) res: HeaderSink, @Ip() ip: string) {
     const parsed = loginBody.safeParse(raw);
     if (!parsed.success) throw new BadRequestException('Dữ liệu đăng nhập không hợp lệ');
     const { tenantId, email, password } = parsed.data;
-    const result = await this.auth.login(tenantId, email, password);
+    const result = await this.auth.login(tenantId, email, password, clientIp(ip));
     if (result.status === 'locked') {
       res.setHeader('Retry-After', String(LOCK_SECONDS));
       throw new HttpException(
@@ -115,10 +122,14 @@ export class AuthController {
    */
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
-  async forgotPassword(@Body() raw: unknown, @Res({ passthrough: true }) res: HeaderSink) {
+  async forgotPassword(
+    @Body() raw: unknown,
+    @Res({ passthrough: true }) res: HeaderSink,
+    @Ip() ip: string,
+  ) {
     const parsed = forgotBody.safeParse(raw);
     if (!parsed.success) throw new BadRequestException('Dữ liệu không hợp lệ');
-    await this.auth.forgotPassword(parsed.data.tenantId, parsed.data.identifier);
+    await this.auth.forgotPassword(parsed.data.tenantId, parsed.data.identifier, clientIp(ip));
     res.setHeader('Cache-Control', 'no-store');
     return { code: 'RESET_REQUESTED', label: null };
   }
@@ -126,7 +137,11 @@ export class AuthController {
   /** Đặt mật khẩu mới bằng mã trong email (dùng một lần, có hạn). Đúng thì mọi phiên cũ bị thu hồi. */
   @Post('reset-password')
   @HttpCode(HttpStatus.OK)
-  async resetPassword(@Body() raw: unknown, @Res({ passthrough: true }) res: HeaderSink) {
+  async resetPassword(
+    @Body() raw: unknown,
+    @Res({ passthrough: true }) res: HeaderSink,
+    @Ip() ip: string,
+  ) {
     const parsed = resetBody.safeParse(raw);
     if (!parsed.success) throw new BadRequestException('Dữ liệu không hợp lệ');
     const weak = passwordPolicyError(parsed.data.password);
@@ -140,6 +155,7 @@ export class AuthController {
       parsed.data.tenantId,
       parsed.data.token,
       parsed.data.password,
+      clientIp(ip),
     );
     if (!ok)
       throw new HttpException(
@@ -152,12 +168,14 @@ export class AuthController {
   /** Tự đổi mật khẩu (bắt buộc ở lần đăng nhập đầu hoặc sau khi Admin đặt lại). Cần mật khẩu hiện tại. */
   @Post('change-password')
   @UseGuards(ActorGuard)
+  @AllowPendingPasswordChange()
   @HttpCode(HttpStatus.OK)
   async changePassword(
     @CurrentActor() a: AuthenticatedActor,
     @Body() raw: unknown,
     @Req() req: HeaderSource,
     @Res({ passthrough: true }) res: HeaderSink,
+    @Ip() ip: string,
   ) {
     const parsed = changeBody.safeParse(raw);
     if (!parsed.success) throw new BadRequestException('Dữ liệu không hợp lệ');
@@ -181,6 +199,7 @@ export class AuthController {
       session.token,
       parsed.data.currentPassword,
       parsed.data.newPassword,
+      clientIp(ip),
     );
     if (result !== 'ok')
       throw new HttpException(
@@ -237,6 +256,7 @@ export class AuthController {
     @Body() raw: unknown,
     @Req() req: HeaderSource,
     @Res({ passthrough: true }) res: HeaderSink,
+    @Ip() ip: string,
   ) {
     const parsed = codeBody.safeParse(raw);
     if (!parsed.success) throw new BadRequestException('Mã xác thực không hợp lệ');
@@ -245,7 +265,12 @@ export class AuthController {
     if (!cookie) {
       throw new UnauthorizedException({ code: 'CHALLENGE_INVALID', label: null });
     }
-    const result = await this.auth.verifyCode(cookie.tenantId, cookie.token, parsed.data.code);
+    const result = await this.auth.verifyCode(
+      cookie.tenantId,
+      cookie.token,
+      parsed.data.code,
+      clientIp(ip),
+    );
     if (result.status === 'ok') {
       res.setHeader('Set-Cookie', [
         this.cookie(result.cookieValue, this.auth.config.sessionTtlMinutes * 60),
@@ -260,9 +285,13 @@ export class AuthController {
 
   @Post('logout')
   @HttpCode(HttpStatus.OK)
-  async logout(@Req() req: HeaderSource, @Res({ passthrough: true }) res: HeaderSink) {
+  async logout(
+    @Req() req: HeaderSource,
+    @Res({ passthrough: true }) res: HeaderSink,
+    @Ip() ip: string,
+  ) {
     const parsed = AuthService.parseCookieValue(readCookie(req.headers, SESSION_COOKIE));
-    if (parsed) await this.auth.logout(parsed.tenantId, parsed.token);
+    if (parsed) await this.auth.logout(parsed.tenantId, parsed.token, clientIp(ip));
     res.setHeader('Set-Cookie', this.cookie('', 0));
     return { code: 'ALLOWED', label: null };
   }
@@ -270,6 +299,7 @@ export class AuthController {
   /** Người dùng hiện tại và các vai ở từng văn phòng (để web chọn menu; quyền thật vẫn do DB kiểm). */
   @Get('me')
   @UseGuards(ActorGuard)
+  @AllowPendingPasswordChange()
   async me(@CurrentActor() a: AuthenticatedActor, @Res({ passthrough: true }) res: HeaderSink) {
     res.setHeader('Cache-Control', 'no-store');
     return {
@@ -292,23 +322,34 @@ export class AuthController {
     @CurrentActor() a: AuthenticatedActor,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() raw: unknown,
+    @Ip() ip: string,
   ) {
     const parsed = z.object({ officeId: z.string().uuid() }).strict().safeParse(raw);
     if (!parsed.success) throw new BadRequestException('Dữ liệu không hợp lệ');
-    const op = await this.auth.adminSendResetMail(a.tenantId, a.userId, parsed.data.officeId, id);
+    const op = await this.auth.adminSendResetMail(
+      a.tenantId,
+      a.userId,
+      parsed.data.officeId,
+      id,
+      clientIp(ip),
+    );
     const reply = { code: op.code, label: op.label };
     const status = statusFor(op);
     if (status >= 400) throw new HttpException(reply, status);
     return reply;
   }
 
-  /** Chỉ Admin: đặt hoặc đổi mật khẩu cho một người dùng; thu hồi các phiên cũ của họ. */
+  /**
+   * Chỉ Admin: đặt lại mật khẩu cho một người cùng văn phòng (không đổi được email, phải có lý do); thu hồi các phiên cũ, báo chủ
+   * tài khoản và Admin khác.
+   */
   @Put('users/:id/password')
   @UseGuards(ActorGuard)
   async setPassword(
     @CurrentActor() a: AuthenticatedActor,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() raw: unknown,
+    @Ip() ip: string,
   ) {
     const parsed = passwordBody.safeParse(raw);
     if (!parsed.success) throw new BadRequestException('Dữ liệu không hợp lệ');
@@ -324,6 +365,8 @@ export class AuthController {
       id,
       parsed.data.email,
       await hashPassword(parsed.data.password),
+      parsed.data.reason,
+      clientIp(ip),
     );
     const reply = { code: op.code, label: op.label };
     const status = statusFor(op);

@@ -186,6 +186,7 @@ export default async function AccessLogPage({
                 <th scope="col">Sự kiện</th>
                 <th scope="col">Kết quả</th>
                 <th scope="col">Chi tiết</th>
+                <th scope="col">Địa chỉ mạng</th>
               </tr>
             </thead>
             <tbody>
@@ -218,6 +219,7 @@ export default async function AccessLogPage({
                       {target}
                       {extra || target ? null : '—'}
                     </td>
+                    <td>{r.ip ?? '—'}</td>
                   </tr>
                 );
               })}

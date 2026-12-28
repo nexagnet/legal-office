@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 
 /**
  * Tài khoản phải đổi mật khẩu (mới tạo / Admin vừa đặt lại): mọi trang khác đều chuyển về `/doi-mat-khau` cho tới khi đổi xong.
- * Chỉ là lớp giao diện; quyền thật vẫn do máy chủ kiểm.
+ * Đây chỉ là lớp giao diện; máy chủ tự từ chối mọi API khác (`PASSWORD_CHANGE_REQUIRED`).
  */
 export function ForcePasswordChange() {
   const pathname = usePathname() ?? '/';
