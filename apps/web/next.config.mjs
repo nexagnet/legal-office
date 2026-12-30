@@ -8,7 +8,9 @@ const nextConfig = {
   poweredByHeader: false,
   // Bản lưu tệp trên ổ đĩa: trình duyệt PUT tệp (tới 200MB) qua /api; mặc định Next cắt yêu cầu proxy sau 30 giây.
   // Trên production, Caddy đưa đường tải tệp thẳng tới API nên không đi qua đây.
-  experimental: { proxyTimeout: 15 * 60 * 1000 },
+  // Next chỉ giữ 10MB đầu của thân yêu cầu khi chuyển tiếp /api, phần sau bị cắt (tệp treo mãi). API nhận tới
+  // 25MB (apps/api/src/storage/upload.ts) nên để dư một chút.
+  experimental: { proxyTimeout: 15 * 60 * 1000, middlewareClientMaxBodySize: '26mb' },
   async headers() {
     return [
       {

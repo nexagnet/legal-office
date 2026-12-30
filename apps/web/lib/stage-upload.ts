@@ -1,3 +1,4 @@
+import { UPLOAD_TIMEOUT_MS, failureText, timedFetch, tooLargeText } from './client-fetch';
 import { messageFor } from './messages';
 
 export interface StagedFile {
@@ -24,18 +25,24 @@ export async function stageFiles(files: readonly File[]): Promise<StageResult> {
   const staged: StagedFile[] = [];
   for (const file of files) {
     if (file.size === 0) return { ok: false, error: `Tệp "${file.name}" rỗng.` };
+    const tooLarge = tooLargeText(file);
+    if (tooLarge) return { ok: false, error: `Tệp "${file.name}": ${tooLarge}` };
     try {
-      const res = await fetch('/api/dms/uploads', {
-        method: 'POST',
-        headers: { 'content-type': file.type || 'application/octet-stream' },
-        body: file,
-      });
+      const res = await timedFetch(
+        '/api/dms/uploads',
+        {
+          method: 'POST',
+          headers: { 'content-type': file.type || 'application/octet-stream' },
+          body: file,
+        },
+        UPLOAD_TIMEOUT_MS,
+      );
       const json = (await res.json().catch(() => ({}))) as { code?: string; label?: string };
       if (!res.ok || !json.label)
         return { ok: false, error: `Tệp "${file.name}": ${messageFor(json.code)}` };
       staged.push({ stagedId: json.label, label: file.name });
-    } catch {
-      return { ok: false, error: 'Không kết nối được máy chủ. Vui lòng thử lại.' };
+    } catch (err) {
+      return { ok: false, error: failureText(err) };
     }
   }
   return { ok: true, files: staged };
