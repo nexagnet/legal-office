@@ -249,7 +249,7 @@ const MESSAGES: Record<string, string> = {
     'Thừa hành viên này không còn hợp lệ (thẻ hết hạn, nghỉ việc hoặc tài khoản bị khóa). Chọn người khác.',
   THV_ASSIGN_BULK_DONE: 'Đã gán thừa hành viên.',
   SELF_APPROVAL_NOT_ALLOWED: 'Người đề xuất không được tự duyệt yêu cầu của mình.',
-  ACCOUNT_LOCKED: 'Tài khoản tạm khóa 15 phút do đăng nhập sai nhiều lần.',
+  ACCOUNT_LOCKED: 'Tài khoản tạm khóa 1 phút do đăng nhập sai nhiều lần.',
   ETHV_SIGNING_NOT_CONFIGURED: 'Tính năng đẩy sang eTHV chưa được bật trên hệ thống này.',
   ETHV_NOT_READY: 'Hồ sơ chưa đủ điều kiện khai báo. Xử lý các lỗi màu đỏ trước.',
   ETHV_ALREADY_DECLARED: 'Hồ sơ này đã được khai báo lên eTHV.',

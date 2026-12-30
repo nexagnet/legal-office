@@ -88,7 +88,7 @@ export function accessEventLabel(row: Pick<AccessRow, 'action' | 'outcome'>): st
 const REASON: Readonly<Record<string, string>> = {
   ALLOWED: 'Thành công',
   INVALID_CREDENTIALS: 'Sai tên đăng nhập hoặc mật khẩu',
-  ACCOUNT_LOCKED: 'Sai quá nhiều lần: khóa 15 phút',
+  ACCOUNT_LOCKED: 'Sai quá nhiều lần: khóa 1 phút',
   LOCKED_ATTEMPT: 'Thử đăng nhập khi đang bị khóa',
   ACCOUNT_SUSPENDED: 'Tài khoản đang tạm khóa hoặc đã nghỉ việc',
   ADMIN_ONLY: 'Từ chối: không phải Admin',
