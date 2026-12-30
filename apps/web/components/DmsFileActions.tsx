@@ -91,7 +91,9 @@ export function UploadDialog({
         >
           <Upload size={22} aria-hidden="true" className="text-accent" />
           <p className="m-0 text-sm font-semibold">Kéo thả tệp vào đây</p>
-          <p className="m-0 text-xs text-muted">PDF, JPEG, PNG · không giới hạn số tệp</p>
+          <p className="m-0 text-xs text-muted">
+            PDF, JPEG, PNG · mỗi tệp tối đa 25 MB · không giới hạn số tệp
+          </p>
           <input
             ref={inputRef}
             type="file"
@@ -146,6 +148,11 @@ export function UploadDialog({
               </li>
             ))}
           </ul>
+        ) : null}
+        {busy ? (
+          <p role="status" className="m-0 text-sm text-muted">
+            Đang tải lên… Tệp lớn hoặc mạng chậm có thể mất vài phút.
+          </p>
         ) : null}
         {error ? (
           <p role="alert" className="m-0 text-sm text-danger">
