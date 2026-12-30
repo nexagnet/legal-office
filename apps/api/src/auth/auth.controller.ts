@@ -74,7 +74,7 @@ const passwordBody = z
   })
   .strict();
 
-const LOCK_SECONDS = 15 * 60;
+const LOCK_SECONDS = 60;
 const CHALLENGE_COOKIE_SECONDS = 25 * 60;
 
 @Controller('auth')

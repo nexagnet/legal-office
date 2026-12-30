@@ -185,6 +185,12 @@ describe.skipIf(!ADMIN_URL)('Siết đăng nhập (HTTP + PostgreSQL)', () => {
     for (let i = 0; i < 100; i += 1)
       await sql(`192.0.2.${i + 1}`, `SELECT au_login_failed($1,$2)`, [T, 'dung@example.test']);
     expect((await login('dung', PW, '203.0.113.4')).status).toBe(429);
+    const lock = await owner.query(
+      `SELECT max(extract(epoch FROM locked_until - now()))::float AS seconds FROM auth_credentials WHERE tenant_id = $1`,
+      [T],
+    );
+    expect(lock.rows[0].seconds).toBeGreaterThan(0);
+    expect(lock.rows[0].seconds).toBeLessThanOrEqual(60);
   });
 
   it('Admin đặt lại mật khẩu: bắt lý do, không đổi email, không tự đặt, không sang văn phòng khác', async () => {

@@ -83,7 +83,7 @@ describe('Nhật ký truy cập', () => {
     expect(within(table).getByRole('columnheader', { name: 'Địa chỉ mạng' })).toBeTruthy();
     expect(within(table).getByText('203.0.113.7')).toBeTruthy();
     expect(within(table).getByText('Đăng nhập')).toBeTruthy();
-    expect(within(table).getByText('Sai quá nhiều lần: khóa 15 phút')).toBeTruthy();
+    expect(within(table).getByText('Sai quá nhiều lần: khóa 1 phút')).toBeTruthy();
     expect(within(table).getByText('Admin đặt mật khẩu cho tài khoản')).toBeTruthy();
     expect(within(table).getByText('Không rõ (tài khoản không tồn tại)')).toBeTruthy();
     const link = within(table).getByRole('link', { name: 'An Nguyễn' });

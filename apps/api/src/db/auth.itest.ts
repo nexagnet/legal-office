@@ -173,16 +173,22 @@ describe.skipIf(!ADMIN_URL)('email + password sessions over PostgreSQL (syntheti
     }
     const fifth = await login('thv@example.test', 'sai-mat-khau-xx');
     expect(fifth.status).toBe(429);
-    expect(fifth.headers.get('retry-after')).toBe('900');
+    expect(fifth.headers.get('retry-after')).toBe('60');
+    const lock = await owner.query(
+      `SELECT extract(epoch FROM locked_until - now())::float AS seconds FROM auth_login_throttle WHERE user_id = $1`,
+      [U.thv],
+    );
+    expect(lock.rows[0].seconds).toBeGreaterThan(30);
+    expect(lock.rows[0].seconds).toBeLessThanOrEqual(60);
     expect((await login('thv@example.test', PW)).status).toBe(429);
     const audit = await owner.query(
       `SELECT reason FROM audit_log WHERE action = 'auth.login' AND outcome = 'deny' AND actor_id = $1`,
       [U.thv],
     );
     expect(audit.rows.map((r) => r.reason)).toContain('ACCOUNT_LOCKED');
-    // Hết hạn khóa thì đếm lại từ đầu: một lần sai nữa không khóa lại ngay.
+    // Hết hạn khóa thì đếm lại từ đầu, dù mới sai cách đây hơn một phút: một lần sai nữa không khóa lại ngay.
     await owner.query(
-      `UPDATE auth_login_throttle SET locked_until = now() - interval '1 minute', updated_at = now() - interval '16 minutes'
+      `UPDATE auth_login_throttle SET locked_until = now() - interval '1 minute', updated_at = now() - interval '2 minutes'
         WHERE user_id = $1`,
       [U.thv],
     );
