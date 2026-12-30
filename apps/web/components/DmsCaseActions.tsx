@@ -8,6 +8,7 @@ import {
   failureText,
   responseText,
   timedFetch,
+  tooLargeText,
 } from '../lib/client-fetch';
 import { useDirtyForms } from '../lib/draft-dirty';
 import { Button } from './ui/button';
@@ -87,6 +88,11 @@ export async function uploadFilesTo(
   for (const [i, file] of files.entries()) {
     const name = names[i]?.trim() || file.name;
     const q = new URLSearchParams({ label: name.slice(0, 200), isScan: String(isScan) });
+    const tooLarge = tooLargeText(file);
+    if (tooLarge) {
+      failed.push({ index: origins[i] ?? i, name: file.name, message: tooLarge });
+      continue;
+    }
     try {
       const res = await timedFetch(
         `/api/dms/documents/${documentId}/files?${q}`,
@@ -250,6 +256,8 @@ export function UploadDmsFile({
     const file = f.get('file');
     if (!(file instanceof File) || file.size === 0)
       return setError('Hãy chọn một tệp PDF, JPEG hoặc PNG.');
+    const tooLarge = tooLargeText(file);
+    if (tooLarge) return setError(tooLarge);
     const label = String(f.get('label') ?? '').trim() || file.name;
     setBusy(true);
     setError(null);
